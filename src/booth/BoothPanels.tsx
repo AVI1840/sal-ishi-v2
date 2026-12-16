@@ -7,6 +7,7 @@ import { readBoard } from "./dayBoard";
 import { useBooth } from "./store";
 import { CHALLENGE, EXPAND, SCALE } from "./content";
 import { ResultsBoard } from "./ResultsBoard";
+import { PartnersStrip } from "./Partners";
 
 export function Page({ children }: { children: ReactNode }) {
   return (
@@ -37,6 +38,7 @@ export function BoothChallenge() {
       </div>
       <h1 className="text-3xl sm:text-5xl font-extrabold text-[#1B3A5C] text-center">מי אחראי שהאדם ימשיך לצאת מהבית?</h1>
       <p className="text-xl text-center font-bold text-[#2d5a8c]">לצד הסיוע: השקעה במניעה, בבחירה ובעצמאות</p>
+      <PartnersStrip title="התשובה: אחריות משותפת" />
     </Page>
   );
 }
@@ -109,6 +111,7 @@ export function BoothResults() {
         <span className="text-xl font-bold text-[#1B3A5C]">אותה שיטה:</span>
         {EXPAND.map((t) => <span key={t} className="rounded-full bg-[#eef3f8] px-6 py-2 text-xl font-bold text-[#1B3A5C]">{t}</span>)}
       </div>
+      <PartnersStrip />
     </Page>
   );
 }

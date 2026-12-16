@@ -12,6 +12,7 @@ import { useBooth } from "./store";
 import { Page } from "./BoothPanels";
 import "./booth-story.css";
 import { AGENT_STORY, READY } from "./content";
+import { PartnersStrip } from "./Partners";
 
 const DAY = 86400000;
 
@@ -150,6 +151,7 @@ export function BoothReady() {
         <Column title="קיים היום" items={READY.exists} Icon={CheckCircle2} tone="bg-white border-[#e5e7eb]" />
         <Column title="בדרך, עם שותפים" items={READY.coming} Icon={Clock} tone="bg-[#eef3f8] border-[#cfdcea]" />
       </div>
+      <PartnersStrip />
     </Page>
   );
 }
