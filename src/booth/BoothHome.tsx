@@ -101,7 +101,14 @@ export default function BoothHome() {
         <div className="flex flex-wrap items-center justify-center gap-4">
           <button
             type="button"
-            className="inline-flex items-center justify-center rounded-full border-2 border-[#1B3A5C] bg-white px-6 text-base font-bold text-[#1B3A5C] hover:bg-[#eef3f8]"
+            className="inline-flex min-h-[56px] items-center justify-center rounded-full border-2 border-[#1B3A5C] bg-[#1B3A5C] px-6 text-base font-bold text-white hover:bg-[#2d5a8c]"
+            onClick={() => navigate("/booth/journey")}
+          >
+            שרה מקצה לקצה - 30 שניות
+          </button>
+          <button
+            type="button"
+            className="inline-flex min-h-[56px] items-center justify-center rounded-full border-2 border-[#1B3A5C] bg-white px-6 text-base font-bold text-[#1B3A5C] hover:bg-[#eef3f8]"
             onClick={() => go("judges", "/booth/challenge")}
           >
             מסלול שופטים - 30 שניות

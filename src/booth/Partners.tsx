@@ -20,7 +20,7 @@ export function PartnersLine() {
 }
 
 /**
- * פס מלא על רקע בהיר: המוביל, שני השותפים באותו גודל, ובגרסה המלאה גם שורת המימון והחסות.
+ * פס מלא על רקע בהיר: המוביל, שני השותפים באותו גודל, ובגרסה המלאה גם שורת המימון.
  */
 export function PartnersStrip({ full = false }: { full?: boolean }) {
   return (
@@ -39,15 +39,6 @@ export function PartnersStrip({ full = false }: { full?: boolean }) {
       </ul>
       {full ? (
         <div className="booth-partners__foot">
-          <p>
-            <b>בחסות הנהלה:</b>{" "}
-            {OWNERS.sponsors.map((s, i) => (
-              <span key={s.name}>
-                {i ? " · " : ""}
-                {s.name} ({s.org})
-              </span>
-            ))}
-          </p>
           <p className="booth-partners__fund">{OWNERS.funding}</p>
         </div>
       ) : null}

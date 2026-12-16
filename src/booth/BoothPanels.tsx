@@ -3,8 +3,9 @@
  * המספרים מהפוסטר, ב-content.ts.
  */
 import { useState, type ReactNode } from "react";
-import { readBoard } from "./dayBoard";
-import { useBooth } from "./store";
+import { useNavigate } from "react-router-dom";
+import { bookingIds, readBoard } from "./dayBoard";
+import { booth, useBooth } from "./store";
 import { CHALLENGE, CORE_MESSAGE, EXPAND, SCALE } from "./content";
 import { ResultsBoard } from "./ResultsBoard";
 import { PartnersStrip } from "./Partners";
@@ -45,15 +46,28 @@ export function BoothChallenge() {
 }
 
 export function BoothBoard() {
+  const navigate = useNavigate();
   const board = readBoard();
   const { pick } = useBooth();
   const max = Math.max(1, ...board.byCat.map(([, n]) => n));
   return (
     <Page>
       <h1 className="text-3xl sm:text-5xl font-extrabold text-[#1B3A5C]">זה מה שבאי הדוכן בחרו היום</h1>
-      <p className="text-xl text-[#4b5563]">ככה המערכת לומדת מה אנשים רוצים באמת. נבנו כאן היום {board.baskets} סלים.</p>
+      <p className="text-xl text-[#4b5563]">ככה המערכת לומדת מה אנשים רוצים באמת.{board.baskets > 0 ? ` נבנו כאן היום ${board.baskets} סלים.` : ""}</p>
       {board.baskets === 0 ? (
-        <div className="rounded-3xl bg-[#eef3f8] p-6 text-xl">הלוח מתמלא עם כל סל שנבנה כאן. אפשר להתחיל ב"אני שרה", ולחזור לכאן.</div>
+        <div className="rounded-3xl bg-[#eef3f8] p-6 text-xl space-y-4">
+          <p>הלוח מתמלא עם כל סל שנבנה כאן. אפשר להתחיל ב"אני שרה", ולחזור לכאן.</p>
+          <button
+            type="button"
+            className="inline-flex min-h-[56px] items-center justify-center rounded-full bg-[#1B3A5C] px-6 text-lg font-bold text-white hover:bg-[#2d5a8c]"
+            onClick={() => {
+              booth.start("citizen", bookingIds());
+              navigate("/citizen");
+            }}
+          >
+            לבנות סל לשרה
+          </button>
+        </div>
       ) : (
         <>
           <div className="space-y-3" role="list" aria-label="בחירות לפי תחום">
