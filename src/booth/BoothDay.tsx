@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Page } from "./BoothPanels";
 import { PARTNERS } from "./content";
+import { PartnersStrip } from "./Partners";
 import { readBoard, readRoles } from "./dayBoard";
 
 function useBoard(ms = 2000) {
@@ -26,6 +27,7 @@ export function BoothWall() {
   const max = Math.max(1, ...board.byCat.map(([, n]) => n));
   return (
     <Page>
+      <PartnersStrip />
       <h1 className="text-4xl sm:text-6xl font-extrabold text-[#1B3A5C]">מה מבקרי הכנס בחרו היום</h1>
       <p className="text-2xl font-bold text-[#2d5a8c]">כך המדינה לומדת מה עובד ולמי. אלה בחירות של מבקרים, לא נתוני תושבים.</p>
       {board.baskets === 0 ? (
@@ -67,6 +69,7 @@ export function BoothSummary() {
   return (
     <Page>
       <h1 className="text-3xl sm:text-5xl font-extrabold text-[#1B3A5C]">סיכום היום בדוכן</h1>
+      <PartnersStrip full />
       <p className="text-xl text-[#4b5563]">{date}. נתונים אנונימיים: אין שם או פרט מזהה של מבקר.</p>
       <section aria-labelledby="sum-baskets" className="rounded-3xl bg-white border-2 border-[#e5e7eb] p-5 space-y-2">
         <h2 id="sum-baskets" className="text-2xl font-extrabold text-[#1B3A5C]">{board.baskets} סלים נבנו</h2>

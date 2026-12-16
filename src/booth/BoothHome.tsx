@@ -9,8 +9,9 @@ import { ChevronLeft } from "lucide-react";
 import { appSettings } from "@/pilot/settings";
 import { booth, useBooth, type TourLens } from "./store";
 import { bookingIds, readBoard } from "./dayBoard";
-import { BEFORE_AFTER, SOURCE_LINE } from "./content";
+import { BEFORE_AFTER, CORE_MESSAGE, SOURCE_LINE } from "./content";
 import "./booth-story.css";
+import { PartnersLine } from "./Partners";
 
 interface Door {
   lens: TourLens;
@@ -62,6 +63,7 @@ export default function BoothHome() {
       <div className="max-w-6xl mx-auto space-y-4">
         <section className="rounded-3xl bg-gradient-to-l from-[#1B3A5C] to-[#2d5a8c] p-3 sm:p-5 text-white shadow-lg space-y-1">
           <span className="inline-block rounded-full bg-white/20 px-4 py-1 text-base font-bold">תחרות החדשנות הממשלתית 2026</span>
+          <PartnersLine />
           <h1 className={attract ? "sr-only" : "text-2xl sm:text-4xl font-extrabold leading-tight"}>{QUESTION}</h1>
           {attract ? (
             <div className="booth-attract" aria-hidden="true">
@@ -73,7 +75,7 @@ export default function BoothHome() {
               <p className="booth-attract__slide text-3xl sm:text-4xl font-extrabold leading-tight">געו כדי להתחיל. דקה אחת מספיקה.</p>
             </div>
           ) : (
-            <p className="text-base sm:text-xl text-white/90">בחירה אחת של שרה, ושלושה מסכים זזים: שלה, של המלווה ושל המדינה.</p>
+            <p className="text-base sm:text-xl text-white/90"><b className="text-white">הסל האישי: {CORE_MESSAGE}.</b> בחירה אחת של שרה, שלושה מסכים זזים.</p>
           )}
         </section>
         <div className="grid gap-4 md:grid-cols-3">
@@ -99,7 +101,14 @@ export default function BoothHome() {
         <div className="flex flex-wrap items-center justify-center gap-4">
           <button
             type="button"
-            className="inline-flex items-center justify-center rounded-full border-2 border-[#1B3A5C] bg-white px-6 text-base font-bold text-[#1B3A5C] hover:bg-[#eef3f8]"
+            className="inline-flex min-h-[56px] items-center justify-center rounded-full border-2 border-[#1B3A5C] bg-[#1B3A5C] px-6 text-base font-bold text-white hover:bg-[#2d5a8c]"
+            onClick={() => navigate("/booth/journey")}
+          >
+            שרה מקצה לקצה - 30 שניות
+          </button>
+          <button
+            type="button"
+            className="inline-flex min-h-[56px] items-center justify-center rounded-full border-2 border-[#1B3A5C] bg-white px-6 text-base font-bold text-[#1B3A5C] hover:bg-[#eef3f8]"
             onClick={() => go("judges", "/booth/challenge")}
           >
             מסלול שופטים - 30 שניות

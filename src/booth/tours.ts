@@ -74,7 +74,7 @@ const pickStep: Step = {
 const whyStep: Step = {
   title: "למה זה מתאים לה",
   text: "כל המלצה מגיעה עם הסיבה: מה חשוב לה, מה קרוב ונוח.",
-  target: [{ text: /למה זה מתאים לך/ }],
+  target: [{ css: "section[aria-labelledby='why-h']" }, { text: /למה זה מתאים לך/ }],
 };
 const joinStep: Step = {
   title: "מצטרפים בכמה נגיעות",
@@ -129,6 +129,12 @@ const gapStep: Step = {
 
 const companionShort: Step[] = [approveStep, pictureStep, gapStep];
 
+const journeyStep: Step = {
+  route: "/booth/journey",
+  compact: true,
+  title: "שרה, מקצה לקצה",
+  text: "מה שרה בחרה, מה רונית עושה, ומה המדינה לומדת.",
+};
 const boardStep: Step = {
   route: "/booth/board",
   compact: true,
@@ -139,6 +145,7 @@ const boardStep: Step = {
 const hqShort = (s: Pick<BoothState, "order">): Step[] => [
   ...(s.order[0] === "hq" ? [challengeStep] : []),
   boardStep,
+  journeyStep,
   {
     route: "/booth/agents",
     compact: true,
@@ -151,7 +158,7 @@ const hqShort = (s: Pick<BoothState, "order">): Step[] => [
 
 const judges: Step[] = [
   challengeStep,
-  resultsStep,
+  journeyStep,
   {
     route: "/citizen",
     title: "המוצר חי: געו בהמלצה",
@@ -162,9 +169,9 @@ const judges: Step[] = [
   {
     title: "ההמלצה מגיעה עם הסיבה",
     text: "כל המלצה מוסברת, והבחירה של האדם.",
-    target: [{ text: /למה זה מתאים לך/ }],
+    target: [{ css: "section[aria-labelledby='why-h']" }, { text: /למה זה מתאים לך/ }],
   },
-  scaleStep,
+  resultsStep,
   { route: "/booth/ready", compact: true, title: "מה קיים ומה בדרך", text: "רק עובדות מאושרות: מה עובד היום, ומה נבנה עם שותפים." },
 ];
 

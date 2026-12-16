@@ -16,6 +16,7 @@ import BoothHome from "@/booth/BoothHome";
 import BoothEnd from "@/booth/BoothEnd";
 import BoothTour from "@/booth/BoothTour";
 import { BoothAgents, BoothReady, BoothWeek } from "@/booth/BoothStory";
+import BoothJourney from "@/booth/BoothJourney";
 import { BoothSummary, BoothWall } from "@/booth/BoothDay";
 import { BoothBoard, BoothChallenge, BoothResults, BoothScale } from "@/booth/BoothPanels";
 import AppShell from "@/components/layout/AppShell";
@@ -95,6 +96,7 @@ export default function LegacyApp() {
                 <Route path="/booth/board" element={<BoothBoard />} />
                 <Route path="/booth/scale" element={<BoothScale />} />
                 <Route path="/booth/results" element={<BoothResults />} />
+                <Route path="/booth/journey" element={<BoothJourney />} />
                 <Route path="/booth/week" element={<BoothWeek />} />
                 <Route path="/booth/agents" element={<BoothAgents />} />
                 <Route path="/booth/ready" element={<BoothReady />} />

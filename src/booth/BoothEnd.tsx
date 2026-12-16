@@ -10,6 +10,7 @@ import { useBoothReset } from "./BoothChrome";
 import { bookingIds, noteRole, readBoard, type RoleId } from "./dayBoard";
 import { CONTACT_MAIL, PARTNERS } from "./content";
 import { ResultsBoard } from "./ResultsBoard";
+import { PartnersStrip } from "./Partners";
 
 const QR = import.meta.glob("./qr/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const qrOf = (id: string) => QR[`./qr/${id}.svg`] ?? "";
@@ -45,6 +46,7 @@ export default function BoothEnd() {
       <div className="max-w-6xl mx-auto space-y-8">
         <h1 className="text-3xl sm:text-5xl font-extrabold text-[#1B3A5C] leading-tight">{SENTENCE[lens](picked)}</h1>
         <ResultsBoard compact />
+        <PartnersStrip full />
 
         <section className="rounded-3xl bg-gradient-to-l from-[#1B3A5C] to-[#2d5a8c] p-6 space-y-4 text-white shadow-lg" aria-labelledby="partners-h">
           <h2 id="partners-h" className="text-2xl sm:text-3xl font-extrabold text-white">מי אתם בסיפור?</h2>
@@ -74,9 +76,9 @@ export default function BoothEnd() {
                 <p className="text-lg">סרקו, והמייל נפתח עם נושא מוכן. או כתבו אל <span dir="ltr">{CONTACT_MAIL}</span></p>
               </div>
             </div>
-          ) : (
+          ) : readBoard().baskets > 0 ? (
             <p className="text-lg font-bold">היום נבנו כאן {readBoard().baskets} סלים</p>
-          )}
+          ) : null}
         </section>
 
         <section className="rounded-3xl bg-[#eef3f8] p-6 space-y-4" aria-labelledby="other-h">
