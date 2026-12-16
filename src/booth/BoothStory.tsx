@@ -151,7 +151,7 @@ export function BoothReady() {
         <Column title="קיים היום" items={READY.exists} Icon={CheckCircle2} tone="bg-white border-[#e5e7eb]" />
         <Column title="בדרך, עם שותפים" items={READY.coming} Icon={Clock} tone="bg-[#eef3f8] border-[#cfdcea]" />
       </div>
-      <PartnersStrip />
+      <PartnersStrip full />
     </Page>
   );
 }

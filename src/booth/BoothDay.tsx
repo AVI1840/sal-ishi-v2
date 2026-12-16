@@ -69,7 +69,7 @@ export function BoothSummary() {
   return (
     <Page>
       <h1 className="text-3xl sm:text-5xl font-extrabold text-[#1B3A5C]">סיכום היום בדוכן</h1>
-      <PartnersStrip />
+      <PartnersStrip full />
       <p className="text-xl text-[#4b5563]">{date}. נתונים אנונימיים: אין שם או פרט מזהה של מבקר.</p>
       <section aria-labelledby="sum-baskets" className="rounded-3xl bg-white border-2 border-[#e5e7eb] p-5 space-y-2">
         <h2 id="sum-baskets" className="text-2xl font-extrabold text-[#1B3A5C]">{board.baskets} סלים נבנו</h2>

@@ -9,7 +9,7 @@ import { ChevronLeft } from "lucide-react";
 import { appSettings } from "@/pilot/settings";
 import { booth, useBooth, type TourLens } from "./store";
 import { bookingIds, readBoard } from "./dayBoard";
-import { BEFORE_AFTER, SOURCE_LINE } from "./content";
+import { BEFORE_AFTER, CORE_MESSAGE, SOURCE_LINE } from "./content";
 import "./booth-story.css";
 import { PartnersLine } from "./Partners";
 
@@ -75,7 +75,7 @@ export default function BoothHome() {
               <p className="booth-attract__slide text-3xl sm:text-4xl font-extrabold leading-tight">געו כדי להתחיל. דקה אחת מספיקה.</p>
             </div>
           ) : (
-            <p className="text-base sm:text-xl text-white/90"><b className="text-white">הסל האישי.</b> בחירה אחת של שרה, ושלושה מסכים זזים: שלה, של המלווה ושל המדינה.</p>
+            <p className="text-base sm:text-xl text-white/90"><b className="text-white">הסל האישי: {CORE_MESSAGE}.</b> בחירה אחת של שרה, שלושה מסכים זזים.</p>
           )}
         </section>
         <div className="grid gap-4 md:grid-cols-3">

@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react";
 import { readBoard } from "./dayBoard";
 import { useBooth } from "./store";
-import { CHALLENGE, EXPAND, SCALE } from "./content";
+import { CHALLENGE, CORE_MESSAGE, EXPAND, SCALE } from "./content";
 import { ResultsBoard } from "./ResultsBoard";
 import { PartnersStrip } from "./Partners";
 
@@ -38,7 +38,8 @@ export function BoothChallenge() {
       </div>
       <h1 className="text-3xl sm:text-5xl font-extrabold text-[#1B3A5C] text-center">מי אחראי שהאדם ימשיך לצאת מהבית?</h1>
       <p className="text-xl text-center font-bold text-[#2d5a8c]">לצד הסיוע: השקעה במניעה, בבחירה ובעצמאות</p>
-      <PartnersStrip title="התשובה: אחריות משותפת" />
+      <p className="text-2xl sm:text-3xl text-center font-extrabold text-[#1B3A5C]">התשובה: {CORE_MESSAGE}.</p>
+      <PartnersStrip />
     </Page>
   );
 }

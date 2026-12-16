@@ -46,7 +46,7 @@ export default function BoothEnd() {
       <div className="max-w-6xl mx-auto space-y-8">
         <h1 className="text-3xl sm:text-5xl font-extrabold text-[#1B3A5C] leading-tight">{SENTENCE[lens](picked)}</h1>
         <ResultsBoard compact />
-        <PartnersStrip />
+        <PartnersStrip full />
 
         <section className="rounded-3xl bg-gradient-to-l from-[#1B3A5C] to-[#2d5a8c] p-6 space-y-4 text-white shadow-lg" aria-labelledby="partners-h">
           <h2 id="partners-h" className="text-2xl sm:text-3xl font-extrabold text-white">מי אתם בסיפור?</h2>
