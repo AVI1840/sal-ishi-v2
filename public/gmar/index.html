@@ -80,7 +80,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .vs .b{background:var(--ps);color:var(--p)}
 .vs b{display:block;font-size:13px;margin-bottom:4px;opacity:.8}
 .qs{flex:1;display:flex;flex-direction:column;gap:14px}
-.qs .card{padding:16px 18px}
+.qs .card{padding:16px 18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .rw{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #EEF1F5;font-size:18px;font-weight:700}
 .rw:last-child{border-bottom:0}
 .rw .ii{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}
@@ -211,13 +211,15 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
       <div class="fld"><small>מצב בבית</small><b>אלמן, גר לבד</b></div>
       <div class="fld"><small>תפקוד</small><b>עצמאי בבית</b></div>
       <div class="fld"><small>קושי עיקרי</small><b>הליכה ארוכה</b></div>
+      <div class="fld"><small>מלווה</small><b>רונית לוי</b></div>
+      <div class="fld"><small>כניסה לתוכנית</small><b>היום</b></div>
      </div>
      <div class="vs"><div class="a"><b>הגמלה היום</b>שעות מטפלת או קצבה. אותו מענה לכולם.</div><div class="b"><b>עם הסל האישי</b>10 נקודות לבחירה ומלווה אישית שמחברת לשירותים.</div></div>
     </div>
     <div class="qs">
      <div><div class="h1">שאלון הכניסה של חיים</div><div class="sub">מה חשוב לו, ומה עוצר אותו היום</div></div>
-     <div class="card"><div class="ct">מה חשוב לחיים</div><div id="wants"></div></div>
-     <div class="card"><div class="ct">מה עוצר אותו</div><div id="stops"></div></div>
+     <div class="two"><div class="card"><div class="ct">מה חשוב לחיים</div><div id="wants"></div></div>
+     <div class="card"><div class="ct">מה עוצר אותו</div><div id="stops"></div></div></div>
      <div class="card"><div class="ct">מדדי בסיס בכניסה לתוכנית</div><div class="base"><div class="kp r"><small>קשרים חברתיים</small><b>נמוך</b></div><div class="kp r"><small>פעילות גופנית</small><b>אין</b></div><div class="kp y"><small>שימוש בנייד</small><b>בסיסי</b></div></div></div>
     </div>
    </section>
