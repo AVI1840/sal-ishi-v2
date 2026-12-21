@@ -86,6 +86,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .rw:last-child{border-bottom:0}
 .rw .ii{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}
 .rw .pr{white-space:nowrap;margin-right:auto;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--ps);color:var(--p)}
+.who2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.who2 div{background:var(--ps);color:var(--p);border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.4}.who2 b{display:block;font-size:17px}
 .base{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .kp{border-radius:12px;padding:12px 14px}
 .kp small{display:block;font-size:13.5px;font-weight:700;opacity:.85}
@@ -103,7 +104,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .sv .tx{flex:1;min-width:0}
 .sv .nm{font-size:17px;font-weight:800;line-height:1.2}
 .sv .ds{font-size:13px;color:var(--mu);line-height:1.3;margin-top:2px}
-.sv .rc{display:inline-block;font-size:12.5px;font-weight:800;color:#8A5A00;background:#FFF2CC;border-radius:6px;padding:1px 7px;margin-top:3px}
+.sv .mt2{display:flex;align-items:center;gap:6px;margin-top:3px;white-space:nowrap}.sv .rc{display:inline-block;font-size:12.5px;font-weight:800;color:#8A5A00;background:#FFF2CC;border-radius:6px;padding:1px 7px}.sv .mm{font-size:12px;color:var(--mu)}.sv .no{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;border-radius:999px;background:var(--p);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px}
 .sv .sc{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none;width:62px}
 .sv .mt{font-size:19px;font-weight:800;color:var(--p);line-height:1}
 .sv .mt small{display:block;font-size:11px;font-weight:700;color:var(--mu);text-align:center}
@@ -132,6 +133,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .toast{position:absolute;left:50%;bottom:10px;transform:translate(-50%,20px);background:var(--tx);color:#fff;font-size:17px;font-weight:700;padding:12px 22px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:5;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 /* s3 */
+.hd3{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.crm{display:flex;gap:8px}.crm span{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--mu)}.crm b{color:var(--tx);font-size:17px}.crm .al{background:var(--was);border-color:#F1DDAE;color:var(--wa)}.crm .al b{color:var(--wa)}
 #s3{flex-direction:column;gap:14px}
 .s3g{flex:1;display:grid;grid-template-columns:1.25fr 1fr;gap:16px;min-height:0}
 .s3g .card{padding:16px 18px;display:flex;flex-direction:column;min-height:0}
@@ -153,7 +155,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .gl{display:flex;justify-content:space-between;font-size:15.5px;font-weight:700;margin-bottom:5px}
 .gl span:last-child{color:var(--mu);font-weight:400;font-size:13.5px}
 .gb{height:12px;border-radius:999px;background:#EAEFF5;overflow:hidden}
-.gb i{display:block;height:100%;width:0;border-radius:999px;background:var(--ok);transition:width .9s ease}
+.gb i{display:block;height:100%;width:0;border-radius:999px;background:#7FA3CC;transition:width .9s ease}
 .bl{display:flex;flex-direction:column;gap:6px}.bl div{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border-radius:8px;padding:7px 12px;font-size:15.5px;font-weight:700}.bl b{font-size:13.5px;padding:3px 10px;border-radius:999px}.bl b.r{background:var(--ers);color:var(--er)}.bl b.y{background:var(--was);color:var(--wa)}
 .note{margin-top:auto;font-size:14.5px;color:var(--p);background:var(--ps);border-radius:10px;padding:10px 12px;line-height:1.45}
 /* s4 */
@@ -174,11 +176,13 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .band .bt{font-size:20px;font-weight:700;line-height:1.35}
 .band .bt small{display:block;font-size:14.5px;font-weight:400;opacity:.85}
 .fine{font-size:13.5px;color:var(--mu)}
+#off{display:none;position:fixed;inset:0;background:rgba(15,25,40,.55);z-index:8;align-items:center;justify-content:center}#off.on{display:flex}#off .ob{background:#fff;border-radius:16px;padding:26px 30px;max-width:460px;font-size:17px;line-height:1.5;text-align:center}#off b{display:block;font-size:22px;color:var(--p);margin-bottom:6px}#off small{display:block;direction:ltr;color:var(--mu);margin:10px 0 14px;font-size:13px}#off button{background:var(--p);color:#fff;font-size:17px;font-weight:700;padding:10px 26px;border-radius:10px}
 #rot{display:none;position:fixed;inset:0;background:var(--p);color:#fff;font-size:22px;font-weight:700;align-items:center;justify-content:center;text-align:center;z-index:9;padding:30px}
 @media (orientation:portrait) and (max-width:900px){#rot{display:flex}}
 </style>
 </head>
 <body>
+<div id="off"><div class="ob"><b>אין כאן חיבור לאינטרנט</b>את אב הטיפוס המלא אפשר לפתוח בטלפון, דרך ה-QR שבדף ביד.<small>https://avi1840.github.io/sal-ishi-v2/#/coordinator</small><button id="offx">סגירה</button></div></div>
 <div id="rot">כדאי לסובב את הטאבלט לרוחב</div>
 <div id="stage">
  <aside class="sb">
@@ -197,7 +201,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
  </aside>
  <div class="mn">
   <div class="tb">
-   <div class="crumb">זכאים &rsaquo; <b>חיים כ.</b> &middot; תיק לדוגמה</div>
+   <div class="crumb" id="crumb">זכאים &rsaquo; <b>חיים כ.</b> &middot; תיק לדוגמה</div>
    <div class="sp"></div>
    <span class="pill g">פיילוט ירושלים · מספטמבר 2024</span>
    <span class="pill a">אב-טיפוס · נתוני דמה</span>
@@ -208,7 +212,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
    <section class="scr" id="s1">
     <div class="card pc">
      <div class="pt"><div class="av"><svg viewBox="0 0 84 84"><circle cx="42" cy="34" r="15" fill="#C9A98B"/><path d="M27 30c1-10 8-14 15-14s14 4 15 14c-3-5-9-6-15-6s-12 1-15 6z" fill="#E6E6E6"/><path d="M14 84c2-17 13-26 28-26s26 9 28 26z" fill="#1A385B"/><path d="M36 58l6 8 6-8" fill="#fff"/></svg></div>
-      <div><div class="pn">חיים, 78</div><div class="pm">פסגת זאב, ירושלים · דמות מומחזת</div></div></div>
+      <div><div class="pn">חיים, 78</div><div class="pm">פסגת זאב, ירושלים</div></div></div>
      <div class="flds">
       <div class="fld"><small>גמלה</small><b>סיעוד, רמה 2</b></div>
       <div class="fld"><small>מצב בבית</small><b>אלמן, גר לבד</b></div>
@@ -225,12 +229,13 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
      <div class="two"><div class="card"><div class="ct">מה חשוב לחיים</div><div id="wants"></div></div>
      <div class="card"><div class="ct">מה עוצר אותו</div><div id="stops"></div></div></div>
      <div class="card"><div class="ct">מדדי בסיס בכניסה לתוכנית</div><div class="base"><div class="kp r"><small>קשרים חברתיים</small><b>נמוך</b></div><div class="kp r"><small>פעילות גופנית</small><b>אין</b></div><div class="kp y"><small>שימוש בנייד</small><b>בסיסי</b></div></div></div>
+     <div class="card"><div class="ct">מי עושה מה</div><div class="who2"><div><b>המנוע</b>מתאים שירותים, מדרג ועוקב אחרי ההתקדמות</div><div><b>המלווה</b>מכירה את חיים, מסירה חסמים ונשארת איתו</div></div></div>
     </div>
    </section>
    <section class="scr" id="s2">
     <div class="s2m">
      <div class="h1">המנוע דירג את השירותים לפי היעדים של חיים</div>
-     <div class="sub">הציון משקלל מניעה, מוטיבציה, פרופיל, קרבה לבית ומה שעבד לאנשים דומים. המנוע ממליץ, חיים והמלווה בוחרים.</div>
+     <div class="sub">12 לדוגמה מתוך 176 שירותים שמופו בירושלים. הציון משקלל מניעה, מוטיבציה, פרופיל, קרבה לבית ומה שעבד לאנשים דומים.</div>
      <div class="lg" id="legend"></div>
      <div class="list" id="list"></div>
     </div>
@@ -242,9 +247,9 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
     <div class="toast" id="toast"></div>
    </section>
    <section class="scr" id="s3">
-    <div><div class="h1">תיק המלווה: מה קורה אחרי הבחירה</div><div class="sub">המנוע מתאים ועוקב. המלווה מסירה את מה שעוצר את חיים.</div></div>
+    <div class="hd3"><div><div class="h1">תיק המלווה: מה קורה אחרי הבחירה</div><div class="sub">המנוע מתאים ועוקב. המלווה מסירה את מה שעוצר את חיים.</div></div><div class="crm"><span>התיק של רונית: <b>75</b> משתתפים</span><span class="al"><b>2</b> התראות פתוחות</span></div></div>
     <div class="s3g">
-     <div class="card"><div class="ct">תכנית הפעולה של המלווה</div><div class="chips" id="chips"></div><div class="tl" id="tl" style="margin-top:8px"></div></div>
+     <div class="card"><div class="ct">תוכנית הפעולה של המלווה</div><div class="chips" id="chips"></div><div class="tl" id="tl" style="margin-top:8px"></div></div>
      <div class="card"><div class="ct">מדדי מעקב</div>
       <div class="kpis"><div><small>יעדים מכוסים</small><b id="kg">0/3</b></div><div><small>נקודות בשימוש</small><b id="kn">0/10</b></div></div>
       <div id="goals"></div>
@@ -262,7 +267,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
      <div class="card"><b>40%</b><div class="l">פחות הידרדרות חדה</div><div class="x">מול יותר מ-7,000 זכאים דומים</div><div class="src">נתוני גמלת הסיעוד, השוואה מותאמת. לא ניסוי מבוקר.</div></div>
     </div>
     <div class="part"><div><b>יותר מ-340</b>התחילו בתוכנית</div><div><b>כ-286</b>פעילים היום</div><div><b>72%</b>נשארו מעל שנה</div></div>
-    <div class="band"><div class="yr">2027</div><div class="bt">הרחבה מתוקצבת ב-40 מיליון ש"ח<small>ארבע שכונות נוספות בירושלים וחמש רשויות. ובהמשך, המודל בנוי לכ-300 אלף זכאים.</small></div></div>
+    <div class="band"><div class="yr">2027</div><div class="bt">הרחבה מתוקצבת ב-40 מיליון ש"ח<small>ארבע שכונות נוספות בירושלים וחמש רשויות</small></div></div>
     <div class="fine">הדמות והמסכים הם המחשה. הנתונים במסך הזה מהפיילוט.</div>
    </section>
   </div>
@@ -289,12 +294,12 @@ lonely:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-7 7-7s7 3 7 7"/>',
 alert:'<path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17v.5"/>'
 };
 const svg=(k,c)=>'<svg viewBox="0 0 24 24" fill="none" stroke="'+(c||'currentColor')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+IC[k]+'</svg>';
-const CATS={1:['שייכות חברתית','var(--c1)','var(--c1s)'],2:['קידום בריאות ותפקוד','var(--c2)','var(--c2s)'],3:['חוסן','var(--c3)','var(--c3s)'],4:['אוריינות דיגיטלית','var(--c4)','var(--c4s)'],5:['מניעה ובטיחות','var(--c5)','var(--c5s)']};
+const CATS={1:['שייכות חברתית','var(--c1)','var(--c1s)'],2:['קידום בריאות ותפקוד','var(--c2)','var(--c2s)'],3:['חוסן','var(--c3)','var(--c3s)'],4:['אוריינות דיגיטלית','var(--c4)','var(--c4s)'],5:['מוצרי מניעה ובטיחות','var(--c5)','var(--c5s)']};
 const BAR={"near": "איתור קבוצה קרובה לבית ורישום", "coord": "תיאום ורישום מול נותן השירות", "first": "ליווי לפעילות הראשונה", "fear": "שיחה על החשש לפני שמתחילים", "digital": "עזרה דיגיטלית בהפעלה הראשונה"};
-const CARDS=[{"n": "מועדון חברתי שכונתי", "d": "מפגש קבוע עם חברים, קרוב לבית", "k": 1, "p": 3, "ic": "people", "b": "near", "m": 94, "rec": "נגד הבדידות"}, {"n": "מקהלה קהילתית", "d": "שרים יחד פעם בשבוע", "k": 1, "p": 2, "ic": "music", "b": "near", "m": 76}, {"n": "התנדבות בקהילה", "d": "עוזר לילדים בבית הספר השכונתי", "k": 1, "p": 2, "ic": "heart", "b": "coord", "m": 63}, {"n": "התעמלות בפארק", "d": "חיזוק ושיווי משקל עם מדריך", "k": 2, "p": 2, "ic": "tree", "b": "first", "m": 91, "rec": "לזוז בביטחון"}, {"n": "חדר כושר ובריכה", "d": "מנוי עם מדריך לגיל השלישי", "k": 2, "p": 4, "ic": "gym", "b": "coord", "m": 51}, {"n": "ייעוץ תזונה", "d": "פגישה עם תזונאית ותפריט אישי", "k": 2, "p": 2, "ic": "apple", "b": "coord", "m": 44}, {"n": "אימון מוח וזיכרון", "d": "תרגול בקבוצה קטנה, משחקים ואתגרים", "k": 3, "p": 3, "ic": "brain", "b": "coord", "m": 57}, {"n": "קבוצת תמיכה רגשית", "d": "שיחה בקבוצה עם מנחה מקצועי", "k": 3, "p": 2, "ic": "chat", "b": "fear", "m": 72}, {"n": "הדרכת סמארטפון", "d": "שיחות וידאו, תמונות ווואטסאפ", "k": 4, "p": 2, "ic": "phone", "b": "digital", "m": 88, "rec": "וידאו עם הנכדים"}, {"n": "תורים ותשלומים בנייד", "d": "קובע תור לרופא ומשלם בלי לצאת", "k": 4, "p": 2, "ic": "cal", "b": "digital", "m": 60}, {"n": "שעון חירום עם GPS", "d": "לחצן שמזעיק עזרה בכל מקום", "k": 5, "p": 3, "ic": "watch", "b": "digital", "m": 68}, {"n": "התאמות בטיחות בבית", "d": "מאחזים, תאורה ופסים נגד החלקה", "k": 5, "p": 3, "ic": "home", "b": "coord", "m": 66}];
+const CARDS=[{"n": "מועדון חברתי שכונתי", "g": [0], "mt": "400 מ' מהבית · א', ד'", "d": "מפגש קבוע עם חברים, קרוב לבית", "k": 1, "p": 3, "ic": "people", "b": "near", "m": 92, "rec": "נגד הבדידות"}, {"n": "מקהלה קהילתית", "g": [0], "mt": "1.2 ק\"מ · ג'", "d": "שרים יחד פעם בשבוע", "k": 1, "p": 2, "ic": "music", "b": "near", "m": 76}, {"n": "התנדבות בקהילה", "g": [0], "mt": "600 מ' · ב'", "d": "עוזר לילדים בבית הספר השכונתי", "k": 1, "p": 2, "ic": "heart", "b": "coord", "m": 63}, {"n": "התעמלות בפארק", "g": [1], "mt": "300 מ' · ב', ה'", "d": "חיזוק ושיווי משקל עם מדריך", "k": 2, "p": 2, "ic": "tree", "b": "first", "m": 91, "rec": "לזוז בביטחון"}, {"n": "חדר כושר ובריכה", "g": [1], "mt": "2.5 ק\"מ · גמיש", "d": "מנוי עם מדריך לגיל השלישי", "k": 2, "p": 4, "ic": "gym", "b": "coord", "m": 51}, {"n": "ייעוץ תזונה", "g": [], "mt": "במרפאה · פגישה אחת", "d": "פגישה עם תזונאית ותפריט אישי", "k": 2, "p": 2, "ic": "apple", "b": "coord", "m": 44}, {"n": "אימון מוח וזיכרון", "g": [], "mt": "800 מ' · ג'", "d": "תרגול בקבוצה קטנה, משחקים ואתגרים", "k": 3, "p": 3, "ic": "brain", "b": "coord", "m": 57}, {"n": "קבוצת תמיכה רגשית", "g": [0], "mt": "1 ק\"מ · ד'", "d": "שיחה בקבוצה עם מנחה מקצועי", "k": 3, "p": 2, "ic": "chat", "b": "fear", "m": 72}, {"n": "הדרכת סמארטפון", "g": [2], "mt": "בבית · 4 מפגשים", "d": "שיחות וידאו, תמונות ווואטסאפ", "k": 4, "p": 2, "ic": "phone", "b": "digital", "m": 88, "rec": "וידאו עם הנכדים"}, {"n": "תורים ותשלומים בנייד", "g": [], "mt": "בבית · 2 מפגשים", "d": "קובע תור לרופא ומשלם בלי לצאת", "k": 4, "p": 2, "ic": "cal", "b": "digital", "m": 60}, {"n": "שעון חירום עם GPS", "g": [1], "mt": "התקנה בבית", "d": "לחצן שמזעיק עזרה בכל מקום", "k": 5, "p": 3, "ic": "watch", "b": "digital", "m": 68}, {"n": "התאמות בטיחות בבית", "g": [1], "mt": "בבית · ביקור אחד", "d": "מאחזים, תאורה ופסים נגד החלקה", "k": 5, "p": 3, "ic": "home", "b": "coord", "m": 66}];
 const ORDER=CARDS.map((c,i)=>i).sort((a,b)=>CARDS[b].m-CARDS[a].m);
 const GOALS=[{n:'לפגוש אנשים',k:[1,3],i:'people'},{n:'לזוז בביטחון',k:[2,5],i:'walk'},{n:'לדבר עם הנכדים',k:[4],i:'phone'}];
-const STOPS=[{n:'גר לבד מאז שהתאלמן',i:'lonely'},{n:'חושש ליפול',i:'alert'},{n:'מתקשה עם הנייד',i:'phone'}];
+const STOPS=[{n:'חושש לצאת לבד',i:'lonely'},{n:'חושש ליפול',i:'alert'},{n:'מתקשה עם הנייד',i:'phone'}];
 const BUDGET=10,$=id=>document.getElementById(id);
 let st={s:1,sel:[]};
 const used=()=>st.sel.reduce((a,i)=>a+CARDS[i].p,0);
@@ -302,7 +307,7 @@ const maxStep=()=>st.sel.length?4:2;
 $('wants').innerHTML=GOALS.map((g,i)=>'<div class="rw"><span class="ii" style="background:var(--oks)">'+svg(g.i,'var(--ok)')+'</span>'+g.n+'<span class="pr">עדיפות '+(i+1)+'</span></div>').join('');
 $('stops').innerHTML=STOPS.map(g=>'<div class="rw"><span class="ii" style="background:var(--ers)">'+svg(g.i,'var(--er)')+'</span>'+g.n+'</div>').join('');
 $('legend').innerHTML=Object.keys(CATS).map(k=>'<span style="background:'+CATS[k][2]+';color:'+CATS[k][1]+'">'+CATS[k][0]+'</span>').join('');
-$('list').innerHTML=ORDER.map(i=>{const c=CARDS[i],k=CATS[c.k];return '<div class="sv" data-i="'+i+'" style="--cc:'+k[1]+';--cs:'+k[2]+'"><div class="ic">'+svg(c.ic,k[1])+'<span class="ok">&#10003;</span></div><div class="tx"><div class="nm">'+c.n+'</div><div class="ds">'+c.d+'</div>'+(c.rec?'<span class="rc">✦ מומלץ: '+c.rec+'</span>':'')+'</div><div class="sc"><div class="mt">'+c.m+'%<small>התאמה</small></div><span class="pt2">'+c.p+' נק\'</span></div></div>'}).join('');
+$('list').innerHTML=ORDER.map(i=>{const c=CARDS[i],k=CATS[c.k];return '<div class="sv" data-i="'+i+'" style="--cc:'+k[1]+';--cs:'+k[2]+'"><div class="ic">'+svg(c.ic,k[1])+'<span class="ok">&#10003;</span><span class="no">'+(ORDER.indexOf(i)+1)+'</span></div><div class="tx"><div class="nm">'+c.n+'</div><div class="ds">'+c.d+'</div><div class="mt2">'+(c.rec?'<span class="rc">✦ '+c.rec+'</span>':'')+'<span class="mm">'+c.mt+'</span></div></div><div class="sc"><div class="mt">'+c.m+'%<small>התאמה</small></div><span class="pt2">'+c.p+' נק\'</span></div></div>'}).join('');
 const items=[...document.querySelectorAll('.sv')];
 let tt;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
@@ -313,28 +318,29 @@ items.forEach(el=>el.addEventListener('click',()=>{
  else st.sel.push(i);
  render();
 }));
-[...$('nav').children].forEach(b=>b.addEventListener('click',()=>{const s=+b.dataset.s;if(s<=maxStep()){st.s=s;render()}}));
+[...$('nav').children].forEach(b=>b.addEventListener('click',()=>{const s=+b.dataset.s;if(!(s===3&&!st.sel.length)){st.s=s;render()}}));
 function render(){
  document.querySelectorAll('.scr').forEach((s,i)=>s.classList.toggle('on',i+1===st.s));
- [...$('nav').children].forEach((b,i)=>{const s=i+1;b.className=s===st.s?'on':(s<st.s?'done':'');b.disabled=s>maxStep();b.querySelector('i').innerHTML=s<st.s?'&#10003;':s});
+ [...$('nav').children].forEach((b,i)=>{const s=i+1;b.className=s===st.s?'on':(s<st.s?'done':'');b.disabled=(s===3&&!st.sel.length);b.querySelector('i').innerHTML=s<st.s?'&#10003;':s});
  $('pbar').style.width=(st.s*25)+'%';
+ $('crumb').innerHTML=st.s===4?'סיכום התוכנית &rsaquo; <b>תוצאות הפיילוט</b>':'זכאים &rsaquo; <b>חיים כ.</b> &middot; תיק לדוגמה';
  const u=used(),left=BUDGET-u,sel=st.sel.map(i=>CARDS[i]);
  $('left').textContent=left;
  const d=[];sel.forEach(c=>{for(let j=0;j<c.p;j++)d.push(CATS[c.k][1])});
  $('dots').innerHTML=Array.from({length:BUDGET},(_,j)=>'<i'+(d[j]?' style="background:'+d[j]+';border-color:'+d[j]+'"':'')+'></i>').join('');
  items.forEach(el=>{const i=+el.dataset.i,on=st.sel.includes(i);el.classList.toggle('on',on);el.classList.toggle('off',!on&&u+CARDS[i].p>BUDGET)});
  $('inb').innerHTML=sel.length?sel.map(c=>'<div style="--cc:'+CATS[c.k][1]+'">'+c.n+'<span>'+c.p+'</span></div>').join(''):'<div class="em">עוד לא נבחרו שירותים</div>';
- const cov=GOALS.map(g=>sel.filter(c=>g.k.includes(c.k)));
+ const cov=GOALS.map((g,gi)=>sel.filter(c=>c.g.includes(gi)));
  $('gc').innerHTML=GOALS.map((g,i)=>'<div class="'+(cov[i].length?'y':'')+'"><i>'+(cov[i].length?'&#10003;':'')+'</i>'+g.n+'</div>').join('');
  $('chips').innerHTML=sel.map(c=>'<span style="--cc:'+CATS[c.k][1]+';--cs:'+CATS[c.k][2]+'">'+c.n+'</span>').join('');
  const tl=['<div class="ti"><span class="wh">היום</span><span class="tt">שיחת היכרות ושאלון יעדים</span><span class="st d">בוצע</span></div>'];
- const WH=['יום 2','יום 4','שבוע 1','שבוע 2','שבוע 2','שבוע 3'];sel.forEach((c,i)=>tl.push('<div class="ti"><span class="wh">'+WH[i]+'</span><span class="tt">'+BAR[c.b]+'<small>'+c.n+'</small></span>'+(i<2?'<span class="st w">בטיפול</span>':'<span class="st n">מתוכנן</span>')+'</div>'));
- tl.push('<div class="ti"><span class="wh">חודש 1</span><span class="tt">שיחת מעקב עם חיים: איך הולך?</span><span class="st n">מתוכנן</span></div>');
+ const WH=['יום 2','יום 4','שבוע 1','שבוע 2','שבוע 2','שבוע 3'];const grp=[];sel.forEach(c=>{let g=grp.find(x=>x.b===c.b);if(!g){g={b:c.b,n:[]};grp.push(g)}g.n.push(c.n)});grp.forEach((g,i)=>tl.push('<div class="ti"><span class="wh">'+WH[i]+'</span><span class="tt">'+BAR[g.b]+'<small>'+g.n.join(', ')+'</small></span>'+(i<2?'<span class="st w">בטיפול</span>':'<span class="st n">מתוכנן</span>')+'</div>'));
+ tl.push('<div class="ti"><span class="wh">יום 14</span><span class="tt">שיחת מעקב עם חיים: איך הולך?</span><span class="st n">מתוכנן</span></div>');
  tl.push('<div class="ti"><span class="wh">3 חודשים</span><span class="tt">מדידה חוזרת של מדדי הבסיס</span><span class="st n">מתוכנן</span></div>');
  $('tl').innerHTML=tl.join('');
  const ng=cov.filter(x=>x.length).length;
  $('kg').textContent=ng+'/3';$('kn').textContent=u+'/10';
- $('goals').innerHTML=GOALS.map((g,i)=>{const n=cov[i].length,w=n>=2?100:n===1?60:0;return '<div class="goal"><div class="gl"><span>'+g.n+'</span><span>'+(n?cov[i].map(c=>c.n).join(', '):'אין עדיין שירות')+'</span></div><div class="gb"><i data-w="'+w+'"></i></div></div>'}).join('');
+ $('goals').innerHTML=GOALS.map((g,i)=>{const n=cov[i].length,w=n>=2?100:n===1?60:0;return '<div class="goal"><div class="gl"><span>'+g.n+'</span><span>'+(n?'מכוסה: '+cov[i].map(c=>c.n).join(', '):'אין עדיין שירות')+'</span></div><div class="gb"><i data-w="'+w+'"></i></div></div>'}).join('');
  if(st.s===3)requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.gb i').forEach(b=>b.style.width=b.dataset.w+'%')));
  const nx=$('next'),hint=$('hint');
  $('back').style.visibility=st.s>1?'visible':'hidden';
@@ -346,8 +352,9 @@ function render(){
 }
 $('next').addEventListener('click',()=>{if(st.s===4)st={s:1,sel:[]};else st.s++;render()});
 $('back').addEventListener('click',()=>{if(st.s>1)st.s--;render()});
+$('full').addEventListener('click',e=>{if(!navigator.onLine){e.preventDefault();$('off').classList.add('on')}});$('offx').addEventListener('click',()=>$('off').classList.remove('on'));
 $('reset').addEventListener('click',()=>{st={s:1,sel:[]};render()});
-let idle;const poke=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(st.s!==1||st.sel.length){st={s:1,sel:[]};render()}},120000)};['pointerdown','keydown'].forEach(e=>addEventListener(e,poke,true));poke();
+let idle;const poke=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(st.s!==4&&(st.s!==1||st.sel.length)){st={s:1,sel:[]};render()}},600000)};['pointerdown','keydown'].forEach(e=>addEventListener(e,poke,true));poke();
 const hot=window.claude&&window.claude.hot;
 if(hot){try{hot.snapshot(()=>st)}catch(e){}}
 function fit(){const s=Math.min(innerWidth/1280,innerHeight/800),g=$('stage');g.style.transform='scale('+s+')';g.style.left=((innerWidth-1280*s)/2)+'px';g.style.top=((innerHeight-800*s)/2)+'px'}
