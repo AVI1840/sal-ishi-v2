@@ -74,6 +74,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .fld{background:var(--bg);border-radius:10px;padding:9px 12px}
 .fld small{display:block;font-size:12.5px;color:var(--mu)}
 .fld b{font-size:16px}
+.ins{display:flex;flex-direction:column;gap:6px}.ins .ct{margin-bottom:2px}.sig{display:flex;justify-content:space-between;align-items:center;border-radius:10px;padding:8px 12px;font-size:15.5px}.sig span{font-size:13.5px;font-weight:800;padding:3px 10px;border-radius:999px;background:#fff}.sig.r{background:var(--ers);color:var(--er)}.sig.y{background:var(--was);color:var(--wa)}.sig.g{background:var(--oks);color:var(--ok)}
 .vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
 .vs div{border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4}
 .vs .a{background:var(--bg);color:#4A5565}
@@ -216,6 +217,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
       <div class="fld"><small>מלווה</small><b>רונית לוי</b></div>
       <div class="fld"><small>כניסה לתוכנית</small><b>היום</b></div>
      </div>
+     <div class="ins"><div class="ct">המנוע זיהה בשאלון</div><div class="sig r"><b>סיכון לבדידות</b><span>גבוה</span></div><div class="sig y"><b>סיכון לנפילה</b><span>בינוני</span></div><div class="sig g"><b>מוכנות לפעילות בקבוצה</b><span>גבוהה</span></div></div>
      <div class="vs"><div class="a"><b>הגמלה היום</b>שעות מטפלת או קצבה. אותו מענה לכולם.</div><div class="b"><b>עם הסל האישי</b>10 נקודות לבחירה ומלווה אישית שמחברת לשירותים.</div></div>
     </div>
     <div class="qs">
@@ -228,7 +230,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
    <section class="scr" id="s2">
     <div class="s2m">
      <div class="h1">המנוע דירג את השירותים לפי היעדים של חיים</div>
-     <div class="sub">12 שירותים מהקטלוג. המנוע ממליץ, חיים והמלווה בוחרים.</div>
+     <div class="sub">הציון משקלל מניעה, מוטיבציה, פרופיל, קרבה לבית ומה שעבד לאנשים דומים. המנוע ממליץ, חיים והמלווה בוחרים.</div>
      <div class="lg" id="legend"></div>
      <div class="list" id="list"></div>
     </div>
@@ -248,7 +250,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
       <div id="goals"></div>
       <div class="ct" style="margin-top:14px">מדדי הבסיס של חיים · מדידה חוזרת בעוד 3 חודשים</div>
       <div class="bl"><div><span>קשרים חברתיים</span><b class="r">נמוך</b></div><div><span>פעילות גופנית</span><b class="r">אין</b></div><div><span>שימוש בנייד</span><b class="y">בסיסי</b></div></div>
-      <div class="note">מלווה אחת לכ-75 משתתפים. המנוע עושה את ההתאמה והמעקב, והמלווה נשארת עם האנשים.</div>
+      <div class="note"><b>התראה מוקדמת:</b> אם חיים לא מגיע לפעילות שבועיים, המנוע מתריע למלווה והיא מתקשרת. מלווה אחת לכ-75 משתתפים.</div>
      </div>
     </div>
    </section>
@@ -260,7 +262,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
      <div class="card"><b>40%</b><div class="l">פחות הידרדרות חדה</div><div class="x">מול יותר מ-7,000 זכאים דומים</div><div class="src">נתוני גמלת הסיעוד, השוואה מותאמת. לא ניסוי מבוקר.</div></div>
     </div>
     <div class="part"><div><b>יותר מ-340</b>התחילו בתוכנית</div><div><b>כ-286</b>פעילים היום</div><div><b>72%</b>נשארו מעל שנה</div></div>
-    <div class="band"><div class="yr">2027</div><div class="bt">הרחבה מתוקצבת ב-40 מיליון ש"ח<small>ארבע שכונות נוספות בירושלים וחמש רשויות</small></div></div>
+    <div class="band"><div class="yr">2027</div><div class="bt">הרחבה מתוקצבת ב-40 מיליון ש"ח<small>ארבע שכונות נוספות בירושלים וחמש רשויות. ובהמשך, המודל בנוי לכ-300 אלף זכאים.</small></div></div>
     <div class="fine">הדמות והמסכים הם המחשה. הנתונים במסך הזה מהפיילוט.</div>
    </section>
   </div>
@@ -326,7 +328,7 @@ function render(){
  $('gc').innerHTML=GOALS.map((g,i)=>'<div class="'+(cov[i].length?'y':'')+'"><i>'+(cov[i].length?'&#10003;':'')+'</i>'+g.n+'</div>').join('');
  $('chips').innerHTML=sel.map(c=>'<span style="--cc:'+CATS[c.k][1]+';--cs:'+CATS[c.k][2]+'">'+c.n+'</span>').join('');
  const tl=['<div class="ti"><span class="wh">היום</span><span class="tt">שיחת היכרות ושאלון יעדים</span><span class="st d">בוצע</span></div>'];
- sel.forEach(c=>tl.push('<div class="ti"><span class="wh">שבוע 1</span><span class="tt">'+BAR[c.b]+'<small>'+c.n+'</small></span><span class="st w">בטיפול</span></div>'));
+ const WH=['יום 2','יום 4','שבוע 1','שבוע 2','שבוע 2','שבוע 3'];sel.forEach((c,i)=>tl.push('<div class="ti"><span class="wh">'+WH[i]+'</span><span class="tt">'+BAR[c.b]+'<small>'+c.n+'</small></span>'+(i<2?'<span class="st w">בטיפול</span>':'<span class="st n">מתוכנן</span>')+'</div>'));
  tl.push('<div class="ti"><span class="wh">שבועיים</span><span class="tt">שיחת מעקב עם חיים: איך הולך?</span><span class="st n">מתוכנן</span></div>');
  tl.push('<div class="ti"><span class="wh">3 חודשים</span><span class="tt">מדידה חוזרת של מדדי הבסיס</span><span class="st n">מתוכנן</span></div>');
  $('tl').innerHTML=tl.join('');
@@ -345,6 +347,7 @@ function render(){
 $('next').addEventListener('click',()=>{if(st.s===4)st={s:1,sel:[]};else st.s++;render()});
 $('back').addEventListener('click',()=>{if(st.s>1)st.s--;render()});
 $('reset').addEventListener('click',()=>{st={s:1,sel:[]};render()});
+let idle;const poke=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(st.s!==1||st.sel.length){st={s:1,sel:[]};render()}},120000)};['pointerdown','keydown'].forEach(e=>addEventListener(e,poke,true));poke();
 const hot=window.claude&&window.claude.hot;
 if(hot){try{hot.snapshot(()=>st)}catch(e){}}
 function fit(){const s=Math.min(innerWidth/1280,innerHeight/800),g=$('stage');g.style.transform='scale('+s+')';g.style.left=((innerWidth-1280*s)/2)+'px';g.style.top=((innerHeight-800*s)/2)+'px'}
