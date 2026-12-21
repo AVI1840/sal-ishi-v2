@@ -329,7 +329,7 @@ function render(){
  $('chips').innerHTML=sel.map(c=>'<span style="--cc:'+CATS[c.k][1]+';--cs:'+CATS[c.k][2]+'">'+c.n+'</span>').join('');
  const tl=['<div class="ti"><span class="wh">היום</span><span class="tt">שיחת היכרות ושאלון יעדים</span><span class="st d">בוצע</span></div>'];
  const WH=['יום 2','יום 4','שבוע 1','שבוע 2','שבוע 2','שבוע 3'];sel.forEach((c,i)=>tl.push('<div class="ti"><span class="wh">'+WH[i]+'</span><span class="tt">'+BAR[c.b]+'<small>'+c.n+'</small></span>'+(i<2?'<span class="st w">בטיפול</span>':'<span class="st n">מתוכנן</span>')+'</div>'));
- tl.push('<div class="ti"><span class="wh">שבועיים</span><span class="tt">שיחת מעקב עם חיים: איך הולך?</span><span class="st n">מתוכנן</span></div>');
+ tl.push('<div class="ti"><span class="wh">חודש 1</span><span class="tt">שיחת מעקב עם חיים: איך הולך?</span><span class="st n">מתוכנן</span></div>');
  tl.push('<div class="ti"><span class="wh">3 חודשים</span><span class="tt">מדידה חוזרת של מדדי הבסיס</span><span class="st n">מתוכנן</span></div>');
  $('tl').innerHTML=tl.join('');
  const ng=cov.filter(x=>x.length).length;
