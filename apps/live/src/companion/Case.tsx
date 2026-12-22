@@ -1,0 +1,272 @@
+import { useEffect, useState } from "react";
+import { active, came, full, hits, nextOf, open, perMonth, person, pts, say, svcOf, tpl, trailing, wallet } from "../engine/core";
+import { BARRIERS, BARRIER_IDS, GOALS, WALLET } from "../engine/data";
+import { detect } from "../engine/core";
+import { helpers, options } from "../engine/fixes";
+import { missingIn, recommend, type Match } from "../engine/match";
+import { HAIM, when } from "../engine/sim";
+import { flag, REASON, type Item } from "../engine/triage";
+import type { BarrierId, Enrollment, Fix, Person, World } from "../engine/types";
+import { ago, dm, MONTHS, date, monthStart, rel } from "../engine/util";
+import { act, useCalc } from "../store";
+import { go } from "../nav";
+import { Avatar, Btn, CatTag, Icon, Meter, Tag } from "../ui/kit";
+
+const LEVEL = { 1: "רמה 1", 2: "רמה 2", 3: "רמה 3" };
+const KIND: Record<string, string> = { came: "הגעה", missed: "אי הגעה", cancelled: "ביטול מראש", provider: "ביטול של המפעיל" };
+
+export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Item; back: () => void }) {
+  const p = person(w, pid);
+  const [call, setCall] = useState(false);
+  const [fin, setFin] = useState<string | null>(null);
+  useEffect(() => {
+    if (!w.log.some((l) => l.day === w.day && l.kind === "view" && l.pid === pid)) act({ t: "view", pid });
+  }, [pid, w.day]);
+  const it = useCalc((x) => flag(x, person(x, pid)), [pid]);
+  const talked = p.handled === w.day;
+  return (
+    <div className="page">
+      <div className="hd">
+        <button type="button" className="x" onClick={back} aria-label="חזרה לרשימה"><Icon n="ArrowRight" /></button>
+        <Avatar p={p} s={54} />
+        <div className="grow">
+          <h1>{full(p)}</h1>
+          <p className="mut">גיל {p.age}, {LEVEL[p.level]}{p.alone ? `, ${say(p, "גר", "גרה")} לבד` : ""}{p.mobility === "walker" ? ", הליכון" : p.mobility === "home" ? ", בבית" : ""}. {p.lang}. {p.channel === "app" ? "באפליקציה" : "בטלפון בלבד"}. בתוכנית {ago(w.day - p.joined).replace("לפני ", "")}.</p>
+        </div>
+      </div>
+      {fin || (talked && !call) ? (
+        <section className="done" role="status">
+          <h2 className="row"><Icon n="CircleCheck" s={24} />{fin ?? "השיחה נרשמה היום"}</h2>
+          <p>{p.enr.some((e) => e.status === "proposed") ? `ההצעה מחכה ל${p.first} באפליקציה. אם אין תשובה תוך יומיים, הפנייה חוזרת אלייך.` : "אם יופיע סימן חדש, הפנייה תיפתח שוב לבד."}</p>
+          <div className="row wrap">
+            {next && <Btn v="main" onClick={() => go(`companion-today/${next.p.id}`)}>לפנייה הבאה: {full(next.p)}</Btn>}
+            <Btn onClick={() => { setFin(null); setCall(true); }}>לתעד שיחה נוספת</Btn>
+          </div>
+        </section>
+      ) : call ? null : (
+        <Brief w={w} p={p} it={it} answered={() => setCall(true)} />
+      )}
+      {call && <Call w={w} p={p} it={it} close={() => setCall(false)} done={(t) => { setCall(false); setFin(t); document.querySelector(".case")?.scrollTo(0, 0); }} />}
+      <Basket w={w} p={p} />
+      <Recs w={w} p={p} />
+      <Life w={w} p={p} />
+    </div>
+  );
+}
+
+/** מה כדאי לדעת לפני השיחה. כל שורה נגזרת מהנתונים, לא מטקסט שנכתב מראש. */
+function facts(w: World, p: Person, it: Item | null) {
+  const out: [string, string][] = [];
+  const e = it?.eid ? p.enr.find((x) => x.id === it.eid) : active(p).filter((x) => trailing(x, p.handled) >= 2)[0];
+  for (const b of p.barriers) if (b.solved === undefined && b.since >= w.day - 3 && b.since > p.joined) out.push(["MessageCircle", `${say(p, "אמר", "אמרה")} ${rel(b.since, w.day)}: "${BARRIERS[b.id].self}"`]);
+  if (e) {
+    const s = svcOf(w, e.svc);
+    const n = trailing(e, p.handled);
+    if (it?.r !== "missed" && n >= 2) out.push(["CalendarX", `${n} מפגשים ברצף בלי הגעה ל${tpl(s).short}`]);
+    const good = active(p).find((x) => x.id !== e.id && x.att.length >= 3 && x.att.slice(-6).filter((a) => a[1] === "came").length / x.att.slice(-6).length >= 0.65);
+    if (good) { const y = good.att.slice(-6); out.push(["TrendingUp", `ל${tpl(svcOf(w, good.svc)).short} ${say(p, "הגיע", "הגיעה")} ${y.filter((a) => a[1] === "came").length} מתוך ${y.length} הפעמים האחרונות. הקושי כנראה בשירות, לא בכוחות.`]); }
+    else if (active(p).length > 1) out.push(["TrendingDown", "ההגעה ירדה גם בשירותים אחרים. כדאי לשאול על המצב הכללי."]);
+    const b = hits(p, s, e).filter((x) => x !== "digital");
+    if (b.length && !out.some((o) => o[0] === "MessageCircle")) out.push(["CircleAlert", `קושי ידוע שפוגש את השירות: ${b.map((x) => BARRIERS[x].about).join(", ")}`]);
+    if (n >= 3) out.push(["Clock", `אחרי ${5} מפגשים בלי הגעה המקום בקבוצה משתחרר`]);
+  }
+  const wt = p.enr.find((x) => x.status === "wait");
+  if (wt) out.push(["Hourglass", `${say(p, "מחכה", "מחכה")} ${w.day - wt.start} ימים ל${tpl(svcOf(w, wt.svc)).short}`]);
+  if (!out.length && it) out.push(["Info", it.why]);
+  out.push(["Phone", `שיחה אחרונה ${ago(w.day - p.lastContact)}. חשוב ${say(p, "לו", "לה")}: ${p.goals.slice(0, 2).map((g) => GOALS[g].about).join(", ")}`]);
+  return out.slice(0, 4);
+}
+function opener(p: Person, it: Item | null, w: World): string {
+  const n = `שלום ${p.first}, מדברת רונית.`;
+  const b = p.barriers.find((x) => x.solved === undefined && x.since >= w.day - 3 && x.since > p.joined);
+  if (b) return `${n} ראיתי מה שכתבת לי, תודה שסיפרת. מתי זה התחיל?`;
+  if (!it) return `${n} רציתי לשמוע מה שלומך.`;
+  const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
+  const t = e ? tpl(svcOf(w, e.svc)).short : "";
+  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
+}
+
+function Brief({ w, p, it, answered }: { w: World; p: Person; it: Item | null; answered: () => void }) {
+  return (
+    <section className="brief" aria-label="לפני השיחה">
+      <div className="row sp wrap"><h2>{it ? it.title : "אין פנייה פתוחה"}</h2>{it && <Tag tone={REASON[it.r].tone}>{REASON[it.r].rule}</Tag>}</div>
+      <ul>{facts(w, p, it).map(([ic, t]) => <li key={t}><Icon n={ic} s={18} /><span>{t}</span></li>)}</ul>
+      <p className="open">אפשר לפתוח כך: "{opener(p, it, w)}"</p>
+      <div className="row wrap">
+        <Btn v="main" big icon="PhoneCall" onClick={answered}>{say(p, "ענה", "ענתה")}, לתעד שיחה</Btn>
+        <Btn big icon="PhoneMissed" onClick={() => act({ t: "noanswer", pid: p.id })}>{say(p, "לא ענה", "לא ענתה")}</Btn>
+      </div>
+      {p.tries > 0 && <p className="sm">{p.tries} ניסיונות בלי מענה. {p.tries >= 3 ? "הצעד הבא הוא ביקור בית." : ""}</p>}
+    </section>
+  );
+}
+
+function Call({ w, p, it, close, done }: { w: World; p: Person; it: Item | null; close: () => void; done: (t: string) => void }) {
+  const e = it?.eid ? p.enr.find((x) => x.id === it.eid) : active(p).find((x) => trailing(x, p.handled) >= 2);
+  const fresh = p.barriers.filter((b) => b.solved === undefined && b.since >= w.day - 3 && b.since > p.joined).map((b) => b.id);
+  const [note, setNote] = useState("");
+  const [man, setMan] = useState<Partial<Record<BarrierId, boolean>>>(Object.fromEntries(fresh.map((b) => [b, true])));
+  const auto = detect(note);
+  const bs = BARRIER_IDS.filter((b) => man[b] ?? auto.includes(b));
+  const opts = useCalc((x) => options(x, person(x, p.id), e, bs), [bs.join(), p.id]);
+  const [main, setMain] = useState<string | null>(null);
+  const [aid, setAid] = useState<string[]>([]);
+  const chosen = opts.find((o) => o.id === main);
+  const target = chosen?.s ?? (e ? svcOf(w, e.svc) : undefined);
+  const aids = useCalc((x) => (target ? helpers(x, person(x, p.id), svcOf(x, target.id), bs) : []), [target?.id, bs.join()]);
+  const pick = aids.filter((a) => aid.includes(a.id));
+  const fixes: Fix[] = [...(chosen ? [chosen.fix] : []), ...pick.map((a) => a.fix)];
+  const needsOk = chosen && chosen.fix.k !== "refer";
+  const send = (consent: "app" | "voice") => {
+    act({ t: "talk", pid: p.id, note: note.trim(), barriers: bs, fixes, consent });
+    done(!fixes.length ? "השיחה נרשמה, בלי שינוי בסל" : needsOk ? (consent === "app" ? `ההצעה נשלחה ל${p.first}` : `${tpl(chosen!.s!).name} בסל של ${p.first}`) : "השיחה והפעולות נרשמו");
+  };
+  return (
+    <section className="card" aria-label="תיעוד שיחה">
+      <div className="step">
+        <h2>מה {say(p, "אמר", "אמרה")}?</h2>
+        <label><span className="sr">מה נאמר בשיחה</span><textarea value={note} onChange={(x) => setNote(x.target.value)} placeholder={`במילים ${say(p, "שלו", "שלה")}. למשל: כמעט החלקתי במדרגות, אני מפחד ליפול`} autoFocus /></label>
+        <div>
+          <p className="sm mut" style={{ marginBottom: 8 }} role="status">{auto.length ? "זוהה מהטקסט. לתקן אם צריך:" : "מה מקשה:"}</p>
+          <div className="chips" role="group" aria-label="מה מקשה">
+            {BARRIER_IDS.map((b) => <button type="button" key={b} className="chip" aria-pressed={bs.includes(b)} onClick={() => { setMan({ ...man, [b]: !bs.includes(b) }); setMain(null); }}>{bs.includes(b) && <Icon n="Check" s={16} />}{BARRIERS[b].about}</button>)}
+          </div>
+        </div>
+      </div>
+      <div className="step">
+        <h2>מה מציעים</h2>
+        {opts.length ? (
+          <div className="col" style={{ gap: 8 }} role="radiogroup" aria-label="פתרון">
+            {opts.map((o) => (
+              <button type="button" key={o.id} role="radio" aria-checked={main === o.id} className="opt" onClick={() => { setMain(main === o.id ? null : o.id); setAid([]); }}>
+                <i className="k">{main === o.id && <Icon n="Check" s={14} />}</i><b>{o.title}</b>
+                <span>{o.sub}{o.proof && <><br /><em className="pf" style={{ fontStyle: "normal" }}>{o.proof}</em></>}</span>
+              </button>
+            ))}
+          </div>
+        ) : <p className="mut">{bs.length ? "אין בשכונה חלופה פנויה שמתאימה לקושי הזה. אפשר לרשום מה ביקש, למטה, והמטה יראה את הביקוש." : "כשיודעים מה מקשה, מופיעים כאן פתרונות שקיימים בשכונה ונכנסים לסל."}</p>}
+        {aids.length > 0 && target && (
+          <>
+            <p className="sm mut">מה יעזור להגיע ל{tpl(target).short}</p>
+            <div className="col" style={{ gap: 8 }}>
+              {aids.map((a) => (
+                <button type="button" key={a.id} role="checkbox" aria-checked={aid.includes(a.id)} className="opt sq" onClick={() => setAid(aid.includes(a.id) ? aid.filter((x) => x !== a.id) : [...aid.filter((x) => !(a.id[0] === "b" && x[0] === "b") && !(a.id[0] === "b" && x === "esc") && !(a.id === "esc" && x[0] === "b")), a.id])}>
+                  <i className="k">{aid.includes(a.id) && <Icon n="Check" s={14} />}</i><b>{a.title}</b><span>{a.sub}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      <div className="step">
+        {chosen?.s && <Effect w={w} p={p} e={chosen.fix.k === "swap" ? e : undefined} add={chosen.s.id} />}
+        <div className="row wrap">
+          {needsOk ? (
+            <>
+              {p.channel === "app" && <Btn v="main" big icon="Send" onClick={() => send("app")}>לשלוח לאישור של {p.first}</Btn>}
+              <Btn v={p.channel === "app" ? "line" : "main"} big icon="Check" onClick={() => send("voice")}>{say(p, "אישר", "אישרה")} בשיחה</Btn>
+            </>
+          ) : <Btn v="main" big onClick={() => send("voice")} disabled={!note.trim() && !bs.length && !fixes.length}>לשמור את השיחה</Btn>}
+          <Btn v="quiet" onClick={close}>לסגור בלי לשמור</Btn>
+        </div>
+      </div>
+    </section>
+  );
+}
+function Effect({ w, p, e, add }: { w: World; p: Person; e?: Enrollment; add: string }) {
+  const s = svcOf(w, add);
+  const wa = wallet(w, p);
+  const month = active(p).filter((x) => x.id !== e?.id).reduce((a, x) => a + (tpl(svcOf(w, x.svc)).kind === "product" ? 0 : perMonth(svcOf(w, x.svc))), 0);
+  const prod = tpl(s).kind === "product";
+  return <p className="sm mut">{prod ? `${pts(tpl(s))} נקודות חד פעמיות. פנויות ${wa.free}.` : `חודש מלא אחרי השינוי: ${month + perMonth(s)} מתוך ${WALLET} נקודות. נכנס לסל.`}</p>;
+}
+
+function Basket({ w, p }: { w: World; p: Person }) {
+  const wa = wallet(w, p);
+  const xs = p.enr.filter((e) => e.status !== "ended");
+  return (
+    <section className="card pad col">
+      <div className="row sp wrap"><h2>הסל</h2><span className="num">{wa.free} פנויות מתוך {wa.total}</span></div>
+      <Meter {...wa} />
+      <p className="sm mut">{MONTHS[date(w.day).getUTCMonth()]}: נוצלו {wa.used}, שמורות {wa.held}</p>
+      {xs.length ? (
+        <ul className="bk">
+          {xs.map((e) => {
+            const s = svcOf(w, e.svc); const t = tpl(s); const n = e.status === "active" && t.kind !== "product" ? nextOf(w, e) : undefined;
+            return (
+              <li key={e.id}>
+                <span><b>{t.name}</b> <span className="sm mut">{e.status === "active" ? (t.kind === "product" ? "הותקן" : `${when(s)}${n !== undefined ? `. הבא ${rel(n, w.day)}` : ""}`) : e.status === "wait" ? `בהמתנה ${w.day - e.start} ימים` : "מחכה לאישור"}</span>{(e.buddy || e.reminder) && <span className="sm mut" style={{ display: "block" }}>{[e.buddy && `ביחד עם: ${e.buddy}`, e.reminder && "תזכורת קולית"].filter(Boolean).join(". ")}</span>}</span>
+                {e.status === "active" && t.kind !== "product" ? <span className="dots" role="img" aria-label={`מפגשים אחרונים: ${e.att.slice(-8).map((a) => KIND[a[1]]).join(", ") || "עוד לא היו"}`}>{e.att.slice(-8).map((a) => <i key={a[0]} className={a[1]} title={`${dm(a[0])}: ${KIND[a[1]]}`} />)}</span> : <span />}
+                <span className="num sm">{t.kind === "product" ? "" : `${perMonth(s)} בחודש`}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="mut">עוד אין שירותים בסל.</p>}
+      <p className="sm mut row wrap dots" style={{ gap: 14 }}><span className="row" style={{ gap: 5 }}><i className="came" />הגעה</span><span className="row" style={{ gap: 5 }}><i className="missed" />אי הגעה</span><span className="row" style={{ gap: 5 }}><i className="cancelled" />ביטול מראש</span></p>
+    </section>
+  );
+}
+
+const NO = ["לא מעניין", "כבר ניסיתי", "לא מתאים בריאותית", "השעה לא נוחה"];
+function Recs({ w, p }: { w: World; p: Person }) {
+  const ms = useCalc((x) => recommend(x, person(x, p.id), 3), [p.id]);
+  const miss = missingIn(w, p.nb);
+  return (
+    <section className="card pad col">
+      <div><h2>מתאים ל{p.first}</h2><p className="sm mut">גרסת כללים {w.rules.version}. ההחלטה שלך ושל {p.first}, לא של המערכת.</p></div>
+      {ms.length ? <ul className="bk">{ms.map((m) => <Rec key={m.s.id} w={w} p={p} m={m} />)}</ul> : <p className="mut">אין כרגע שירות נוסף שמתאים ונכנס לסל.</p>}
+      {miss.length > 0 && (
+        <details>
+          <summary className="lnk" style={{ cursor: "pointer" }}>{say(p, "ביקש", "ביקשה")} משהו שאין בשכונה?</summary>
+          <div className="chips" style={{ marginTop: 8 }}>{miss.map((t) => <button type="button" className="chip" key={t.key} onClick={() => act({ t: "asked", pid: p.id, tpl: t.key })}>{t.name}</button>)}</div>
+          <p className="sm mut" style={{ marginTop: 8 }}>הבקשה נספרת במטה בלי שם.</p>
+        </details>
+      )}
+    </section>
+  );
+}
+function Rec({ w, p, m }: { w: World; p: Person; m: Match }) {
+  const [o, setO] = useState<"" | "why" | "no">("");
+  const t = tpl(m.s);
+  return (
+    <li style={{ gridTemplateColumns: "1fr" }}>
+      <div className="row wrap sp">
+        <span className="grow" style={{ minWidth: 200 }}><b>{t.name}</b> <CatTag c={t.cat} /><br /><span className="sm mut">{m.s.hour ? when(m.s) : "ביקור אחד"}. {m.layers[2]!.text}.{m.block ? ` ${m.block.text}.` : ""}</span></span>
+        <span className="row">
+          <Btn v="quiet" aria-expanded={o === "why"} onClick={() => setO(o === "why" ? "" : "why")}>למה זה</Btn>
+          <Btn v="quiet" aria-expanded={o === "no"} onClick={() => setO(o === "no" ? "" : "no")}>להוריד</Btn>
+          {m.block ? <Btn onClick={() => act({ t: "enroll", pid: p.id, svc: m.s.id, role: "companion" })}>להמתנה</Btn>
+            : p.channel === "app" ? <Btn onClick={() => act({ t: "propose", pid: p.id, svc: m.s.id })}>להציע</Btn>
+            : <Btn onClick={() => act({ t: "enroll", pid: p.id, svc: m.s.id, role: "companion" })}>{say(p, "אישר", "אישרה")} בטלפון</Btn>}
+        </span>
+      </div>
+      {o === "why" && <ul className="lay" style={{ padding: "8px 0" }}>{m.layers.map((l) => <li key={l.id}><span>{l.name}</span><span className="bar"><i style={{ width: `${l.score * 100}%` }} /></span><span className="num mut">{Math.round(l.weight)}%</span><small>{l.text}</small></li>)}</ul>}
+      {o === "no" && <div className="chips" style={{ padding: "8px 0" }} role="group" aria-label="סיבה">{NO.map((x) => <button type="button" className="chip" key={x} onClick={() => act({ t: "dismiss", pid: p.id, tpl: t.key, why: x })}>{x}</button>)}</div>}
+    </li>
+  );
+}
+
+function Life({ w, p }: { w: World; p: Person }) {
+  const [all, setAll] = useState(false);
+  const rows: { day: number; who: string; text: string }[] = w.log.filter((l) => l.pid === p.id).map((l) => ({ day: l.day, who: l.who, text: l.text }));
+  if (p.id !== HAIM) {
+    rows.push({ day: p.joined, who: "מערכת", text: `הצטרפות לתוכנית. חשוב ${say(p, "לו", "לה")}: ${p.goals.map((g) => GOALS[g].about).join(", ")}` });
+    for (const e of p.enr) {
+      const s = svcOf(w, e.svc);
+      if (e.start < 0) rows.push({ day: e.start, who: "רונית", text: `${e.status === "wait" ? "המתנה" : "הרשמה"} ל${tpl(s).name}` });
+      if (e.end !== undefined && e.end < 0) rows.push({ day: e.end, who: "מערכת", text: `סיום ${tpl(s).name}: ${e.why}` });
+      for (const [d, k] of e.att) if (d < 0 && d > -21 && k !== "cancelled" && tpl(s).kind !== "product") rows.push({ day: d, who: s.provider, text: `${KIND[k]}: ${tpl(s).short}` });
+    }
+  }
+  const xs = rows.map((r, i) => ({ ...r, i })).sort((a, b) => b.day - a.day || b.i - a.i);
+  const o = open(p);
+  return (
+    <section className="card pad col">
+      <div className="row sp"><h2>מה קרה עד היום</h2><span className="sm mut">{came(p, monthStart(w.day), w.day + 1)} הגעות החודש</span></div>
+      {o.length > 0 && <p className="sm">קשיים פתוחים: {o.map((b) => BARRIERS[b].about).join(", ")}</p>}
+      <ol className="tl">{xs.slice(0, all ? 60 : 7).map((r) => <li key={r.i}><time>{r.day > w.day - 2 ? rel(r.day, w.day) : dm(r.day)}</time><span>{r.text} <span className="mut sm">{r.who}</span></span></li>)}</ol>
+      {xs.length > 7 && <Btn v="quiet" onClick={() => setAll(!all)}>{all ? "פחות" : `כל הרישומים (${xs.length})`}</Btn>}
+    </section>
+  );
+}

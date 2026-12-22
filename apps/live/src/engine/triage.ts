@@ -1,0 +1,79 @@
+// למי לפנות היום ולמה. כלל אחד לכל סיבה, לפי סדר חומרה קבוע וגלוי.
+import { WALLET } from "./data";
+import { active, hits, lastCame, svcOf, tpl, trailing, util30 } from "./core";
+import type { Person, World } from "./types";
+import { ago, monthEnd, pct, rel, wd } from "./util";
+
+export type Reason = "hospital" | "callback" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "routine";
+export interface Item {
+  p: Person;
+  r: Reason;
+  sev: number;
+  since: number;
+  due: number;
+  title: string;
+  why: string;
+  todo: string;
+  eid?: string;
+}
+export const REASON: Record<Reason, { name: string; tone: "red" | "amber" | "blue"; rule: string }> = {
+  hospital: { name: "אשפוז", tone: "red", rule: "דווח אשפוז" },
+  callback: { name: "ביקש שיחה", tone: "red", rule: "לחזור עד סוף יום העבודה הבא" },
+  missed: { name: "לא הגיע", tone: "red", rule: "שני מפגשים רצופים בלי הגעה" },
+  offer: { name: "הצעה בלי תשובה", tone: "amber", rule: "יומיים בלי תשובה להצעה" },
+  inactive: { name: "אין פעילות", tone: "red", rule: "שלושה שבועות בלי פעילות" },
+  first: { name: "עוד לא התחיל", tone: "amber", rule: "14 ימים מההצטרפות בלי שירות ראשון" },
+  risk: { name: "הרשמה עם קושי ידוע", tone: "amber", rule: "נרשם לבד לשירות שפוגש קושי פתוח" },
+  low: { name: "מימוש נמוך", tone: "amber", rule: "מימוש מתחת לדגל האדום" },
+  half: { name: "חצי שנה בתוכנית", tone: "blue", rule: "שישה חודשים: לבחור את המשך הליווי" },
+  routine: { name: "שיחת שגרה", tone: "blue", rule: "45 ימים בלי שיחה" },
+};
+/** ימי עבודה א׳ עד ה׳ */
+export function workdays(from: number, n: number) {
+  let d = from;
+  while (n > 0) if (wd(++d) < 5) n--;
+  return d;
+}
+
+export function flag(w: World, p: Person): Item | null {
+  if (p.joined > w.day) return null;
+  const h = p.handled ?? -1e9;
+  const mk = (r: Reason, sev: number, since: number, title: string, why: string, todo: string, eid?: string): Item => ({ p, r, sev: sev + Math.min(12, Math.max(0, w.day - since)), since, due: workdays(since, r === "hospital" || r === "callback" ? 1 : w.rules.sla), title, why, todo, eid });
+  const he = p.g === "m";
+  if (p.hospital !== undefined && h < p.hospital) return mk("hospital", 100, p.hospital, `${he ? "אושפז" : "אושפזה"} ${rel(p.hospital, w.day)}`, "המפגשים הוקפאו והנקודות חזרו לארנק. המפעילים עודכנו.", "לברר מה המצב ומתי השחרור");
+  if (p.callback !== undefined) return mk("callback", 92, p.callback, `${he ? "ביקש" : "ביקשה"} שיחזרו ${he ? "אליו" : "אליה"} ${rel(p.callback, w.day)}`, "הבקשה נשלחה מהאפליקציה או מהמוקד.", "להתקשר עד סוף היום");
+  if (p.snooze !== undefined && p.snooze > w.day) return null;
+  const act = active(p);
+  const wait = p.enr.find((e) => e.status === "proposed" && w.day - e.start >= 2);
+  if (wait) return mk("offer", 58, wait.start + 2, `ההצעה ל${tpl(svcOf(w, wait.svc)).short} מחכה לתשובה`, `נשלחה ${rel(wait.start, w.day)}. אולי לא נראתה.`, "להתקשר ולשאול");
+  let worst: Item | null = null;
+  for (const e of act) {
+    const n = trailing(e, h);
+    if (n < 2) continue;
+    const s = svcOf(w, e.svc);
+    const first = e.att[e.att.length - n + 1]?.[0] ?? w.day;
+    const b = hits(p, s, e);
+    const it = mk("missed", 64 + n * 5, first, `${n === 2 ? "שני" : n} מפגשים ${he ? "שלא הגיע" : "שלא הגיעה"} ל${tpl(s).short}`, b.length ? `יש קושי פתוח שיכול להסביר את זה.` : "אין קושי ידוע שמסביר את זה.", "להבין מה קרה ולהציע פתרון", e.id);
+    if (!worst || it.sev > worst.sev) worst = it;
+  }
+  if (worst) return worst;
+  const lc = lastCame(p);
+  const seen = lc > -1e8;
+  if (seen && w.day - Math.max(lc, h) >= 21) return mk("inactive", 74, Math.max(lc, h) + 21, `${Math.floor((w.day - lc) / 7)} שבועות בלי פעילות`, `פעילות אחרונה ${ago(w.day - lc)}. עלול להעיד על ירידה במצב.`, "שיחה, ואם אין מענה ביקור בית");
+  if (!seen && w.day - Math.max(p.joined, h) >= 14) return mk("first", 60, p.joined + 14, `${w.day - p.joined} ימים בתוכנית ועוד אין שירות`, act.length ? "יש הרשמה, אבל עוד לא הייתה הגעה." : "עוד לא נבחר שירות.", "לבחור יחד שירות ראשון");
+  const risky = act.find((e) => e.by === "citizen" && e.start > w.day - 6 && e.start > h && !e.att.length && hits(p, svcOf(w, e.svc), e).some((b) => b !== "digital"));
+  if (risky) return mk("risk", 56, risky.start, `${he ? "נרשם" : "נרשמה"} לבד ל${tpl(svcOf(w, risky.svc)).short}`, "יש קושי פתוח שפוגש את השירות הזה. שיחה קצרה לפני המפגש הראשון עוזרת.", "לסגור את הקושי לפני המפגש הראשון", risky.id);
+  if (w.day - p.joined >= 35 && w.day - h >= 14) {
+    const u = util30(w, p);
+    if (u < w.rules.redFlag) {
+      const left = monthEnd(w.day) - w.day;
+      return mk("low", 40 + (w.rules.redFlag - u) * 20, w.day - 3, `מימוש ${pct(u)} מהסל`, `${Math.round(u * WALLET)} מתוך ${WALLET} נקודות ב-30 הימים האחרונים. ${left} ימים לסוף החודש.`, "להוסיף שירות שמתאים");
+    }
+  }
+  const m = w.day - p.joined;
+  if (m >= 180 && m < 200 && h < p.joined + 178) return mk("half", 26, p.joined + 180, "חצי שנה בתוכנית", "ברירת המחדל היא המשך ליווי. אפשר לעבור לליווי מצומצם לפי בקשה.", "לבחור יחד איך ממשיכים");
+  if (w.day - p.lastContact >= 45) return mk("routine", 12, p.lastContact + 45, `שיחה אחרונה ${ago(w.day - p.lastContact)}`, "אין סימן לבעיה.", "שיחת שלום קצרה");
+  return null;
+}
+export const queue = (w: World, comp: string): Item[] =>
+  w.people.filter((p) => p.comp === comp).map((p) => flag(w, p)).filter((x): x is Item => !!x).sort((a, b) => b.sev - a.sev);

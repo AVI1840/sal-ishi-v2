@@ -1,0 +1,617 @@
+// העולם: יצירה, התקדמות יום אחרי יום, והפעולות שמשנות אותו.
+// הכול דטרמיניסטי: אותן פעולות באותו סדר נותנות תמיד אותה תוצאה.
+import { BARRIERS, CATS, COMP_NAMES, DEFAULT_RULES, GOALS, GOAL_IDS, LETTERS, NAMES, NBS, PLAN, PROVIDERS, T } from "./data";
+import { active, chance, charge, check, full, hits, lastCame, open, person, pts, recorded, say, svcOf, tpl, trailing } from "./core";
+import { ranked, kept } from "./match";
+import { flag, workdays } from "./triage";
+import type { Action, BarrierId, Enrollment, Fix, GoalId, LogRow, Person, Role, Service, World } from "./types";
+import { dm, DOW, hash, rel, rng, wd } from "./util";
+
+export const START = -140;
+export const HAIM = "pz-000";
+export const RONIT = "pz-c0";
+
+const pick = <X,>(r: () => number, xs: readonly X[]) => xs[Math.floor(r() * xs.length)]!;
+
+export function log(w: World, x: Omit<LogRow, "day">) {
+  w.log.push({ day: w.day, ...x });
+}
+const actor = (w: World, role: Role, p?: Person): string =>
+  role === "citizen" ? (p ? full(p) : "אזרח") : role === "companion" ? (w.comps.find((c) => c.id === (p?.comp ?? RONIT))?.name ?? "מלווה") : role === "state" ? "מטה התוכנית" : "מפעיל";
+
+function newEnr(w: World, p: Person, s: Service, status: Enrollment["status"], by: Role, start = w.day): Enrollment {
+  const e: Enrollment = { id: `e${++w.seq}`, svc: s.id, start, status, by, att: [] };
+  p.enr.push(e);
+  if (status === "active") {
+    s.taken++;
+    const t = tpl(s);
+    if (t.kind === "product") {
+      p.led.push([w.day, pts(t), e.id]);
+      e.att.push([w.day, "came"]);
+      for (const b of p.barriers) if (t.helps.includes(b.id) && b.solved === undefined && t.key === "bars") b.solved = w.day;
+    }
+  }
+  return e;
+}
+function end(w: World, e: Enrollment, why: string) {
+  if (e.status === "active") svcOf(w, e.svc).taken--;
+  e.status = "ended";
+  e.end = w.day;
+  e.why = why;
+}
+
+function makePeople(w: World) {
+  const r = rng(20261222);
+  for (const nb of NBS) {
+    const used = new Set<string>(["חיים|כ"]);
+    const comps = w.comps.filter((c) => c.nb === nb.id);
+    const bank = nb.id === "bh" ? NAMES.ar : NAMES.he;
+    for (let i = 0; i < nb.n; i++) {
+      const g = r() < 0.36 ? "m" : "f";
+      const level = (r() < 0.44 ? 1 : r() < 0.68 ? 2 : 3) as 1 | 2 | 3;
+      const mob = level === 3 ? (r() < 0.3 ? "home" : r() < 0.6 ? "walker" : "walk") : level === 2 ? (r() < 0.38 ? "walker" : "walk") : r() < 0.1 ? "walker" : "walk";
+      const goals: GoalId[] = [];
+      const gw: GoalId[] = ["people", "people", "people", "move", "move", "move", "family", "calm", "learn", "create", "give"];
+      while (goals.length < 3) {
+        const x = pick(r, gw);
+        if (!goals.includes(x)) goals.push(x);
+      }
+      const joined = Math.round(START + 4 + Math.pow(r(), 0.8) * 130);
+      const bs: BarrierId[] = [];
+      const cand: [BarrierId, number][] = [["alone", 0.33], ["fall", mob === "walk" ? 0.2 : 0.42], ["digital", 0.3], ["shy", 0.2], ["hours", 0.14], ["far", mob === "walk" ? 0.1 : 0.25], ["mood", 0.13]];
+      for (const [b, p] of cand) if (bs.length < 3 && r() < p) bs.push(b);
+      const age = Math.round(70 + level * 3 + r() * 14);
+      let first = pick(r, bank[g]);
+      let last = pick(r, LETTERS);
+      while (used.has(`${first}|${last}`)) { first = pick(r, bank[g]); last = pick(r, LETTERS); }
+      used.add(`${first}|${last}`);
+      w.people.push({
+        id: `${nb.id}-${String(i).padStart(3, "0")}`, first, last, g, age, level, nb: nb.id, comp: comps[i % comps.length]!.id,
+        lang: nb.id === "bh" ? "ערבית" : r() < 0.2 ? "רוסית" : "עברית", mobility: mob, alone: r() < 0.55, morning: r() < 0.6, goals, barriers: bs.map((id) => ({ id, since: joined })),
+        channel: r() < 0.58 ? "app" : "phone", joined, lastContact: joined, tries: 0, enr: [], led: [], dismissed: {}, share: r() < 0.6, t0: { outings: Math.floor(r() * 3), contacts: Math.floor(r() * 4) },
+      });
+    }
+  }
+}
+
+/** מה מלווה עושה ברקע כשהיא מטפלת בפנייה: פותרת קושי, מחליפה שירות או מוסיפה. */
+function routine(w: World, p: Person, r: number) {
+  const it = flag(w, p);
+  if (!it) return;
+  p.handled = w.day;
+  p.lastContact = w.day;
+  p.tries = 0;
+  if (p.callback !== undefined) p.callback = undefined;
+  if (it.r === "hospital" || it.r === "routine" || it.r === "half") return;
+  const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
+  if (e && r < 0.55) {
+    const s = svcOf(w, e.svc);
+    const b = hits(p, s, e)[0];
+    if (b === "alone") e.buddy = "שכנה";
+    else if (b === "digital") e.reminder = true;
+    else if (b === "fall" || b === "far" || b === "hours" || b === "shy") swapBest(w, p, e);
+    else if (b) solve(p, b, w.day);
+    else e.reminder = true;
+    return;
+  }
+  if (e) swapBest(w, p, e);
+  else addBest(w, p);
+}
+const solve = (p: Person, b: BarrierId, d: number) => {
+  const x = p.barriers.find((y) => y.id === b);
+  if (x && x.solved === undefined) x.solved = d;
+};
+function addBest(w: World, p: Person, light = true) {
+  const m = ranked(w, p, light).find((x) => x.block === null && tpl(x.s).kind !== "product");
+  if (m) return newEnr(w, p, m.s, "active", "companion", w.day + 1);
+  return null;
+}
+function swapBest(w: World, p: Person, e: Enrollment) {
+  end(w, e, "הוחלף");
+  addBest(w, p);
+}
+
+function promote(w: World) {
+  const q = new Map<string, { p: Person; e: Enrollment }[]>();
+  for (const p of w.people) for (const e of p.enr) if (e.status === "wait" && p.id !== HAIM) (q.get(e.svc) ?? q.set(e.svc, []).get(e.svc)!).push({ p, e });
+  for (const [id, list] of q) {
+    const s = svcOf(w, id);
+    const cap = tpl(s).cap;
+    if (s.taken >= cap) continue;
+    list.sort((a, b) => a.e.start - b.e.start);
+    for (const { p, e } of list) {
+      if (s.taken >= cap) break;
+      const c = check(w, p, s, e.id);
+      if (c && c.code !== "full") continue;
+      e.status = "active";
+      e.start = w.day + 1;
+      s.taken++;
+    }
+  }
+}
+
+/** מעבד את יום w.day: מפגשים, נקודות, נשירה, עבודת המלוות. אחר כך עובר ליום הבא. */
+function step(w: World) {
+  const d = w.day;
+  const lead = d >= 0;
+  let ses = 0;
+  let cameN = 0;
+  let points = 0;
+  const notes: string[] = [];
+  const off = new Set<string>();
+  const today = new Set<string>();
+  for (const s of w.services)
+    if (s.opened <= d && s.days.includes(wd(d))) {
+      today.add(s.id);
+      ses++;
+      if (hash("off", s.id, d) < s.cancelP) off.add(s.id);
+    }
+  for (const p of w.people) {
+    if (p.joined > d) continue;
+    const mine = p.comp === RONIT && lead;
+    for (const e of p.enr) {
+      if (e.status !== "active" || e.start > d || !today.has(e.svc)) continue;
+      const la = e.att[e.att.length - 1];
+      const done = la && la[0] >= d ? e.att.find((a) => a[0] === d) : undefined;
+      const s = svcOf(w, e.svc);
+      const t = tpl(s);
+      if (p.hospital !== undefined && !done) continue;
+      const k = done ? done[1] : off.has(e.svc) ? "provider" : hash("att3", p.id, e.svc, d) < chance(p, s, e) ? "came" : "missed";
+      if (!done) e.att.push([d, k]);
+      const pay = k === "came" || (k === "missed" && (t.kind === "single" || t.kind === "home"));
+      if (pay && !(done && p.led.some((l) => l[0] === d && l[2] === e.id))) charge(p, d, pts(t), e.id);
+      if (k === "came") cameN++;
+      if (pay) points += pts(t);
+      if (mine) {
+        const txt = k === "came" ? `${say(p, "הגיע", "הגיעה")} ל${t.short}` : k === "missed" ? `${say(p, "לא הגיע", "לא הגיעה")} ל${t.short}` : k === "provider" ? `המפעיל ביטל את ${t.short}. הנקודות חזרו.` : "";
+        if (txt) {
+          log(w, { role: "provider", who: s.provider, pid: p.id, kind: "event", text: txt });
+          if (p.id === HAIM) notes.push(`${p.first} ${txt}`);
+        }
+      }
+      // החלטה רגילה להפסיק, לא קשורה לקושי
+      if (e.status === "active" && p.id !== HAIM && d - e.start > 20 && hash("quit", e.id, d) < 0.024) end(w, e, "בחר להפסיק");
+      else if (trailing(e) >= 5) {
+        end(w, e, "הפסיק להגיע");
+        if (mine) log(w, { role: "system", who: "מערכת", pid: p.id, kind: "event", text: `המקום ב${t.short} שוחרר אחרי חמישה מפגשים בלי הגעה` });
+      }
+    }
+  }
+  w.day = d + 1;
+  const n = w.day;
+  // הצטרפות ובחירה ראשונה, אשפוזים, חזרה מאשפוז
+  for (const p of w.people) {
+    if (p.joined > n) continue;
+    if (p.hospital !== undefined && n - p.hospital > 9) {
+      p.hospital = undefined;
+      if (p.comp === RONIT && lead) log(w, { role: "system", who: "מערכת", pid: p.id, kind: "event", text: "חזרה מאשפוז. המפגשים הופעלו מחדש." });
+    } else if (p.hospital === undefined && p.id !== HAIM && hash("hosp", p.id, n) < 0.0005 * p.level) {
+      p.hospital = n;
+      if (p.comp === RONIT && lead) log(w, { role: "system", who: "קופת חולים", pid: p.id, kind: "event", text: "דווח אשפוז. המפגשים הוקפאו." });
+    }
+    if (p.id === HAIM) continue;
+    const k = n - p.joined;
+    if (k === 3 + Math.floor(hash("f1", p.id) * 9)) addBest(w, p, true);
+    if (k === 9 + Math.floor(hash("f2", p.id) * 14)) addBest(w, p, true);
+    if (k === 30 + Math.floor(hash("f3", p.id) * 25) && hash("w3", p.id) < 0.72) addBest(w, p, true);
+    if (k === 20 && open(p).includes("fall") && hash("pr", p.id) < 0.35) {
+      const s = w.services.find((x) => x.nb === p.nb && x.tpl === "bars")!;
+      if (!check(w, p, s)) newEnr(w, p, s, "active", "companion");
+    }
+    // מי שמחפש שירות מלא נכנס להמתנה
+    if (k === 26 && open(p).includes("fall") && p.mobility !== "home") {
+      const s = w.services.find((x) => x.nb === p.nb && x.tpl === "balance");
+      if (s && s.taken >= tpl(s).cap && hash("wt", p.id) < 0.42) newEnr(w, p, s, "wait", "companion");
+    }
+  }
+  // עבודת המלוות: שמונה פניות ביום למלווה, לפי אותו סדר שרונית רואה
+  if (wd(n) < 5) {
+    const crew = new Map<string, Person[]>();
+    for (const p of w.people) if (p.joined <= n) (crew.get(p.comp) ?? crew.set(p.comp, []).get(p.comp)!).push(p);
+    for (const c of w.comps) {
+      if (c.id === RONIT && n > -3) {
+        if (n > 0) for (const p of w.people) if (p.comp === c.id && p.id !== HAIM) { const it = flag(w, p); if (it && n - it.due > 3) { routine(w, p, hash("rt", p.id, n)); log(w, { role: "companion", who: c.name, pid: p.id, kind: "act", text: "שיחה בשגרה, הפנייה נסגרה" }); } }
+        continue;
+      }
+      let k = 0;
+      for (const p of crew.get(c.id) ?? []) {
+        if (k >= 6) break;
+        const it = flag(w, p);
+        if (!it) continue;
+        k++;
+        if (hash("rt", p.id, n) < 0.6) routine(w, p, hash("rk", p.id, n));
+      }
+    }
+    promote(w);
+  }
+  // החלטות שהגיע מועדן
+  for (const s of w.services)
+    if (s.opened === n && s.id.includes("new")) {
+      const q: { p: Person; e: Enrollment }[] = [];
+      for (const p of w.people) if (p.nb === s.nb) for (const e of p.enr) if (e.status === "wait" && tpl(svcOf(w, e.svc)).key === s.tpl) q.push({ p, e });
+      q.sort((a, b) => (a.p.id === HAIM ? -1 : b.p.id === HAIM ? 1 : a.e.start - b.e.start));
+      let got = 0;
+      for (const { p, e } of q) {
+        if (s.taken >= tpl(s).cap) break;
+        const c = check(w, p, s, e.id);
+        if (c && c.code !== "same") continue;
+        end(w, e, "נפתחה קבוצה חדשה");
+        if (p.id === HAIM) {
+          const x = newEnr(w, p, s, "proposed", "state", n);
+          x.note = "חיכית לשירות הזה, ונפתחה קבוצה נוספת.";
+          log(w, { role: "system", who: "מערכת", pid: p.id, kind: "event", text: `נפתחה קבוצה נוספת של ${tpl(s).short}. נשלחה הצעה.` });
+        } else newEnr(w, p, s, "active", "state", n);
+        got++;
+      }
+      // בקשות שנרשמו כ"ביקשו ואין"
+      const key = `${s.nb}|${s.tpl}`;
+      if (w.asked[key]) {
+        for (const p of w.people) {
+          if (got >= Math.min(tpl(s).cap, 9) || p.nb !== s.nb || p.id === HAIM) continue;
+          if (!tpl(s).goals.some((g) => p.goals.includes(g)) || hits(p, s).length || check(w, p, s)) continue;
+          newEnr(w, p, s, "active", "state", n);
+          got++;
+        }
+        w.asked[key] = Math.max(0, w.asked[key]! - got);
+      }
+      log(w, { role: "system", who: "מערכת", kind: "event", text: `${tpl(s).name} נפתח ב${w.nbs.find((x) => x.id === s.nb)!.name}. ${got} נכנסו מההמתנה ומהבקשות.` });
+      notes.push(`נפתחה קבוצה חדשה ב${w.nbs.find((x) => x.id === s.nb)!.name}: ${tpl(s).short}`);
+    }
+  for (const x of w.decisions) {
+    if (x.metric === "caseload" && x.day + 14 === n && x.nb) {
+      const id = `${x.nb}-c${w.comps.filter((c) => c.nb === x.nb).length}`;
+      w.comps.push({ id, name: "תהל", nb: x.nb });
+      const cs = w.comps.filter((c) => c.nb === x.nb);
+      w.people.filter((p) => p.nb === x.nb).forEach((p, i) => (p.comp = cs[i % cs.length]!.id));
+      log(w, { role: "system", who: "מערכת", kind: "event", text: `מלווה נוספת התחילה לעבוד ב${w.nbs.find((y) => y.id === x.nb)!.name}` });
+    }
+    if (x.metric === "cancel" && x.day + 7 === n && x.nb) for (const s of w.services) if (s.nb === x.nb && s.cancelP > 0.1) s.cancelP = 0.03;
+  }
+  w.last = { day: d, sessions: ses, came: cameN, points, notes };
+}
+
+export function create(): World {
+  const w: World = {
+    day: START, nbs: NBS, comps: [], services: [], people: [], log: [], rules: structuredClone(DEFAULT_RULES), decisions: [], asked: {}, last: null, seq: 0,
+  };
+  for (const nb of NBS) COMP_NAMES[nb.id]!.forEach((name, i) => w.comps.push({ id: `${nb.id}-c${i}`, name, nb: nb.id }));
+  for (const nb of NBS)
+    PLAN[nb.id]!.forEach(([key, days, hour, walk, place], i) => {
+      w.services.push({ id: `${nb.id}-s${i}`, tpl: key, nb: nb.id, days, hour, walk, place, provider: PROVIDERS[key]!, opened: START, cancelP: nb.id === "bv" && key === "club" ? 0.24 : 0.015, taken: 0 });
+    });
+  makePeople(w);
+  const h = w.people.find((p) => p.id === HAIM)!;
+  Object.assign(h, { first: "חיים", last: "כ", g: "m", age: 81, level: 2, lang: "עברית", mobility: "walk", alone: true, morning: true, goals: ["people", "move", "family"], barriers: [], channel: "app", joined: -44, lastContact: -44, share: true, family: { name: "מיכל", rel: "הבת", on: true }, t0: { outings: 1, contacts: 1 } } satisfies Partial<Person>);
+  while (w.day < 0) step(w);
+  seedHaim(w, h);
+  // מגוון פניות בתיק של רונית
+  const mine = w.people.filter((p) => p.comp === RONIT && p.id !== HAIM && p.hospital === undefined);
+  const calm = mine.filter((p) => !flag(w, p));
+  if (calm[1]) calm[1].callback = -1;
+  if (calm[3]) Object.assign(calm[3], { joined: -181, handled: undefined });
+  if (calm[5]) Object.assign(calm[5], { joined: -15, enr: [], led: [], handled: undefined, lastContact: -15 });
+  if (calm[7]) calm[7].hospital = -1;
+  // בקשות לשירות שאין בשכונה
+  for (const nb of NBS)
+    for (const key of ["talkgrp", "phone1", "phoneg", "choir", "chair", "balance", "memory", "give"]) {
+      if (w.services.some((s) => s.nb === nb.id && s.tpl === key)) continue;
+      const t = T[key]!;
+      const n = w.people.filter((p) => p.nb === nb.id && p.mobility !== "home" && (open(p).some((b) => t.helps.includes(b)) || p.goals[0] && t.goals[0] === p.goals[0]) && hash("ask", p.id, key) < 0.3).length;
+      if (n) w.asked[`${nb.id}|${key}`] = n;
+    }
+  w.log = w.log.filter((l) => l.pid === HAIM);
+  haimLog(w, h);
+  return w;
+}
+
+const find = (w: World, key: string, i = 0) => w.services.filter((s) => s.nb === "pz" && s.tpl === key)[i]!;
+
+function seedHaim(w: World, h: Person) {
+  h.enr = [];
+  h.led = [];
+  h.barriers = [{ id: "digital", since: -44 }];
+  const put = (s: Service, start: number, miss: number[]) => {
+    s.taken++;
+    const e: Enrollment = { id: `e${++w.seq}`, svc: s.id, start, status: "active", by: "companion", att: [] };
+    for (let d = start; d < 0; d++)
+      if (s.days.includes(wd(d))) {
+        const k = miss.includes(d) ? "missed" : "came";
+        e.att.push([d, k]);
+        if (k === "came") h.led.push([d, pts(tpl(s)), e.id]);
+      }
+    h.enr.push(e);
+    return e;
+  };
+  put(find(w, "club"), -37, [-20]);
+  const gym = put(find(w, "gym"), -26, [-12, -8, -5, -1]);
+  void gym;
+  const bal = find(w, "balance");
+  // הקבוצה מלאה ויש המתנה
+  const wait = w.people.filter((p) => p.nb === "pz" && p.id !== HAIM && p.mobility !== "home" && !p.enr.some((e) => e.svc === bal.id && e.status !== "ended") && p.goals.includes("move"));
+  let i = 0;
+  while (bal.taken < tpl(bal).cap && i < wait.length) { const p = wait[i++]!; if (!check(w, p, bal)) newEnr(w, p, bal, "active", "companion", -30); }
+  const waiting = () => w.people.reduce((a, p) => a + p.enr.filter((e) => e.svc === bal.id && e.status === "wait").length, 0);
+  while (waiting() < 8 && i < wait.length) newEnr(w, wait[i++]!, bal, "wait", "companion", -4 - i);
+  // בהתעמלות בישיבה התפנו השבוע שלושה מקומות
+  const chair = find(w, "chair");
+  for (const p of w.people) for (const e of p.enr) if (chair.taken > tpl(chair).cap - 3 && e.svc === chair.id && e.status === "active" && p.comp !== RONIT) { end(w, e, "בחר להפסיק"); e.end = -1; }
+  h.led.sort((a, b) => a[0] - b[0]);
+  h.enr.push({ id: `e${++w.seq}`, svc: bal.id, start: -16, status: "wait", by: "citizen", att: [] });
+}
+
+function haimLog(w: World, h: Person) {
+  const c = h.enr[0]!;
+  const g = h.enr[1]!;
+  const rows: LogRow[] = [
+    { day: -44, role: "companion", who: "רונית", pid: h.id, kind: "act", text: "שיחת היכרות בבית. חשוב לו: לפגוש אנשים, לזוז בביטחון, לדבר עם הנכדים. מתקשה עם הטלפון." },
+    { day: -38, role: "companion", who: "רונית", pid: h.id, kind: "act", text: "נבנה סל ראשון: מועדון חברתי. חיים אישר." },
+    { day: -27, role: "companion", who: "רונית", pid: h.id, kind: "act", text: "נוספה התעמלות מותאמת בפארק. חיים אישר." },
+    { day: -16, role: "citizen", who: full(h), pid: h.id, kind: "act", text: "נכנס להמתנה לשיווי משקל ומניעת נפילות. הקבוצה מלאה." },
+  ];
+  for (const e of [c, g]) for (const [d, k] of e.att) if (d > -16) rows.push({ day: d, role: "provider", who: svcOf(w, e.svc).provider, pid: h.id, kind: "event", text: `${k === "came" ? "הגיע" : "לא הגיע"} ל${tpl(svcOf(w, e.svc)).short}` });
+  h.lastContact = -27;
+  w.log = rows.sort((a, b) => a.day - b.day);
+}
+
+/** בן או בת זוג לדרך: מישהו מאותה קבוצה, שמגיע באופן קבוע והסכים שיספרו עליו. */
+export function buddies(w: World, p: Person, s: Service): { name: string; weeks: number; min: number }[] {
+  const out: { name: string; weeks: number; min: number; k: number }[] = [];
+  for (const q of w.people) {
+    if (q.id === p.id || q.nb !== p.nb || !q.share || q.hospital !== undefined) continue;
+    const e = q.enr.find((x) => x.svc === s.id && x.status === "active");
+    if (!e || trailing(e) > 0 || e.att.length < 4) continue;
+    out.push({ name: `${q.first} ${q.last}׳`, weeks: Math.max(1, Math.round((w.day - e.start) / 7)), min: 2 + Math.floor(hash("d", p.id, q.id) * 7), k: hash("d", p.id, q.id) });
+  }
+  return out.sort((a, b) => a.k - b.k).slice(0, 3);
+}
+
+/** שירות אישי שמבוטל פחות מ-48 שעות לפני נספר. קבוצה לא. */
+export const lateFee = (kind: string, days: number) => (kind === "single" || kind === "home") && days < 2;
+export const when = (s: Service) => `${s.days.map((x) => DOW[x]).join(" ו")} ב-${s.hour}`;
+
+function applyFix(w: World, p: Person, fix: Fix, consent: "app" | "voice"): string {
+  if (fix.k === "refer") return `הפניה ל${fix.to}, בהסכמה`;
+  const s = svcOf(w, fix.svc);
+  const t = tpl(s);
+  if (fix.k === "remind" || fix.k === "buddy" || fix.k === "escort") {
+    const e = p.enr.find((x) => x.svc === fix.svc && (x.status === "proposed" || x.status === "active"));
+    if (!e) return "";
+    if (fix.k === "remind") {
+      e.reminder = true;
+      return `תזכורת בשיחה קולית בערב לפני ${t.short}`;
+    }
+    if (fix.k === "buddy") {
+      e.buddy = fix.buddy;
+      if (e.status === "active") solve(p, "alone", w.day);
+      return `הולכים יחד ל${t.short}: ${p.first} ו${fix.buddy}`;
+    }
+    let d = w.day + 1;
+    while (!s.days.includes(wd(d))) d++;
+    e.escort = d;
+    e.buddy = `${w.comps.find((c) => c.id === p.comp)!.name}, בפעם הראשונה`;
+    return `ליווי למפגש הראשון של ${t.short}, ${rel(d, w.day)}`;
+  }
+  const old = fix.k === "swap" ? p.enr.find((x) => x.id === fix.eid) : undefined;
+  if (consent === "app") {
+    const e = newEnr(w, p, s, "proposed", "companion");
+    e.replaces = old?.id;
+    e.note = old ? `במקום ${tpl(svcOf(w, old.svc)).name}` : "תוספת לסל";
+    return `נשלחה הצעה: ${t.name}${s.hour ? `, ${when(s)}` : ""}`;
+  }
+  accept(w, p, s, old);
+  return `${say(p, "אישר", "אישרה")} בשיחה: ${t.name}${s.hour ? `, ${when(s)}` : ""}`;
+}
+function accept(w: World, p: Person, s: Service, old?: Enrollment) {
+  if (old && old.status === "active") end(w, old, "הוחלף");
+  const wasWait = p.enr.find((e) => e.status === "wait" && tpl(svcOf(w, e.svc)).key === s.tpl);
+  if (wasWait) end(w, wasWait, "נמצא מקום");
+  return newEnr(w, p, s, "active", "companion", w.day + 1);
+}
+
+export function apply(w: World, a: Action): void {
+  switch (a.t) {
+    case "tick": {
+      const agg = { day: w.day, sessions: 0, came: 0, points: 0, notes: [] as string[] };
+      for (let i = 0; i < a.days; i++) {
+        step(w);
+        agg.sessions += w.last!.sessions;
+        agg.came += w.last!.came;
+        agg.points += w.last!.points;
+        agg.notes.push(...w.last!.notes);
+      }
+      // אותה הודעה כמה פעמים בשבוע מוצגת פעם אחת, עם מספר
+      const seen = new Map<string, number>();
+      for (const n of agg.notes) seen.set(n, (seen.get(n) ?? 0) + 1);
+      agg.notes = [...seen].map(([n, k]) => (k > 1 ? `${n} (${k} פעמים)` : n));
+      w.last = agg;
+      return;
+    }
+    case "enroll": {
+      const p = person(w, a.pid);
+      const s = svcOf(w, a.svc);
+      const b = check(w, p, s);
+      if (b && b.code !== "full") return;
+      const st = b ? "wait" : "active";
+      const e = newEnr(w, p, s, st, a.role, w.day + (tpl(s).kind === "product" ? 0 : 1));
+      if (st === "wait") e.start = w.day;
+      log(w, { role: a.role, who: actor(w, a.role, p), pid: p.id, kind: "act", text: st === "wait" ? `המתנה ל${tpl(s).name}` : `הרשמה ל${tpl(s).name}${s.hour ? `, ${when(s)}` : ""}` });
+      return;
+    }
+    case "leave": {
+      const p = person(w, a.pid);
+      const e = p.enr.find((x) => x.id === a.eid)!;
+      const t = tpl(svcOf(w, e.svc));
+      end(w, e, "לבקשת האזרח");
+      log(w, { role: a.role, who: actor(w, a.role, p), pid: p.id, kind: "act", text: `יציאה מ${t.name}. הנקודות השמורות חזרו.` });
+      return;
+    }
+    case "cancel": {
+      const p = person(w, a.pid);
+      const e = p.enr.find((x) => x.id === a.eid)!;
+      const t = tpl(svcOf(w, e.svc));
+      if (recorded(e, a.day)) return;
+      const late = lateFee(t.kind, a.day - w.day);
+      e.att.push([a.day, "cancelled"]);
+      e.att.sort((x, y) => x[0] - y[0]);
+      if (late) charge(p, w.day, pts(t), e.id);
+      log(w, { role: a.role, who: actor(w, a.role, p), pid: p.id, kind: "act", text: `${say(p, "הודיע שלא יגיע", "הודיעה שלא תגיע")} ל${t.short} ${rel(a.day, w.day)}. ${late ? `ביטול מאוחר: ${pts(t)} נקודות ירדו` : `${pts(t)} נקודות חזרו`}.` });
+      return;
+    }
+    case "answer": {
+      const p = person(w, a.pid);
+      const e = p.enr.find((x) => x.id === a.eid)!;
+      const s = svcOf(w, e.svc);
+      const old = p.enr.find((x) => x.id === e.replaces);
+      p.enr = p.enr.filter((x) => x !== e);
+      if (a.yes) {
+        const n = accept(w, p, s, old);
+        n.buddy = e.buddy;
+        // מי שיש לו עם מי ללכת, כבר לא יוצא לבד
+        if (n.buddy) solve(p, "alone", w.day);
+        n.reminder = e.reminder;
+      } else p.dismissed[s.tpl] = say(p, "אמר לא", "אמרה לא");
+      log(w, { role: "citizen", who: full(p), pid: p.id, kind: "act", text: `${a.yes ? say(p, "אישר", "אישרה") : say(p, "דחה", "דחתה")} את ההצעה: ${tpl(s).name}` });
+      return;
+    }
+    case "callback": {
+      const p = person(w, a.pid);
+      p.callback = w.day;
+      log(w, { role: "citizen", who: full(p), pid: p.id, kind: "act", text: say(p, "ביקש שיחזרו אליו", "ביקשה שיחזרו אליה") });
+      return;
+    }
+    case "goals": {
+      const p = person(w, a.pid);
+      const added = a.barriers.filter((b) => !open(p).includes(b));
+      p.goals = a.goals.length ? a.goals : p.goals;
+      if (a.call) p.callback = w.day;
+      for (const b of p.barriers) if (b.solved === undefined && !a.barriers.includes(b.id)) b.solved = w.day;
+      for (const b of added) p.barriers.push({ id: b, since: w.day });
+      log(w, { role: a.role, who: actor(w, a.role, p), pid: p.id, kind: "act", text: `עדכון מה חשוב: ${p.goals.map((g) => GOALS[g].about).join(", ")}${a.barriers.length ? `. מה מקשה: ${a.barriers.map((b) => BARRIERS[b].about).join(", ")}` : ""}${a.call ? `. ${say(p, "ביקש", "ביקשה")} שיחה` : ""}` });
+      return;
+    }
+    case "family": {
+      const p = person(w, a.pid);
+      if (p.family) p.family.on = a.on;
+      log(w, { role: "citizen", who: full(p), pid: p.id, kind: "act", text: a.on ? `הרשאה ל${p.family?.name} לפעול בשמו` : `ביטול ההרשאה של ${p.family?.name}` });
+      return;
+    }
+    case "noanswer": {
+      const p = person(w, a.pid);
+      p.tries++;
+      p.snooze = workdays(w.day, 1);
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `לא ענה (ניסיון ${p.tries}). ${p.tries >= 3 ? "מומלץ ביקור בית." : `ניסיון נוסף ${rel(p.snooze, w.day)}.`}` });
+      return;
+    }
+    case "talk": {
+      const p = person(w, a.pid);
+      for (const b of a.barriers) if (!open(p).includes(b)) p.barriers.push({ id: b, since: w.day });
+      const res = a.fixes.length ? a.fixes.map((f) => applyFix(w, p, f, a.consent)).filter(Boolean).join(". ") : "אין צורך בשינוי";
+      p.handled = w.day;
+      p.lastContact = w.day;
+      p.callback = undefined;
+      p.tries = 0;
+      p.snooze = undefined;
+      const why = a.barriers.length ? `מה מקשה: ${a.barriers.map((b) => BARRIERS[b].about).join(", ")}. ` : "";
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `שיחה. ${why}${res}.${a.note ? ` "${a.note}"` : ""}` });
+      return;
+    }
+    case "propose": {
+      const p = person(w, a.pid);
+      const s = svcOf(w, a.svc);
+      if (check(w, p, s)) return;
+      const e = newEnr(w, p, s, "proposed", "companion");
+      e.note = "תוספת לסל";
+      p.lastContact = w.day;
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `נשלחה הצעה: ${tpl(s).name}${s.hour ? `, ${when(s)}` : ""}` });
+      return;
+    }
+    case "dismiss": {
+      const p = person(w, a.pid);
+      p.dismissed[a.tpl] = a.why;
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `${T[a.tpl]!.name} ירד מההמלצות: ${a.why}` });
+      return;
+    }
+    case "asked": {
+      const p = person(w, a.pid);
+      const k = `${p.nb}|${a.tpl}`;
+      w.asked[k] = (w.asked[k] ?? 0) + 1;
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `ביקש ואין בשכונה: ${T[a.tpl]!.name}. נספר במטה בלי שם.` });
+      return;
+    }
+    case "roll": {
+      const s = svcOf(w, a.svc);
+      const t = tpl(s);
+      for (const p of w.people)
+        for (const e of p.enr) {
+          if (e.svc !== s.id || e.status !== "active" || e.start > w.day || recorded(e, w.day)) continue;
+          const ok = a.came.includes(e.id);
+          e.att.push([w.day, ok ? "came" : "missed"]);
+          if (ok) charge(p, w.day, pts(t), e.id);
+          if (p.comp === RONIT) log(w, { role: "provider", who: s.provider, pid: p.id, kind: "event", text: `${ok ? say(p, "הגיע", "הגיעה") : say(p, "לא הגיע", "לא הגיעה")} ל${t.short}` });
+        }
+      log(w, { role: "provider", who: s.provider, kind: "act", text: `דיווח נוכחות: ${t.name}, ${dm(w.day)}. ${a.came.length} הגיעו.` });
+      return;
+    }
+    case "view": {
+      const p = person(w, a.pid);
+      if (w.log.some((l) => l.day === w.day && l.kind === "view" && l.pid === p.id)) return;
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "view", text: "צפייה בתיק" });
+      return;
+    }
+    case "rules": {
+      w.rules = { ...w.rules, ...a.rules, version: w.rules.version + 1 };
+      log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: a.label });
+      return;
+    }
+    case "decide":
+      decide(w, a.key, a.choice);
+      return;
+  }
+}
+
+export const waiting = (w: World, nb: string, key: string) => {
+  let n = 0;
+  for (const p of w.people) if (p.nb === nb) for (const e of p.enr) if (e.status === "wait" && tpl(svcOf(w, e.svc)).key === key) n++;
+  return n;
+};
+
+function decide(w: World, key: string, choice: string) {
+  const [kind, nb, t] = key.split("|") as [string, string, string];
+  const name = w.nbs.find((x) => x.id === nb)?.name ?? "";
+  const base = { id: `d${++w.seq}`, key, day: w.day, nb, tpl: t, choice };
+  if (choice === "later") {
+    w.decisions.push({ ...base, title: `נדחה בשבועיים: ${T[t]?.name ?? name}`, owner: "מטה", check: w.day + 14, before: 0, metric: "wait" });
+    log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: `נדחתה החלטה: ${T[t]?.name ?? ""} ${name}` });
+    return;
+  }
+  if (kind === "open") {
+    const tt = T[t]!;
+    const like = w.services.find((s) => s.nb === nb && s.tpl === t);
+    const hour = like ? (like.hour < "12" ? "10:15" : "11:30") : "11:00";
+    const d0 = like ? (like.days[0]! + 3) % 5 : 1;
+    w.services.push({ id: `${nb}-new${w.seq}`, tpl: t, nb, days: [d0], hour, walk: 7, place: like?.place ?? 'המתנ"ס, רחוב הגפן 12', provider: PROVIDERS[t]!, opened: w.day + 14, cancelP: 0.015, taken: 0 });
+    const before = waiting(w, nb, t) + (w.asked[`${nb}|${t}`] ?? 0);
+    w.decisions.push({ ...base, title: `לפתוח ${tt.name} ב${name}`, owner: "הרשות המקומית", check: w.day + 28, before, metric: "wait" });
+    log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: `אושרה פתיחת קבוצה: ${tt.name}, ${name}. פתיחה ${dm(w.day + 14)}.` });
+  } else if (kind === "load") {
+    const n = w.people.filter((p) => p.nb === nb).length / w.comps.filter((c) => c.nb === nb).length;
+    w.decisions.push({ ...base, title: `מלווה נוספת ל${name}`, owner: "הרשות המקומית", check: w.day + 42, before: Math.round(n), metric: "caseload" });
+    log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: `אושר תקן מלווה נוסף: ${name}` });
+  } else if (kind === "cancel") {
+    w.decisions.push({ ...base, title: `שיחת בירור עם מפעיל המועדון ב${name}`, owner: "ועדת הסל", check: w.day + 28, before: cancelRate(w, nb), metric: "cancel" });
+    log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: `בירור עם מפעיל על ביטולים: ${name}` });
+  } else if (kind === "learn") {
+    w.rules = { ...w.rules, learn: true, version: w.rules.version + 1 };
+    w.decisions.push({ ...base, title: "ההתאמה לומדת מהתמדה לפי סוג הקושי", owner: "ועדת הסל", check: w.day + 56, before: 0, metric: "learn" });
+    log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: "אושר: ההתאמה משתמשת בנתוני ההתמדה לפי סוג הקושי" });
+  }
+}
+
+export function cancelRate(w: World, nb: string, key = "club", from = w.day - 42) {
+  const ids = new Set(w.services.filter((s) => s.nb === nb && s.tpl === key).map((s) => s.id));
+  const all = new Set<string>();
+  const off = new Set<string>();
+  for (const p of w.people) if (p.nb === nb) for (const e of p.enr) if (ids.has(e.svc)) for (const [d, k] of e.att) if (d >= from) { all.add(`${e.svc}|${d}`); if (k === "provider") off.add(`${e.svc}|${d}`); }
+  return all.size ? off.size / all.size : 0;
+}
+export { GOAL_IDS, CATS, kept, lastCame, active };
