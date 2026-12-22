@@ -279,6 +279,25 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .g4 .src::before{content:'מקור: ';font-weight:700}
 .sm4{display:flex;gap:10px;flex-wrap:wrap;font-size:14.5px;color:var(--mu)}.sm4 span{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:7px 12px}.sm4 b{color:var(--tx);font-weight:800}
 .band.sl4{padding:14px 22px}.band.sl4 .yr{font-size:30px}.band.sl4 .bt{font-size:17px}
+
+/* s4 v5 */
+.h5{background:linear-gradient(110deg,#14304F,#24507F);color:#fff;border-radius:16px;padding:18px 24px 16px}
+.h5 .ft5{display:flex;align-items:center;gap:14px;font-size:15px;font-weight:700;opacity:.92;margin-bottom:6px}
+.h5 .ft5 s{text-decoration:line-through;opacity:.7;font-weight:400}
+.h5 .ft5 i{font-style:normal;opacity:.6}
+.h5 h2{font-size:31px;font-weight:800;line-height:1.2}
+.h5 h2 em{font-style:normal;color:#86DDB0}
+.pl5{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.pl5 div{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.pl5 svg{width:26px;height:26px;flex:none}
+.pl5 b{display:block;font-size:17px;font-weight:800}
+.pl5 span{font-size:13.5px;opacity:.85;line-height:1.3}
+.sc5{display:flex;align-items:center;gap:0;background:#fff;border:1px solid var(--bd);border-radius:14px;padding:12px 8px}
+.sc5 div{flex:1;text-align:center;border-left:1px solid var(--bd);padding:0 10px}.sc5 div:last-child{border:0}
+.sc5 b{display:block;font-size:26px;font-weight:800;color:var(--p);line-height:1.1}
+.sc5 span{font-size:13.5px;color:var(--mu)}
+.mu5{font-size:14px;color:var(--mu);text-align:center}
+.mu5 b{color:var(--tx)}
 #rot{display:none;position:fixed;inset:0;background:var(--p);color:#fff;font-size:22px;font-weight:700;align-items:center;justify-content:center;text-align:center;z-index:9;padding:30px}
 @media (orientation:portrait) and (max-width:900px){#rot{display:flex}}
 </style>
@@ -357,15 +376,23 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
     </div>
    </section>
    <section class="scr" id="s4">
-    <div class="hero4"><div class="hl">מחיים אחד לכל זכאי הסיעוד<small>מה שעבד בירושלים, בגמלה שכבר קיימת</small></div><div class="hn"><b>410 אלף</b><span>זכאים · נכון לדצמבר 2026</span></div><div class="hn"><b>22.6 מיליארד ש"ח</b><span>בשנה בגמלת הסיעוד</span></div></div>
+    <div class="h5">
+     <div class="ft5"><s>שעות מטפלת או קצבה, אותו מענה לכולם</s><i>&larr;</i><span>מה שהאדם צריך ובוחר</span></div>
+     <h2>משירות אחיד לכל זכאי הסיעוד,<br><em>ל-176 שירותים בהתאמה אישית</em></h2>
+     <div class="pl5">
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#86DDB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><p><b>בחירה</b><span>חיים בוחר, לא מקבל מה שיש</span></p></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#86DDB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v6l-3 9M12 12l3 9M8 9h8"/></svg><p><b>עצמאות</b><span>יוצא מהבית ופועל בעצמו</span></p></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#86DDB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg><p><b>האדם במרכז</b><span>לפי מה שחשוב לו, לא לפי המערכת</span></p></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#86DDB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M6 16l4-5 3 3 5-7"/></svg><p><b>תוצאות</b><span>נמדד בשטח, בירושלים</span></p></div>
+     </div>
+    </div>
     <div class="g4">
      <div class="card"><b class="big">40%</b><div class="l">פחות הידרדרות חדה, לעומת זכאים דומים</div><div class="hl2">ההידרדרות נדחית בכמעט חצי שנה</div><div class="src">נתוני גמלת הסיעוד, השוואה מותאמת</div></div>
      <div class="card"><b class="mid">94%</b><div class="l">עם קשרים חברתיים פעילים</div><div class="ba"><div><span>בכניסה</span><i style="width:61px"></i><em>38%</em></div><div><span>היום</span><i class="n" style="width:150px"></i><em>94%</em></div></div><div class="src">מחקר ההערכה</div></div>
      <div class="card"><b class="mid">54%</b><div class="l">התחילו פעילות גופנית שלא עשו קודם</div><div class="x">מתוך 342 משתתפי המחקר</div><div class="src">ניתוח החוקר</div></div>
     </div>
-    <div class="sm4"><span><b>97%</b> מרוצים מהתוכנית</span><span><b>342</b> משתתפים במחקר ההערכה</span><span><b>כ-286</b> פעילים היום</span><span><b>72%</b> נשארו מעל שנה</span></div>
-    <div class="band sl4"><div class="yr">2027</div><div class="bt">הרחבה מתוקצבת ב-40 מיליון ש"ח<small>ארבע שכונות נוספות בירושלים וחמש רשויות</small></div></div>
-    <div class="fine">פיילוט "עכשיו אני", פסגת זאב בירושלים, מספטמבר 2024. השינוי נמדד בקרב המשתתפים, ללא ייחוס סיבתי.</div>
+    <div class="sc5"><div><b>410 אלף</b><span>זכאי סיעוד · נכון לדצמבר 2026</span></div><div><b>22.6 מיליארד ש"ח</b><span>בשנה, בגמלה שכבר קיימת</span></div><div><b>40 מיליון ש"ח</b><span>להרחבה ב-2027, 4 שכונות ו-5 רשויות</span></div></div>
+    <div class="mu5"><b>97%</b> מרוצים · <b>342</b> משתתפים במחקר · <b>כ-286</b> פעילים · <b>72%</b> נשארו מעל שנה · פיילוט "עכשיו אני", פסגת זאב, מספטמבר 2024. ללא ייחוס סיבתי.</div>
    </section>
   </div>
   <div class="ft"><button id="back">חזרה</button><div class="hint" id="hint"></div><button id="next">הבא</button></div>
