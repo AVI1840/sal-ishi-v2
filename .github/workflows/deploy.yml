@@ -5,6 +5,8 @@ name: Deploy to GitHub Pages
 #   v0.5:next     גרסת 0.5 הנפרדת, לעיון בלבד, ב-/next/
 #   v0.5-merge:merge  הכלי הקיים עם מה שעבר מ-0.5, ב-/merge/
 #   booth-live:booth  גרסת הדוכן בכנס, ב-/booth/ (נבנית ב-build:booth, וכישלון בה לא עוצר את שאר האתרים)
+#   site-2026-12-22:v04  האתר כפי שהיה ב-22.12.2026, ענף קפוא שנשאר בכתובת קבועה /v04/
+# המערכת המאוחדת (apps/live) נבנית עם main לתיקייה /live/. שום כתובת קיימת לא משתנה.
 # בהחלפה (אחרי שער הבדיקה): "main:. v0.4-stable:v04".
 # הפריסה רצה תמיד בהקשר של main, כי סביבת github-pages מאשרת פריסה רק מ-main.
 # דחיפה ל-v0.5 מריצה את "Next build", ובסיומו הוא מפעיל את הפריסה הזו.
@@ -27,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SITES: "main:. v0.5:next v0.5-merge:merge booth-live:booth"
+  SITES: "main:. site-2026-12-22:v04 v0.5:next v0.5-merge:merge booth-live:booth"
 
 jobs:
   build-and-deploy:

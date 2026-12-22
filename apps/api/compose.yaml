@@ -1,0 +1,18 @@
+# סביבת בדיקה מלאה על מחשב אחד: docker compose -f apps/api/compose.yaml up
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: sal, POSTGRES_PASSWORD: sal, POSTGRES_DB: sal }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "sal"], interval: 3s, retries: 20 }
+  app:
+    build: { context: ../.., dockerfile: apps/api/Dockerfile }
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://sal:sal@db:5432/sal
+      MODE: demo
+      DEV_LOGIN: "1"
+      SESSION_KEY: local-only
+      RESEARCH_KEY: local-only
+    ports: ["127.0.0.1:8080:8080"]
+volumes: { db: {} }
