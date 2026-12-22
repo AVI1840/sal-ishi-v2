@@ -97,15 +97,15 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .s2m{flex:1;display:flex;flex-direction:column;min-width:0}
 .lg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
 .lg span{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px}
-.list{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:9px;flex:1;min-height:0}
-.sv{position:relative;background:#fff;border:1.5px solid var(--bd);border-radius:12px;padding:9px 12px;display:flex;align-items:center;gap:11px;cursor:pointer;transition:border-color .15s,background .15s,opacity .15s;text-align:right;min-height:0}
+.list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:1fr;gap:9px;flex:1;min-height:0}
+.sv{position:relative;background:#fff;border:1.5px solid var(--bd);border-radius:12px;padding:8px 10px;display:flex;align-items:center;gap:8px;cursor:pointer;transition:border-color .15s,background .15s,opacity .15s;text-align:right;min-height:0}
 .sv .ic{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--cs)}
 .sv .ic svg{width:22px;height:22px}
 .sv .tx{flex:1;min-width:0}
 .sv .nm{font-size:17px;font-weight:800;line-height:1.2}
 .sv .ds{font-size:13px;color:var(--mu);line-height:1.3;margin-top:2px}
-.sv .mt2{display:flex;align-items:center;gap:6px;margin-top:3px;white-space:nowrap}.sv .rc{display:inline-block;font-size:12.5px;font-weight:800;color:#8A5A00;background:#FFF2CC;border-radius:6px;padding:1px 7px}.sv .mm{font-size:12px;color:var(--mu)}.sv .no{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;border-radius:999px;background:var(--p);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px}
-.sv .sc{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none;width:62px}
+.sv .mt2{display:flex;align-items:center;gap:6px;margin-top:3px;white-space:nowrap;min-width:0}.sv .rc{flex:none}.sv .mm{min-width:0;overflow:hidden;text-overflow:ellipsis}.sv .rc{display:inline-block;font-size:12.5px;font-weight:800;color:#8A5A00;background:#FFF2CC;border-radius:6px;padding:1px 7px}.sv .mm{font-size:12px;color:var(--mu)}.sv .nmr{display:flex;align-items:baseline;gap:6px}.sv .nmr .nm{flex:1;min-width:0}.sv .cn{flex:none;font-size:11.5px;font-weight:400;color:#9AA3AF;white-space:nowrap}
+.sv .sc{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none;width:54px}
 .sv .mt{font-size:19px;font-weight:800;color:var(--p);line-height:1}
 .sv .mt small{display:block;font-size:11px;font-weight:700;color:var(--mu);text-align:center}
 .sv .pt2{font-size:12.5px;font-weight:800;color:var(--cc);background:var(--cs);border-radius:6px;padding:2px 8px}
@@ -115,20 +115,20 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .sv.off{opacity:.42}
 .sv.shake{animation:sh .4s}
 @keyframes sh{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.wal{width:268px;display:flex;flex-direction:column;gap:12px}
-.wal .card{padding:16px}
+.wal{width:268px;display:flex;flex-direction:column;gap:8px}
+.wal .card{padding:12px}.wal .ct{margin-bottom:6px}.wal .hm{margin-top:6px;font-size:13px;font-weight:700;color:var(--c5);background:var(--c5s);border-radius:8px;padding:5px 9px;line-height:1.3}.wal .hm:empty{display:none}
 .big{display:flex;align-items:baseline;gap:6px}
-.big b{font-size:46px;font-weight:800;color:var(--p);line-height:1}
+.big b{font-size:38px;font-weight:800;color:var(--p);line-height:1}
 .big span{font-size:16px;color:var(--mu)}
-.dots{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:12px}
+.dots{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
 .dots i{aspect-ratio:1;border-radius:50%;border:2px solid #C9D2DE;background:#fff}
 .inb{display:flex;flex-direction:column;gap:6px;font-size:15px}
 .inb div{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:var(--bg);border-right:4px solid var(--cc);font-weight:700}
 .inb div span{color:var(--mu);font-weight:400}
 .inb .em{color:var(--mu);font-size:14.5px;border:0;background:none;padding:0;font-weight:400}
-.gc{display:flex;flex-direction:column;gap:8px;font-size:15.5px;font-weight:700}
+.gc{display:flex;flex-direction:column;gap:6px;font-size:14.5px;font-weight:700}
 .gc div{display:flex;align-items:center;gap:8px}
-.gc i{width:22px;height:22px;border-radius:50%;border:2px solid #C9D2DE;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#fff;flex:none}
+.gc i{width:20px;height:20px;border-radius:50%;border:2px solid #C9D2DE;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#fff;flex:none}
 .gc .y i{background:var(--ok);border-color:var(--ok)}
 .toast{position:absolute;left:50%;bottom:10px;transform:translate(-50%,20px);background:var(--tx);color:#fff;font-size:17px;font-weight:700;padding:12px 22px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:5;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -176,7 +176,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .band .bt{font-size:20px;font-weight:700;line-height:1.35}
 .band .bt small{display:block;font-size:14.5px;font-weight:400;opacity:.85}
 .fine{font-size:13.5px;color:var(--mu)}
-#off{display:none;position:fixed;inset:0;background:rgba(15,25,40,.55);z-index:8;align-items:center;justify-content:center}#off.on{display:flex}#off .ob{background:#fff;border-radius:16px;padding:26px 30px;max-width:460px;font-size:17px;line-height:1.5;text-align:center}#off b{display:block;font-size:22px;color:var(--p);margin-bottom:6px}#off small{display:block;direction:ltr;color:var(--mu);margin:10px 0 14px;font-size:13px}#off button{background:var(--p);color:#fff;font-size:17px;font-weight:700;padding:10px 26px;border-radius:10px}
+#off{display:none;position:fixed;inset:0;background:rgba(15,25,40,.55);z-index:8;align-items:center;justify-content:center}#off.on{display:flex}#off .ob{background:#fff;border-radius:16px;padding:22px 30px;max-width:460px;font-size:17px;line-height:1.5;text-align:center}#off b{display:block;font-size:22px;color:var(--p);margin-bottom:6px}#off .qr{width:180px;height:180px;margin:12px auto 6px;border:1px solid var(--bd);border-radius:8px;overflow:hidden}#off .qr svg{width:180px;height:180px;display:block}#off small{display:block;direction:ltr;color:var(--mu);margin:6px 0 12px;font-size:13px}#off button{background:var(--p);color:#fff;font-size:17px;font-weight:700;padding:10px 26px;border-radius:10px}
 
 /* cover */
 #cover{position:absolute;inset:0;z-index:6;background:radial-gradient(circle at 85% 8%,#2E6098 0,#1A385B 48%,#0F2238 100%);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 80px;cursor:pointer}
@@ -197,18 +197,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 #cover .go{margin-top:34px;background:#fff;color:var(--p);font-size:25px;font-weight:800;height:72px;padding:0 48px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.28);animation:pulse 2.2s ease-in-out infinite}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
 #cover .fn{position:absolute;bottom:20px;font-size:14px;opacity:.6}
-/* scan */
 .s2m{position:relative}
-.scan{position:absolute;inset:0;background:rgba(245,247,250,.97);z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:pointer}
-.scan.on{display:flex}
-.scan .sp1{width:60px;height:60px;border-radius:50%;border:6px solid var(--ps);border-top-color:var(--p);animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.scan b{font-size:25px;font-weight:800;color:var(--p)}
-.scan .cnt{font-size:17px;color:var(--mu)}.scan .cnt span{font-weight:800;color:var(--p)}
-.scan ul{list-style:none;display:flex;flex-direction:column;gap:8px;width:460px;margin-top:4px}
-.scan li{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px 14px;font-size:16px;font-weight:700;opacity:.3;transition:opacity .3s}
-.scan li.y{opacity:1}.scan li.y::before{content:'✓  ';color:var(--ok)}
-.list.cas .sv{animation:in .4s ease both}
 /* s3 evidence */
 .ev{margin-top:14px;display:flex;gap:14px;align-items:center;background:var(--was);border-radius:12px;padding:12px 14px}
 .ev>b{font-size:46px;font-weight:800;color:var(--wa);line-height:1;flex:none}
@@ -224,11 +213,11 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .qt small{display:block;font-size:13px;font-weight:400;color:var(--mu);margin-top:6px}
 
 /* week s2 */
-.wk div{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:4px 0;border-bottom:1px solid #F0F2F5;font-size:14px;min-height:33px}
+.wk div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:2px 0;border-bottom:1px solid #F0F2F5;font-size:14px;min-height:26px}
 .wk div:last-child{border:0}
 .wk b{width:20px;color:var(--mu);font-size:13.5px}
 .wk em{font-style:normal;color:#A9B1BC;font-size:13.5px}
-.wk span{padding:3px 9px;border-radius:7px;background:var(--cs);color:var(--cc);font-weight:700;font-size:13px;animation:in .3s ease}
+.wk span{padding:2px 8px;border-radius:7px;background:var(--cs);color:var(--cc);font-weight:700;font-size:12.5px;animation:in .3s ease}
 /* s3 v3 */
 .cnt3{font-size:17px;font-weight:800;padding:10px 16px;border-radius:12px;background:var(--ers);color:var(--er);white-space:nowrap}
 .cnt3.ok{background:var(--oks);color:var(--ok)}
@@ -260,11 +249,11 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .story{font-size:19px;font-weight:700;line-height:1.45}
 .today{background:var(--bg);border-radius:12px;padding:11px 14px;font-size:15.5px;color:#4A5565;line-height:1.4}.today b{display:block;color:var(--tx);font-size:13.5px;margin-bottom:2px}
 .qs1{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0}
-.wants{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.wbtn{display:flex;align-items:center;gap:12px;background:#fff;border:2px solid var(--bd);border-radius:14px;padding:15px 16px;font-size:19px;font-weight:800;text-align:right;transition:background .2s,border-color .2s}
+.wants{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.wbtn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#fff;border:2px solid var(--bd);border-radius:14px;padding:18px 8px 14px;min-height:128px;font-size:18px;font-weight:800;text-align:center;line-height:1.25;transition:background .2s,border-color .2s}
 .wbtn .wi{width:44px;height:44px;border-radius:12px;background:var(--ps);display:flex;align-items:center;justify-content:center;flex:none}
 .wbtn .wi svg{width:22px;height:22px}
-.wbtn .ck{margin-right:auto;width:28px;height:28px;border-radius:50%;border:2px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;flex:none}
+.wbtn .ck{position:absolute;top:8px;left:8px;width:26px;height:26px;border-radius:50%;border:2px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;flex:none}
 .wbtn.on{border-color:var(--p);background:var(--ps)}.wbtn.on .wi{background:var(--p)}.wbtn.on .wi svg{stroke:#fff}.wbtn.on .ck{background:var(--p);border-color:var(--p)}
 .stops1{padding:14px 18px}.stops1 .sl{display:flex;flex-wrap:wrap;gap:8px}.stops1 .sl span{display:flex;align-items:center;gap:6px;background:var(--ers);color:var(--er);border-radius:10px;padding:8px 12px;font-size:15.5px;font-weight:700}.stops1 .sl svg{width:18px;height:18px}
 /* s4 v4 */
@@ -303,7 +292,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 </style>
 </head>
 <body>
-<div id="off"><div class="ob"><b>אין כאן חיבור לאינטרנט</b>את אב הטיפוס המלא אפשר לפתוח בטלפון, דרך ה-QR שבדף ביד.<small>https://avi1840.github.io/sal-ishi-v2/#/coordinator</small><button id="offx">סגירה</button></div></div>
+<div id="off"><div class="ob"><b>אין כאן חיבור לאינטרנט</b>סרקו את הקוד בטלפון כדי לפתוח את אב הטיפוס המלא<div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#1B2A4A" d="M2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM19 2h1v1h-1zM20 2h1v1h-1zM23 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM29 2h1v1h-1zM30 2h1v1h-1zM31 2h1v1h-1zM32 2h1v1h-1zM33 2h1v1h-1zM34 2h1v1h-1zM2 3h1v1h-1zM8 3h1v1h-1zM11 3h1v1h-1zM14 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM28 3h1v1h-1zM34 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM15 4h1v1h-1zM17 4h1v1h-1zM19 4h1v1h-1zM21 4h1v1h-1zM23 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM30 4h1v1h-1zM31 4h1v1h-1zM32 4h1v1h-1zM34 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM17 5h1v1h-1zM23 5h1v1h-1zM24 5h1v1h-1zM25 5h1v1h-1zM28 5h1v1h-1zM30 5h1v1h-1zM31 5h1v1h-1zM32 5h1v1h-1zM34 5h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1zM17 6h1v1h-1zM19 6h1v1h-1zM21 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM28 6h1v1h-1zM30 6h1v1h-1zM31 6h1v1h-1zM32 6h1v1h-1zM34 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM13 7h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM24 7h1v1h-1zM28 7h1v1h-1zM34 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM28 8h1v1h-1zM29 8h1v1h-1zM30 8h1v1h-1zM31 8h1v1h-1zM32 8h1v1h-1zM33 8h1v1h-1zM34 8h1v1h-1zM12 9h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM25 9h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM24 10h1v1h-1zM25 10h1v1h-1zM29 10h1v1h-1zM32 10h1v1h-1zM34 10h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM13 11h1v1h-1zM14 11h1v1h-1zM15 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM23 11h1v1h-1zM24 11h1v1h-1zM25 11h1v1h-1zM28 11h1v1h-1zM31 11h1v1h-1zM34 11h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM5 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM12 12h1v1h-1zM17 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM24 12h1v1h-1zM25 12h1v1h-1zM27 12h1v1h-1zM28 12h1v1h-1zM31 12h1v1h-1zM32 12h1v1h-1zM34 12h1v1h-1zM2 13h1v1h-1zM3 13h1v1h-1zM5 13h1v1h-1zM6 13h1v1h-1zM10 13h1v1h-1zM12 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM24 13h1v1h-1zM27 13h1v1h-1zM28 13h1v1h-1zM29 13h1v1h-1zM30 13h1v1h-1zM31 13h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM15 14h1v1h-1zM17 14h1v1h-1zM19 14h1v1h-1zM22 14h1v1h-1zM25 14h1v1h-1zM27 14h1v1h-1zM28 14h1v1h-1zM29 14h1v1h-1zM33 14h1v1h-1zM2 15h1v1h-1zM6 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM12 15h1v1h-1zM15 15h1v1h-1zM19 15h1v1h-1zM25 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM32 15h1v1h-1zM33 15h1v1h-1zM34 15h1v1h-1zM4 16h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM21 16h1v1h-1zM22 16h1v1h-1zM23 16h1v1h-1zM24 16h1v1h-1zM25 16h1v1h-1zM32 16h1v1h-1zM34 16h1v1h-1zM2 17h1v1h-1zM3 17h1v1h-1zM6 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM12 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM21 17h1v1h-1zM25 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM28 17h1v1h-1zM29 17h1v1h-1zM30 17h1v1h-1zM2 18h1v1h-1zM5 18h1v1h-1zM8 18h1v1h-1zM10 18h1v1h-1zM11 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM17 18h1v1h-1zM18 18h1v1h-1zM21 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM28 18h1v1h-1zM29 18h1v1h-1zM31 18h1v1h-1zM33 18h1v1h-1zM2 19h1v1h-1zM5 19h1v1h-1zM7 19h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM13 19h1v1h-1zM14 19h1v1h-1zM17 19h1v1h-1zM18 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM23 19h1v1h-1zM25 19h1v1h-1zM28 19h1v1h-1zM31 19h1v1h-1zM34 19h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM25 20h1v1h-1zM29 20h1v1h-1zM31 20h1v1h-1zM32 20h1v1h-1zM34 20h1v1h-1zM4 21h1v1h-1zM7 21h1v1h-1zM9 21h1v1h-1zM13 21h1v1h-1zM16 21h1v1h-1zM17 21h1v1h-1zM20 21h1v1h-1zM22 21h1v1h-1zM27 21h1v1h-1zM28 21h1v1h-1zM30 21h1v1h-1zM31 21h1v1h-1zM33 21h1v1h-1zM34 21h1v1h-1zM2 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM7 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM12 22h1v1h-1zM15 22h1v1h-1zM17 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM21 22h1v1h-1zM26 22h1v1h-1zM28 22h1v1h-1zM29 22h1v1h-1zM33 22h1v1h-1zM34 22h1v1h-1zM3 23h1v1h-1zM4 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM14 23h1v1h-1zM15 23h1v1h-1zM16 23h1v1h-1zM18 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM21 23h1v1h-1zM22 23h1v1h-1zM23 23h1v1h-1zM25 23h1v1h-1zM26 23h1v1h-1zM28 23h1v1h-1zM31 23h1v1h-1zM32 23h1v1h-1zM34 23h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM13 24h1v1h-1zM15 24h1v1h-1zM18 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM25 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM29 24h1v1h-1zM32 24h1v1h-1zM34 24h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM7 25h1v1h-1zM9 25h1v1h-1zM11 25h1v1h-1zM12 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM17 25h1v1h-1zM18 25h1v1h-1zM20 25h1v1h-1zM21 25h1v1h-1zM22 25h1v1h-1zM25 25h1v1h-1zM26 25h1v1h-1zM27 25h1v1h-1zM31 25h1v1h-1zM33 25h1v1h-1zM34 25h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM8 26h1v1h-1zM9 26h1v1h-1zM12 26h1v1h-1zM13 26h1v1h-1zM16 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM28 26h1v1h-1zM29 26h1v1h-1zM30 26h1v1h-1zM33 26h1v1h-1zM34 26h1v1h-1zM10 27h1v1h-1zM11 27h1v1h-1zM13 27h1v1h-1zM15 27h1v1h-1zM17 27h1v1h-1zM18 27h1v1h-1zM19 27h1v1h-1zM21 27h1v1h-1zM22 27h1v1h-1zM26 27h1v1h-1zM30 27h1v1h-1zM33 27h1v1h-1zM34 27h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM7 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM16 28h1v1h-1zM17 28h1v1h-1zM21 28h1v1h-1zM23 28h1v1h-1zM24 28h1v1h-1zM26 28h1v1h-1zM28 28h1v1h-1zM30 28h1v1h-1zM31 28h1v1h-1zM32 28h1v1h-1zM34 28h1v1h-1zM2 29h1v1h-1zM8 29h1v1h-1zM11 29h1v1h-1zM12 29h1v1h-1zM14 29h1v1h-1zM15 29h1v1h-1zM17 29h1v1h-1zM18 29h1v1h-1zM19 29h1v1h-1zM24 29h1v1h-1zM25 29h1v1h-1zM26 29h1v1h-1zM30 29h1v1h-1zM31 29h1v1h-1zM33 29h1v1h-1zM2 30h1v1h-1zM4 30h1v1h-1zM5 30h1v1h-1zM6 30h1v1h-1zM8 30h1v1h-1zM11 30h1v1h-1zM13 30h1v1h-1zM15 30h1v1h-1zM16 30h1v1h-1zM19 30h1v1h-1zM22 30h1v1h-1zM25 30h1v1h-1zM26 30h1v1h-1zM27 30h1v1h-1zM28 30h1v1h-1zM29 30h1v1h-1zM30 30h1v1h-1zM33 30h1v1h-1zM2 31h1v1h-1zM4 31h1v1h-1zM5 31h1v1h-1zM6 31h1v1h-1zM8 31h1v1h-1zM12 31h1v1h-1zM13 31h1v1h-1zM16 31h1v1h-1zM19 31h1v1h-1zM21 31h1v1h-1zM22 31h1v1h-1zM24 31h1v1h-1zM26 31h1v1h-1zM27 31h1v1h-1zM29 31h1v1h-1zM30 31h1v1h-1zM31 31h1v1h-1zM33 31h1v1h-1zM34 31h1v1h-1zM2 32h1v1h-1zM4 32h1v1h-1zM5 32h1v1h-1zM6 32h1v1h-1zM8 32h1v1h-1zM10 32h1v1h-1zM12 32h1v1h-1zM13 32h1v1h-1zM14 32h1v1h-1zM15 32h1v1h-1zM16 32h1v1h-1zM17 32h1v1h-1zM21 32h1v1h-1zM22 32h1v1h-1zM26 32h1v1h-1zM29 32h1v1h-1zM30 32h1v1h-1zM31 32h1v1h-1zM33 32h1v1h-1zM34 32h1v1h-1zM2 33h1v1h-1zM8 33h1v1h-1zM12 33h1v1h-1zM14 33h1v1h-1zM16 33h1v1h-1zM20 33h1v1h-1zM22 33h1v1h-1zM24 33h1v1h-1zM26 33h1v1h-1zM29 33h1v1h-1zM30 33h1v1h-1zM2 34h1v1h-1zM3 34h1v1h-1zM4 34h1v1h-1zM5 34h1v1h-1zM6 34h1v1h-1zM7 34h1v1h-1zM8 34h1v1h-1zM10 34h1v1h-1zM14 34h1v1h-1zM15 34h1v1h-1zM17 34h1v1h-1zM18 34h1v1h-1zM20 34h1v1h-1zM21 34h1v1h-1zM22 34h1v1h-1zM26 34h1v1h-1zM29 34h1v1h-1zM30 34h1v1h-1zM34 34h1v1h-1z"/></svg></div><small>https://avi1840.github.io/sal-ishi-v2/#/coordinator</small><button id="offx">סגירה</button></div></div>
 <div id="rot">כדאי לסובב את הטאבלט לרוחב</div>
 <div id="stage">
  <aside class="sb">
@@ -337,7 +326,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
      <div><div class="ct">השבוע של חיים היום</div><div class="wk" id="wk1"></div></div>
     </div>
     <div class="qs1">
-     <div><div class="h1">מה חשוב לחיים?</div><div class="sub">געו במה שחיים סיפר לרונית בשיחת ההיכרות. המנוע ידרג לפי זה.</div></div>
+     <div><div class="h1">מה חשוב לחיים?</div><div class="sub">בחרו עד 3 יעדים ממה שחיים סיפר לרונית בשיחת ההיכרות. המנוע ידרג לפי זה.</div></div>
      <div class="wants" id="wants"></div>
      <div class="card stops1"><div class="ct">מה עוצר אותו היום</div><div class="sl" id="stops"></div></div>
     </div>
@@ -348,14 +337,12 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
      <div class="sub">12 לדוגמה מתוך 176 שירותים שמופו בירושלים. הציון משקלל מניעה, מוטיבציה, פרופיל, קרבה לבית ומה שעבד לאנשים דומים.</div>
      <div class="lg" id="legend"></div>
      <div class="list" id="list"></div>
-     <div class="scan" id="scan"><div class="sp1"></div><b>המנוע מדרג שירותים לחיים</b><div class="cnt">נבדקו <span id="scn">0</span> מתוך 176 שירותים בירושלים</div><ul><li>היעדים שלו: לפגוש אנשים, לזוז בביטחון, הנכדים</li><li>מה עוצר אותו: חשש לצאת לבד וחשש ליפול</li><li>מה עבד לאנשים דומים לו</li></ul></div>
     </div>
     <div class="wal">
      <div class="card"><div class="ct">ארנק הנקודות של חיים</div><div class="big"><b id="left">10</b><span>מתוך 10 נקודות</span></div><div class="dots" id="dots"></div></div>
-     <div class="card"><div class="ct">השבוע של חיים</div><div class="wk" id="wk"></div></div>
+     <div class="card"><div class="ct">השבוע של חיים</div><div class="wk" id="wk"></div><div class="hm" id="hm"></div></div>
      <div class="card"><div class="ct">יעדים שהסל מכסה</div><div class="gc" id="gc"></div></div>
     </div>
-    <div class="toast" id="toast"></div>
    </section>
    <section class="scr" id="s3">
     <div class="hd3"><div><div class="h1" id="h3">אבל בחיים האמיתיים יש חסמים</div><div class="sub" id="sub3">כך נראה השבוע של חיים כשאין מי שיסיר אותם</div></div><div class="cnt3" id="cnt3"></div></div>
@@ -389,11 +376,12 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
     <div class="g4">
      <div class="card"><b class="big">40%</b><div class="l">פחות הידרדרות חדה, לעומת זכאים דומים</div><div class="hl2">ההידרדרות נדחית בכמעט חצי שנה</div><div class="src">נתוני גמלת הסיעוד, השוואה מותאמת</div></div>
      <div class="card"><b class="mid">94%</b><div class="l">עם קשרים חברתיים פעילים</div><div class="ba"><div><span>בכניסה</span><i style="width:61px"></i><em>38%</em></div><div><span>היום</span><i class="n" style="width:150px"></i><em>94%</em></div></div><div class="src">מחקר ההערכה</div></div>
-     <div class="card"><b class="mid">54%</b><div class="l">התחילו פעילות גופנית שלא עשו קודם</div><div class="x">מתוך 342 משתתפי המחקר</div><div class="src">ניתוח החוקר</div></div>
+     <div class="card"><b class="mid">54%</b><div class="l">התחילו פעילות גופנית שלא עשו קודם</div><div class="x">מתוך 342 משתתפי הפיילוט</div><div class="src">מחקר ההערכה</div></div>
     </div>
     <div class="sc5"><div><b>410 אלף</b><span>זכאי סיעוד · נכון לדצמבר 2026</span></div><div><b>22.6 מיליארד ש"ח</b><span>בשנה, בגמלה שכבר קיימת</span></div><div><b>40 מיליון ש"ח</b><span>להרחבה ב-2027, 4 שכונות ו-5 רשויות</span></div></div>
-    <div class="mu5"><b>97%</b> מרוצים · <b>342</b> משתתפים במחקר · <b>כ-286</b> פעילים · <b>72%</b> נשארו מעל שנה · פיילוט "עכשיו אני", פסגת זאב, מספטמבר 2024. ללא ייחוס סיבתי.</div>
+    <div class="mu5"><b>97%</b> מרוצים · <b>342</b> משתתפים בפיילוט · <b>כ-286</b> פעילים · <b>72%</b> נשארו מעל שנה · פיילוט "עכשיו אני", פסגת זאב, מספטמבר 2024. ללא ייחוס סיבתי.</div>
    </section>
+   <div class="toast" id="toast"></div>
   </div>
   <div class="ft"><button id="back">חזרה</button><div class="hint" id="hint"></div><button id="next">הבא</button></div>
  </div>
@@ -429,20 +417,20 @@ alert:'<path d="M12 3l9 17H3z"/><path d="M12 10v4M12 17v.5"/>'
 const svg=(k,c)=>'<svg viewBox="0 0 24 24" fill="none" stroke="'+(c||'currentColor')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+IC[k]+'</svg>';
 const CATS={1:['שייכות חברתית','var(--c1)','var(--c1s)'],2:['קידום בריאות ותפקוד','var(--c2)','var(--c2s)'],3:['חוסן','var(--c3)','var(--c3s)'],4:['אוריינות דיגיטלית','var(--c4)','var(--c4s)'],5:['מוצרי מניעה ובטיחות','var(--c5)','var(--c5s)']};
 const BAR={"near": "איתור קבוצה קרובה לבית ורישום", "coord": "תיאום ורישום מול נותן השירות", "first": "ליווי לפעילות הראשונה", "fear": "שיחה על החשש לפני שמתחילים", "digital": "עזרה דיגיטלית בהפעלה הראשונה"};
-const CARDS=[{"n": "מועדון חברתי שכונתי", "w": [0, 3], "q": "לא יודע איך נרשמים, ולא נעים לו להגיע לבד", "x": "רונית רשמה אותו והגיעה איתו בפעם הראשונה", "g": [0], "mt": "400 מ' מהבית · א', ד'", "d": "מפגש קבוע עם חברים, קרוב לבית", "k": 1, "p": 3, "ic": "people", "b": "near", "m": 92, "rec": "נגד הבדידות"}, {"n": "מקהלה קהילתית", "w": [2], "q": "לא מכיר שם אף אחד", "x": "רונית חיברה אותו לשכן שכבר שר במקהלה", "g": [0], "mt": "1.2 ק\"מ · ג'", "d": "שרים יחד פעם בשבוע", "k": 1, "p": 2, "ic": "music", "b": "near", "m": 76}, {"n": "התנדבות בקהילה", "w": [1], "q": "הרישום דורש תיאום מול בית הספר", "x": "רונית תיאמה מול בית הספר", "g": [0], "mt": "600 מ' · ב'", "d": "עוזר לילדים בבית הספר השכונתי", "k": 1, "p": 2, "ic": "heart", "b": "coord", "m": 63}, {"n": "התעמלות בפארק", "w": [1, 4], "q": "חושש ליפול בדרך לפארק", "x": "רונית הגיעה איתו לשיעור הראשון", "g": [1], "mt": "300 מ' · ב', ה'", "d": "חיזוק ושיווי משקל עם מדריך", "k": 2, "p": 2, "ic": "tree", "b": "first", "m": 91, "rec": "לזוז בביטחון"}, {"n": "חדר כושר ובריכה", "w": [0, 2, 4], "q": "ההרשמה והמנוי מסובכים לו", "x": "רונית סידרה את המנוי מול המכון", "g": [1], "mt": "2.5 ק\"מ · גמיש", "d": "מנוי עם מדריך לגיל השלישי", "k": 2, "p": 4, "ic": "gym", "b": "coord", "m": 51}, {"n": "ייעוץ תזונה", "w": [3], "q": "צריך לקבוע תור במרפאה", "x": "רונית קבעה לו תור", "g": [], "mt": "במרפאה · פגישה אחת", "d": "פגישה עם תזונאית ותפריט אישי", "k": 2, "p": 2, "ic": "apple", "b": "coord", "m": 44}, {"n": "אימון מוח וזיכרון", "w": [2], "q": "לא יודע איפה ומתי זה", "x": "רונית רשמה אותו לקבוצה", "g": [4], "mt": "800 מ' · ג'", "d": "משחקים ואתגרים בקבוצה קטנה", "k": 3, "p": 3, "ic": "brain", "b": "coord", "m": 57}, {"n": "קבוצת תמיכה רגשית", "w": [3], "q": "לא נעים לו לדבר על מה שקשה", "x": "רונית שוחחה איתו על החשש לפני שהתחיל", "g": [0], "mt": "1 ק\"מ · ד'", "d": "שיחה בקבוצה עם מנחה מקצועי", "k": 3, "p": 2, "ic": "chat", "b": "fear", "m": 72}, {"n": "הדרכת סמארטפון", "w": [2], "q": "לא מצליח להתחיל לבד בנייד", "x": "רונית עשתה איתו את שיחת הווידאו הראשונה לנכדים", "g": [2], "mt": "בבית · 4 מפגשים", "d": "שיחות וידאו, תמונות ווואטסאפ", "k": 4, "p": 2, "ic": "phone", "b": "digital", "m": 88, "rec": "וידאו עם הנכדים"}, {"n": "תורים ותשלומים בנייד", "w": [0], "q": "לא מצליח להתחיל לבד בנייד", "x": "רונית קבעה איתו את התור הראשון בנייד", "g": [], "mt": "בבית · 2 מפגשים", "d": "קובע תור לרופא ומשלם בלי לצאת", "k": 4, "p": 2, "ic": "cal", "b": "digital", "m": 60}, {"n": "שעון חירום עם GPS", "w": [1], "q": "לא יודע להפעיל את השעון", "x": "רונית הפעילה איתו את השעון", "g": [1, 3], "mt": "התקנה בבית", "d": "לחצן שמזעיק עזרה בכל מקום", "k": 5, "p": 3, "ic": "watch", "b": "digital", "m": 68}, {"n": "התאמות בטיחות בבית", "w": [3], "q": "צריך לתאם ביקור בבית", "x": "רונית תיאמה את הביקור", "g": [1, 3], "mt": "בבית · ביקור אחד", "d": "מאחזים, תאורה ופסים נגד החלקה", "k": 5, "p": 3, "ic": "home", "b": "coord", "m": 66}];
+const CARDS=[{"n": "מועדון חברתי שכונתי", "self": 0, "st": "", "w": [0, 3], "q": "לא יודע איך נרשמים, ולא נעים לו להגיע לבד", "x": "רונית רשמה אותו והגיעה איתו בפעם הראשונה", "g": [0], "mt": "400 מ' מהבית · א', ד'", "d": "מפגש קבוע עם חברים, קרוב לבית", "k": 1, "p": 3, "ic": "people", "b": "near", "m": 92}, {"n": "מקהלה קהילתית", "self": 0, "st": "", "w": [2], "q": "לא מכיר שם אף אחד", "x": "רונית חיברה אותו לשכן שכבר שר במקהלה", "g": [0], "mt": "1.2 ק\"מ · ג'", "d": "שרים יחד פעם בשבוע", "k": 1, "p": 2, "ic": "music", "b": "near", "m": 76}, {"n": "התנדבות בקהילה", "self": 0, "st": "", "w": [1], "q": "הרישום דורש תיאום מול בית הספר", "x": "רונית תיאמה מול בית הספר", "g": [0], "mt": "600 מ' · ב'", "d": "עוזר לילדים בבית הספר השכונתי", "k": 1, "p": 2, "ic": "heart", "b": "coord", "m": 63}, {"n": "התעמלות בפארק", "self": 0, "st": "", "w": [1, 4], "q": "חושש ליפול בדרך לפארק", "x": "רונית הגיעה איתו לשיעור הראשון", "g": [1], "mt": "300 מ' · ב', ה'", "d": "חיזוק ושיווי משקל עם מדריך", "k": 2, "p": 2, "ic": "tree", "b": "first", "m": 91}, {"n": "חדר כושר ובריכה", "self": 0, "st": "", "w": [0, 2, 4], "q": "ההרשמה והמנוי מסובכים לו", "x": "רונית סידרה את המנוי מול המכון", "g": [1], "mt": "2.5 ק\"מ · גמיש", "d": "מנוי עם מדריך לגיל השלישי", "k": 2, "p": 4, "ic": "gym", "b": "coord", "m": 51}, {"n": "ייעוץ תזונה", "self": 3, "st": "את התור לתזונאית חיים קבע לבד", "w": [3], "q": "צריך לקבוע תור במרפאה", "x": "רונית קבעה לו תור", "g": [5], "mt": "מרפאה · פגישה אחת", "d": "פגישה עם תזונאית ותפריט אישי", "k": 2, "p": 2, "ic": "apple", "b": "coord", "m": 44}, {"n": "אימון מוח וזיכרון", "self": 0, "st": "", "w": [2], "q": "לא יודע איפה ומתי זה", "x": "רונית רשמה אותו לקבוצה", "g": [4], "mt": "800 מ' · ג'", "d": "משחקים ואתגרים בקבוצה קטנה", "k": 3, "p": 3, "ic": "brain", "b": "coord", "m": 57}, {"n": "קבוצת תמיכה רגשית", "self": 0, "st": "", "w": [3], "q": "לא נעים לו לדבר על מה שקשה", "x": "רונית שוחחה איתו על החשש לפני שהתחיל", "g": [0], "mt": "1 ק\"מ · ד'", "d": "שיחה בקבוצה עם מנחה מקצועי", "k": 3, "p": 2, "ic": "chat", "b": "fear", "m": 72}, {"n": "הדרכת סמארטפון", "self": 2, "st": "המדריכה מגיעה אליו הביתה, וחיים כבר שלח לנכדה תמונה", "w": [2], "q": "לא מצליח להתחיל לבד בנייד", "x": "רונית עשתה איתו את שיחת הווידאו הראשונה לנכדים", "g": [2], "mt": "בבית · 4 מפגשים", "d": "שיחות וידאו, תמונות ווואטסאפ", "k": 4, "p": 2, "ic": "phone", "b": "digital", "m": 88}, {"n": "תורים ותשלומים בנייד", "self": 2, "st": "ההדרכה בבית, ואת התור הבא חיים קבע בנייד לבד", "w": [0], "q": "לא מצליח להתחיל לבד בנייד", "x": "רונית קבעה איתו את התור הראשון בנייד", "g": [5], "mt": "בבית · 2 מפגשים", "d": "קובע תור לרופא ומשלם בלי לצאת", "k": 4, "p": 2, "ic": "cal", "b": "digital", "m": 60}, {"n": "שעון חירום עם GPS", "self": 0, "st": "", "home": true, "w": [1], "q": "לא יודע להפעיל את השעון", "x": "רונית הפעילה איתו את השעון", "g": [1, 3, 5], "mt": "התקנה בבית", "d": "לחצן שמזעיק עזרה בכל מקום", "k": 5, "p": 3, "ic": "watch", "b": "digital", "m": 68}, {"n": "התאמות בטיחות בבית", "self": 0, "st": "", "home": true, "w": [3], "q": "צריך לתאם ביקור בבית", "x": "רונית תיאמה את הביקור", "g": [1, 3], "mt": "בבית · ביקור אחד", "d": "מאחזים, תאורה ופסים נגד החלקה", "k": 5, "p": 3, "ic": "home", "b": "coord", "m": 66}];
 const ORDER=CARDS.map((c,i)=>i).sort((a,b)=>CARDS[b].m-CARDS[a].m);
-const GOALS=[{n:'לפגוש אנשים',i:'people'},{n:'לזוז בביטחון',i:'walk'},{n:'לדבר עם הנכדים',i:'phone'},{n:'להרגיש בטוח בבית',i:'home'},{n:'לשמור על הזיכרון',i:'brain'}];
+const GOALS=[{n:'לפגוש אנשים',i:'people',rec:'נגד הבדידות'},{n:'לזוז בביטחון',i:'walk',rec:'לתנועה בטוחה'},{n:'לדבר עם הנכדים',i:'phone',rec:'קשר עם המשפחה'},{n:'להרגיש בטוח בבית',i:'home',rec:'לבית בטוח'},{n:'לשמור על הזיכרון',i:'brain',rec:'לחיזוק הזיכרון'},{n:'עצמאות ביומיום',i:'cal',rec:'לעצמאות ביומיום'}];
 const STOPS=[{n:'חושש לצאת לבד',i:'lonely'},{n:'חושש ליפול',i:'alert'},{n:'מתקשה עם הנייד',i:'phone'}];
-const BUDGET=10,$=id=>document.getElementById(id);
-let st={s:1,sel:[],r:false,w:[]},scanned=false,scT=[],rT=[];
+const BUDGET=10,MAXG=3,$=id=>document.getElementById(id);
+let st={s:1,sel:[],r:false,w:[]},rT=[];
 const DAYS=['א\'','ב\'','ג\'','ד\'','ה\'','ו\''];
 const used=()=>st.sel.reduce((a,i)=>a+CARDS[i].p,0);
 const maxStep=()=>st.sel.length?4:2;
 $('wants').innerHTML=GOALS.map((g,i)=>'<button class="wbtn" data-g="'+i+'"><span class="wi">'+svg(g.i,'var(--p)')+'</span>'+g.n+'<span class="ck">&#10003;</span></button>').join('');
-[...document.querySelectorAll('.wbtn')].forEach(b=>b.addEventListener('click',()=>{const g=+b.dataset.g,at=st.w.indexOf(g);if(at>=0)st.w.splice(at,1);else st.w.push(g);st.sel=[];st.r=false;render()}));
+[...document.querySelectorAll('.wbtn')].forEach(b=>b.addEventListener('click',()=>{const g=+b.dataset.g,at=st.w.indexOf(g);if(at>=0)st.w.splice(at,1);else if(st.w.length>=MAXG){toast('בוחרים עד 3 יעדים - מה הכי חשוב לחיים עכשיו?');return}else st.w.push(g);st.sel=[];st.r=false;render()}));
 $('stops').innerHTML=STOPS.map(g=>'<span>'+svg(g.i,'var(--er)')+g.n+'</span>').join('');
 $('legend').innerHTML=Object.keys(CATS).map(k=>'<span style="background:'+CATS[k][2]+';color:'+CATS[k][1]+'">'+CATS[k][0]+'</span>').join('');
-$('list').innerHTML=ORDER.map(i=>{const c=CARDS[i],k=CATS[c.k];return '<div class="sv" data-i="'+i+'" style="--cc:'+k[1]+';--cs:'+k[2]+'"><div class="ic">'+svg(c.ic,k[1])+'<span class="ok">&#10003;</span><span class="no">'+(ORDER.indexOf(i)+1)+'</span></div><div class="tx"><div class="nm">'+c.n+'</div><div class="ds">'+c.d+'</div><div class="mt2">'+(c.rec?'<span class="rc">✦ '+c.rec+'</span>':'')+'<span class="mm">'+c.mt+'</span></div></div><div class="sc"><div class="mt">'+c.m+'%<small>התאמה</small></div><span class="pt2">'+c.p+' נק\'</span></div></div>'}).join('');
+$('list').innerHTML=ORDER.map(i=>{const c=CARDS[i],k=CATS[c.k];return '<div class="sv" data-i="'+i+'" style="--cc:'+k[1]+';--cs:'+k[2]+'"><div class="ic">'+svg(c.ic,k[1])+'<span class="ok">&#10003;</span></div><div class="tx"><div class="nmr"><div class="nm">'+c.n+'</div><span class="cn">כרטיס '+(ORDER.indexOf(i)+1)+'</span></div><div class="ds">'+c.d+'</div><div class="mt2"><span class="rc" style="display:none"></span><span class="mm">'+c.mt+'</span></div></div><div class="sc"><div class="mt">'+c.m+'%<small>התאמה</small></div><span class="pt2">'+c.p+' נק\'</span></div></div>'}).join('');
 const items=[...document.querySelectorAll('.sv')];items.forEach((el,j)=>el.style.animationDelay=(j*45)+'ms');
 let tt;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
@@ -462,24 +450,26 @@ function render(){
  $('crumb').innerHTML=st.s===4?'סיכום התוכנית &rsaquo; <b>תוצאות הפיילוט</b>':'זכאים &rsaquo; <b>חיים כ.</b> &middot; תיק לדוגמה';
  if(st.s>=2&&!st.w.length)st.w=[0,1,2];
  document.querySelectorAll('.wbtn').forEach(b=>b.classList.toggle('on',st.w.includes(+b.dataset.g)));
- const hit=c=>c.g.some(g=>st.w.includes(g)),sc=c=>hit(c)?c.m:Math.max(30,c.m-28);
- const L=$('list');[...items].sort((a,b)=>sc(CARDS[+b.dataset.i])-sc(CARDS[+a.dataset.i])).forEach(el=>L.appendChild(el));
- items.forEach(el=>{const c=CARDS[+el.dataset.i],h=hit(c);el.querySelector('.mt').innerHTML=sc(c)+'%<small>התאמה</small>';const rc=el.querySelector('.rc');if(rc)rc.style.display=h?'':'none'});
+ const mg=c=>c.g.filter(g=>st.w.includes(g)),hit=c=>mg(c).length>0,
+  sc=c=>hit(c)?Math.min(95,86+(mg(c).length-1)*3+Math.round((c.m-44)*3/48)):Math.round(35+(c.m-44)*27/48),
+  rk=c=>sc(c)*1000+c.m;
+ const L=$('list');[...items].sort((a,b)=>rk(CARDS[+b.dataset.i])-rk(CARDS[+a.dataset.i])).forEach(el=>L.appendChild(el));
+ items.forEach(el=>{const c=CARDS[+el.dataset.i],h=hit(c);el.querySelector('.mt').innerHTML=sc(c)+'%<small>התאמה</small>';const rc=el.querySelector('.rc');if(h){const gi=st.w.find(g=>c.g.includes(g));rc.textContent='✦ '+GOALS[gi].rec;rc.style.display=''}else rc.style.display='none'});
  const u=used(),left=BUDGET-u,sel=st.sel.map(i=>CARDS[i]);
  $('left').textContent=left;
  const d=[];sel.forEach(c=>{for(let j=0;j<c.p;j++)d.push(CATS[c.k][1])});
  $('dots').innerHTML=Array.from({length:BUDGET},(_,j)=>'<i'+(d[j]?' style="background:'+d[j]+';border-color:'+d[j]+'"':'')+'></i>').join('');
  items.forEach(el=>{const i=+el.dataset.i,on=st.sel.includes(i);el.classList.toggle('on',on);el.classList.toggle('off',!on&&u+CARDS[i].p>BUDGET)});
- $('wk').innerHTML=DAYS.map((dn,di)=>{const on=sel.filter(c=>c.w.includes(di));return '<div><b>'+dn+'</b>'+(on.length?on.map(c=>'<span style="--cc:'+CATS[c.k][1]+';--cs:'+CATS[c.k][2]+'">'+c.n+'</span>').join(''):'<em>לבד בבית</em>')+'</div>'}).join('');
+ $('wk').innerHTML=DAYS.map((dn,di)=>{const on=sel.filter(c=>!c.home&&c.w.includes(di));return '<div><b>'+dn+'</b>'+(on.length?on.map(c=>'<span style="--cc:'+CATS[c.k][1]+';--cs:'+CATS[c.k][2]+'">'+c.n+'</span>').join(''):'<em>לבד בבית</em>')+'</div>'}).join('');
+ const hp=sel.filter(c=>c.home);$('hm').textContent=hp.length?'מוצרי מניעה בבית: '+hp.map(c=>c.n).join(', '):'';
  const ws=st.w.slice().sort();
  $('gc').innerHTML=ws.map(gi=>{const y=sel.some(c=>c.g.includes(gi));return '<div class="'+(y?'y':'')+'"><i>'+(y?'&#10003;':'')+'</i>'+GOALS[gi].n+'</div>'}).join('');
  $('wk1').innerHTML=DAYS.map(dn=>'<div><b>'+dn+'</b><em>לבד בבית</em></div>').join('');
- const sli=document.querySelector('#scan li');if(sli)sli.textContent='היעדים שלו: '+ws.map(gi=>GOALS[gi].n).join(', ');
  renderS3();
  const nx=$('next'),hint=$('hint');
  $('back').style.visibility=st.s>1?'visible':'hidden';
  nx.disabled=false;hint.textContent='';
- if(st.s===1){nx.textContent='בונים לחיים סל';nx.disabled=!st.w.length;hint.textContent=st.w.length?'':'געו במה שחשוב לחיים'}
+ if(st.s===1){nx.textContent='בונים לחיים סל';nx.disabled=!st.w.length;hint.textContent=st.w.length?st.w.length+' מתוך 3 יעדים':'בחרו עד 3 יעדים'}
  if(st.s===2){nx.textContent='מה המלווה עושה';nx.disabled=!sel.length;hint.textContent=sel.length?sel.length+' שירותים בסל · '+(left===1?'נשארה נקודה אחת':'נשארו '+left+' נקודות'):'בחרו 2-3 שירותים לחיים'}
  if(st.s===3){nx.textContent='מה זה עושה';nx.disabled=!st.r;hint.textContent=st.r?'כל הפעילויות של חיים קורות':'מה קורה כשהמלווה נכנסת?'}
  if(st.s===4)nx.textContent='לשופט הבא';
@@ -491,32 +481,26 @@ $('reset').addEventListener('click',()=>showCover());
 let idle;const poke=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(st.s===1&&!st.sel.length)showCover();else idle=setTimeout(()=>{if(st.s!==4)showCover()},480000)},120000)};['pointerdown','keydown'].forEach(e=>addEventListener(e,poke,true));poke();
 
 
-function renderS3(){const sel=st.sel.map(i=>CARDS[i]),n=sel.length,PR={coord:0,near:1,digital:2,first:3,fear:4};
- let ai=-1;if(n>=2){ai=0;sel.forEach((c,j)=>{const a=sel[ai];if(PR[c.b]<PR[a.b]||(PR[c.b]===PR[a.b]&&c.m<a.m))ai=j})}
+const aloneIdx=sel=>{let ai=-1,b=0;if(sel.length>=2)sel.forEach((c,j)=>{if(c.self>b){b=c.self;ai=j}});return ai};
+const when=c=>c.home?'מוצר לבית':c.w.map(d=>DAYS[d]).join(', ');
+function renderS3(){const sel=st.sel.map(i=>CARDS[i]),n=sel.length,ai=aloneIdx(sel);
  const rest=sel.map((c,j)=>j).filter(j=>j!==ai),k=st.r?(st.rn==null?rest.length:st.rn):0,on=new Set(rest.slice(0,k));if(ai>=0)on.add(ai);const done=on.size;
- $('acts').innerHTML=sel.map((c,j)=>{const y=on.has(j);if(j===ai)return '<div class="act y" style="--cc:'+CATS[c.k][1]+'"><div class="an"><b>'+c.n+'</b><small>'+c.w.map(d=>DAYS[d]).join(', ')+'</small></div><div class="as"><i>&#10003;</i>קורה גם בלי ליווי: את זה חיים הסתדר לבד</div></div>';return '<div class="act '+(y?'y':'x')+'" style="--cc:'+CATS[c.k][1]+'"><div class="an"><b>'+c.n+'</b><small>'+c.w.map(d=>DAYS[d]).join(', ')+'</small></div><div class="as"><i>'+(y?'&#10003;':'&#10005;')+'</i>'+(y?c.x:'לא קורה: '+c.q)+'</div></div>'}).join('');
- const c3=$('cnt3');c3.className='cnt3'+(done===n&&n?' ok':'');c3.textContent=(st.r?'עם רונית: ':'בלי ליווי: ')+done+' מתוך '+n+' פעילויות קורות';
+ $('acts').innerHTML=sel.map((c,j)=>{const y=on.has(j);if(j===ai)return '<div class="act y" style="--cc:'+CATS[c.k][1]+'"><div class="an"><b>'+c.n+'</b><small>'+when(c)+'</small></div><div class="as"><i>&#10003;</i>קורה גם בלי ליווי: '+c.st+'</div></div>';return '<div class="act '+(y?'y':'x')+'" style="--cc:'+CATS[c.k][1]+'"><div class="an"><b>'+c.n+'</b><small>'+when(c)+'</small></div><div class="as"><i>'+(y?'&#10003;':'&#10005;')+'</i>'+(y?c.x:'לא קורה: '+c.q)+'</div></div>'}).join('');
+ const c3=$('cnt3');c3.className='cnt3'+(done===n&&n?' ok':'');c3.textContent=(st.r?'עם רונית: ':'בלי ליווי: ')+done+' מתוך '+n+(n===1?' פעילות קורית':' פעילויות קורות');
  $('h3').textContent=st.r?'רונית הסירה את החסמים':'אבל בחיים האמיתיים יש חסמים';
  $('sub3').textContent=st.r?'המנוע התאים, המלווה דאגה שזה באמת יקרה':'כך נראה השבוע של חיים כשאין מי שיסיר אותם';
  $('pre3').style.display=st.r?'none':'flex';$('post3').style.display=st.r?'flex':'none'}
-$('ronit').addEventListener('click',()=>{rT.forEach(clearTimeout);rT=[];st.r=true;st.rn=0;render();const n=st.sel.length>=2?st.sel.length-1:st.sel.length;for(let k=1;k<=n;k++)rT.push(setTimeout(()=>{st.rn=k;if(k===n)st.rn=null;render()},k*420))});
-function showCover(){endScan();rT.forEach(clearTimeout);st={s:1,sel:[],r:false,w:[]};render();$('cover').classList.add('on');scanned=false}
+$('ronit').addEventListener('click',()=>{rT.forEach(clearTimeout);rT=[];st.r=true;st.rn=0;render();const sl=st.sel.map(i=>CARDS[i]),n=sl.length-(aloneIdx(sl)>=0?1:0);if(!n)st.rn=null;for(let k=1;k<=n;k++)rT.push(setTimeout(()=>{st.rn=k;if(k===n)st.rn=null;render()},k*420))});
+function showCover(){rT.forEach(clearTimeout);st={s:1,sel:[],r:false,w:[]};render();$('cover').classList.add('on')}
 $('cover').addEventListener('click',()=>{$('cover').classList.remove('on');st={s:1,sel:[],r:false,w:[]};render()});
-const TK=[['54%','התחילו פעילות גופנית שלא עשו קודם','ניתוח החוקר'],['94%','עם קשרים חברתיים פעילים','לעומת 38% בכניסה'],['40%','פחות הידרדרות חדה','לעומת זכאים דומים'],['97%','מרוצים מהתוכנית','שאלון סיום']];
+const TK=[['54%','התחילו פעילות גופנית שלא עשו קודם','מחקר ההערכה'],['94%','עם קשרים חברתיים פעילים','לעומת 38% בכניסה'],['40%','פחות הידרדרות חדה','לעומת זכאים דומים'],['97%','מרוצים מהתוכנית','שאלון סיום']];
 let tki=0;function tick(){const t=TK[tki++%TK.length],e=$('tk');e.classList.remove('sw');void e.offsetWidth;e.classList.add('sw');e.innerHTML='<b>'+t[0]+'</b><span>'+t[1]+'<small>'+t[2]+'</small></span>'}
 tick();setInterval(()=>{if($('cover').classList.contains('on'))tick()},3200);
-function endScan(){scT.forEach(clearTimeout);scT=[];$('scan').classList.remove('on')}
-function runScan(){const sc=$('scan'),li=[...sc.querySelectorAll('li')],n=$('scn');li.forEach(l=>l.classList.remove('y'));sc.classList.add('on');n.textContent='0';
- for(let k=1;k<=28;k++)scT.push(setTimeout(()=>{n.textContent=Math.round(176*k/28)},k*50));
- li.forEach((l,k)=>scT.push(setTimeout(()=>l.classList.add('y'),350+k*350)));
- scT.push(setTimeout(finishScan,1750))}
-function finishScan(){endScan();const L=$('list');L.classList.add('cas');setTimeout(()=>L.classList.remove('cas'),1200)}
-$('scan').addEventListener('click',finishScan);
 const hot=window.claude&&window.claude.hot;
 if(hot){try{hot.snapshot(()=>st)}catch(e){}}
 function fit(){const s=Math.min(innerWidth/1280,innerHeight/800),g=$('stage');g.style.transform='scale('+s+')';g.style.left=((innerWidth-1280*s)/2)+'px';g.style.top=((innerHeight-800*s)/2)+'px'}
 addEventListener('resize',fit);fit();
-const boot=d=>{if(d&&d.s&&Array.isArray(d.sel)){st={s:d.s,sel:d.sel,r:!!d.r,w:Array.isArray(d.w)?d.w:[0,1,2]};if(st.s>1){scanned=true;$('cover').classList.remove('on')}}render()};
+const boot=d=>{if(d&&d.s&&Array.isArray(d.sel)){st={s:d.s,sel:d.sel,r:!!d.r,w:Array.isArray(d.w)?d.w:[0,1,2]};if(st.s>1)$('cover').classList.remove('on')}render()};
 if(hot&&hot.ready){try{hot.ready(boot)}catch(e){render()}}else render();
 }
 </script>
