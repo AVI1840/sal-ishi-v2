@@ -1,10 +1,10 @@
 // למי לפנות היום ולמה. כלל אחד לכל סיבה, לפי סדר חומרה קבוע וגלוי.
-import { WALLET } from "./data";
+import { MEASURE_EVERY, WALLET } from "./data";
 import { active, hits, lastCame, svcOf, tpl, trailing, util30 } from "./core";
 import type { Person, World } from "./types";
 import { ago, monthEnd, pct, rel, wd } from "./util";
 
-export type Reason = "hospital" | "callback" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "routine";
+export type Reason = "hospital" | "callback" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "measure" | "routine";
 export interface Item {
   p: Person;
   r: Reason;
@@ -26,6 +26,7 @@ export const REASON: Record<Reason, { name: string; tone: "red" | "amber" | "blu
   risk: { name: "הרשמה עם קושי ידוע", tone: "amber", rule: "נרשם לבד לשירות שפוגש קושי פתוח" },
   low: { name: "מימוש נמוך", tone: "amber", rule: "מימוש מתחת לדגל האדום" },
   half: { name: "חצי שנה בתוכנית", tone: "blue", rule: "שישה חודשים: לבחור את המשך הליווי" },
+  measure: { name: "מועד מדידה", tone: "blue", rule: "מדידה בכניסה וכל שלושה חודשים" },
   routine: { name: "שיחת שגרה", tone: "blue", rule: "45 ימים בלי שיחה" },
 };
 /** ימי עבודה א׳ עד ה׳ */
@@ -72,6 +73,9 @@ export function flag(w: World, p: Person): Item | null {
   }
   const m = w.day - p.joined;
   if (m >= 180 && m < 200 && h < p.joined + 178) return mk("half", 26, p.joined + 180, "חצי שנה בתוכנית", "ברירת המחדל היא המשך ליווי. אפשר לעבור לליווי מצומצם לפי בקשה.", "לבחור יחד איך ממשיכים");
+  const ms = p.meas[p.meas.length - 1];
+  if (!ms && m >= 7) return mk("measure", 24, p.joined + 7, "חסרה מדידת כניסה", "בלי מדידה בהתחלה אי אפשר לדעת מה השתנה.", "למלא חמש שאלות בשיחה");
+  if (ms && w.day - ms.day >= MEASURE_EVERY + 10) return mk("measure", 20, ms.day + MEASURE_EVERY, "הגיע הזמן למדידה חוזרת", `המדידה האחרונה ${ago(w.day - ms.day)}.`, "למלא חמש שאלות בשיחה");
   if (w.day - p.lastContact >= 45) return mk("routine", 12, p.lastContact + 45, `שיחה אחרונה ${ago(w.day - p.lastContact)}`, "אין סימן לבעיה.", "שיחת שלום קצרה");
   return null;
 }

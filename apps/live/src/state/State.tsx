@@ -2,7 +2,7 @@ import { useState } from "react";
 import { tpl } from "../engine/core";
 import { BARRIERS, BARRIER_IDS, CATS, CAT_IDS, COST, FIRST_DAYS, FLOOR, SMALL, TPL, WALLET } from "../engine/data";
 import { ranked } from "../engine/match";
-import { byNb, cell, needs, outcome, scale, supply, trend, works, type Need } from "../engine/metrics";
+import { byNb, cell, change, needs, outcome, scale, supply, trend, works, type Need } from "../engine/metrics";
 import type { BarrierId, Rules, World } from "../engine/types";
 import { dm, DOWS, num, pct, rel } from "../engine/util";
 import { go } from "../nav";
@@ -16,7 +16,7 @@ export function State({ view }: { view: string }) {
   return (
     <Shell
       base="state" cur={view || "now"} who={{ name: "מטה התוכנית", role: "נתונים מצטברים", first: "מ", last: "" }}
-      items={[["now", "תמונת מצב", "Gauge", n || undefined], ["supply", "היצע וחוסרים", "LayoutGrid"], ["works", "מה עובד", "ChartNoAxesColumn"], ["scale", "הרחבה", "Expand"], ["rules", "כללים ובקרה", "SlidersHorizontal"]]}
+      items={[["now", "תמונת מצב", "Gauge", n || undefined], ["supply", "היצע וחוסרים", "LayoutGrid"], ["works", "תוצאות", "ChartNoAxesColumn"], ["scale", "הרחבה", "Expand"], ["rules", "כללים ובקרה", "SlidersHorizontal"]]}
       foot={`בלי שמות ובלי תיקים. קבוצה של פחות מ-${SMALL} אנשים לא מוצגת.`}
     >
       {view === "supply" ? <Supply w={w} /> : view === "works" ? <Works w={w} /> : view === "scale" ? <Scale /> : view === "rules" ? <RulesView w={w} /> : <Now w={w} />}
@@ -139,6 +139,41 @@ function Supply({ w }: { w: World }) {
   );
 }
 
+function Change() {
+  const c = useCalc((x) => change(x));
+  const best = [...c.rows].sort((a, b) => b.up - a.up)[0]!;
+  const bars: [string, "up" | "same" | "down", string][] = [["השתפר", "up", "#1B6A45"], ["נשמר", "same", "#C3CAD4"], ["ירד", "down", "#B4543F"]];
+  return (
+    <>
+      <div><h1>{c.two >= SMALL ? `${pct(best.up)} ${best.q.more} מאשר בכניסה לתוכנית` : "עוד אין מספיק מדידות חוזרות"}</h1><p className="mut">אותן חמש שאלות בכניסה ואחרי שלושה חודשים. {num(c.two)} אנשים נמדדו פעמיים.</p></div>
+      <div className="two">
+        <section className="card pad col">
+          <div className="row sp wrap"><h2>מה השתנה אצל אנשים</h2><span className="row sm">{bars.map((b) => <span key={b[0]} className="row" style={{ gap: 5 }}><i style={{ width: 11, height: 11, borderRadius: 3, background: b[2] }} />{b[0]}</span>)}</span></div>
+          {c.rows.map((r) => (
+            <div key={r.q.id} className="chg"><span>{r.q.name}</span>
+              <div className="stack" role="img" aria-label={`${r.q.name}: השתפר ${pct(r.up)}, נשמר ${pct(r.same)}, ירד ${pct(r.down)}`}>{bars.map((b) => <i key={b[0]} style={{ width: pct(r[b[1]]), background: b[2] }}>{r[b[1]] > 0.09 && <em style={{ color: b[1] === "same" ? "#15233A" : "#fff" }}>{pct(r[b[1]])}</em>}</i>)}</div>
+            </div>
+          ))}
+        </section>
+        <div className="col" style={{ gap: 18 }}>
+          <section className="card pad col">
+            <h2>מי שמגיע יותר, משתפר יותר</h2>
+            <div><table className="tb"><thead><tr><th>השתפרו ב</th><th>מגיעים פעמיים בשבוע<br />({c.hi})</th><th>פחות<br />({c.lo})</th></tr></thead><tbody>
+              {c.rows.map((r) => <tr key={r.q.id}><th scope="row" style={{ color: "var(--ink)" }}>{r.q.name}</th><td className="num"><b>{c.hi >= SMALL ? pct(r.hi) : "מעט נתונים"}</b></td><td className="num">{c.lo >= SMALL ? pct(r.lo) : "מעט נתונים"}</td></tr>)}
+            </tbody></table></div>
+            <p className="sm mut">זה קשר ולא סיבה. לטענה על השפעה צריך קבוצת השוואה שנבחרת לפני הפתיחה, למשל שכונות שמצטרפות בשלב הבא.</p>
+          </section>
+          <section className="card pad"><dl className="mini">
+            <div><dt>נמדדו בכניסה</dt><dd className="num">{pct(c.t0 / c.people)}</dd></div>
+            <div><dt>נמדדו שוב, מתוך מי שהגיע מועדם</dt><dd className="num">{pct(c.two / Math.max(1, c.due))}</dd></div>
+            <div><dt>התחילו פעילות גופנית, מתוך {num(c.still)} שלא עשו כלל</dt><dd className="num">{pct(c.began / Math.max(1, c.still))}</dd></div>
+          </dl></section>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function Works({ w }: { w: World }) {
   const [b, setB] = useState<BarrierId | null>("fall");
   const xs = useCalc((x) => works(x, b), [b]);
@@ -149,7 +184,8 @@ function Works({ w }: { w: World }) {
   for (const a of ok) for (const c of ok) if (a.t.goals[0] === c.t.goals[0] && a.t.cat === c.t.cat && a.n >= 15 && c.n >= 15 && a.rate - c.rate > top) [hi, lo, top] = [a, c, a.rate - c.rate];
   return (
     <div className="page">
-      <div><h1>מה מחזיק אנשים לאורך זמן, ואת מי</h1><p className="mut">התמדה: עדיין מגיעים אחרי שמונה שבועות, מתוך מי שהתחילו לפני כן</p></div>
+      <Change />
+      <div><h2 style={{ fontSize: 23 }}>מה מחזיק אנשים לאורך זמן, ואת מי</h2><p className="mut">התמדה: עדיין מגיעים אחרי שמונה שבועות, מתוך מי שהתחילו לפני כן</p></div>
       <div className="chips" role="group" aria-label="לפי קושי">
         <button type="button" className="chip" aria-pressed={!b} onClick={() => setB(null)}>כולם</button>
         {BARRIER_IDS.map((x) => <button type="button" key={x} className="chip" aria-pressed={b === x} onClick={() => setB(x)}>{BARRIERS[x].about}</button>)}

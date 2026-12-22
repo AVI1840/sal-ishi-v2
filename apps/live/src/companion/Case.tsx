@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { active, came, full, hits, nextOf, open, perMonth, person, pts, say, svcOf, tpl, trailing, wallet } from "../engine/core";
-import { BARRIERS, BARRIER_IDS, GOALS, WALLET } from "../engine/data";
+import { BARRIERS, BARRIER_IDS, ASK, GOALS, MEASURE_EVERY, WALLET } from "../engine/data";
 import { detect } from "../engine/core";
 import { helpers, options } from "../engine/fixes";
 import { missingIn, recommend, type Match } from "../engine/match";
@@ -10,7 +10,7 @@ import type { BarrierId, Enrollment, Fix, Person, World } from "../engine/types"
 import { ago, dm, MONTHS, date, monthStart, rel } from "../engine/util";
 import { act, useCalc } from "../store";
 import { go } from "../nav";
-import { Avatar, Btn, CatTag, Icon, Meter, Tag } from "../ui/kit";
+import { Avatar, Btn, CatTag, Icon, Meter, Sheet, Tag } from "../ui/kit";
 
 const LEVEL = { 1: "רמה 1", 2: "רמה 2", 3: "רמה 3" };
 const KIND: Record<string, string> = { came: "הגעה", missed: "אי הגעה", cancelled: "ביטול מראש", provider: "ביטול של המפעיל" };
@@ -39,7 +39,7 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
           <h2 className="row"><Icon n="CircleCheck" s={24} />{fin ?? "השיחה נרשמה היום"}</h2>
           <p>{p.enr.some((e) => e.status === "proposed") ? `ההצעה מחכה ל${p.first} באפליקציה. אם אין תשובה תוך יומיים, הפנייה חוזרת אלייך.` : "אם יופיע סימן חדש, הפנייה תיפתח שוב לבד."}</p>
           <div className="row wrap">
-            {next && <Btn v="main" onClick={() => go(`companion-today/${next.p.id}`)}>לפנייה הבאה: {full(next.p)}</Btn>}
+            {next && <Btn v="main" onClick={() => go(`companion-today_${next.p.id}`)}>לפנייה הבאה: {full(next.p)}</Btn>}
             <Btn onClick={() => { setFin(null); setCall(true); }}>לתעד שיחה נוספת</Btn>
           </div>
         </section>
@@ -49,6 +49,7 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
       {call && <Call w={w} p={p} it={it} close={() => setCall(false)} done={(t) => { setCall(false); setFin(t); document.querySelector(".case")?.scrollTo(0, 0); }} />}
       <Basket w={w} p={p} />
       <Recs w={w} p={p} />
+      <Measures w={w} p={p} />
       <Life w={w} p={p} />
     </div>
   );
@@ -83,7 +84,7 @@ function opener(p: Person, it: Item | null, w: World): string {
   if (!it) return `${n} רציתי לשמוע מה שלומך.`;
   const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
   const t = e ? tpl(svcOf(w, e.svc)).short : "";
-  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
+  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי חמש שאלות קצרות, כדי לראות יחד מה השתנה.`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
 }
 
 function Brief({ w, p, it, answered }: { w: World; p: Person; it: Item | null; answered: () => void }) {
@@ -244,6 +245,45 @@ function Rec({ w, p, m }: { w: World; p: Person; m: Match }) {
       {o === "why" && <ul className="lay" style={{ padding: "8px 0" }}>{m.layers.map((l) => <li key={l.id}><span>{l.name}</span><span className="bar"><i style={{ width: `${l.score * 100}%` }} /></span><span className="num mut">{Math.round(l.weight)}%</span><small>{l.text}</small></li>)}</ul>}
       {o === "no" && <div className="chips" style={{ padding: "8px 0" }} role="group" aria-label="סיבה">{NO.map((x) => <button type="button" className="chip" key={x} onClick={() => act({ t: "dismiss", pid: p.id, tpl: t.key, why: x })}>{x}</button>)}</div>}
     </li>
+  );
+}
+
+/** אותן חמש שאלות בכניסה וכל שלושה חודשים, לצד מה שהשתנה */
+function Measures({ w, p }: { w: World; p: Person }) {
+  const [ed, setEd] = useState(false);
+  const [a, setA] = useState<(number | null)[]>(ASK.map(() => null));
+  const f = p.meas[0];
+  const l = p.meas.length > 1 ? p.meas[p.meas.length - 1] : undefined;
+  const lastDay = p.meas[p.meas.length - 1]?.day;
+  const due = lastDay === undefined || w.day - lastDay >= MEASURE_EVERY;
+  return (
+    <section className="card pad col">
+      <div className="row sp wrap">
+        <div><h2>מה השתנה</h2><p className="sm mut">{f ? `חמש שאלות, בכניסה וכל שלושה חודשים. ${due ? "הגיע הזמן למדידה הבאה." : `הבאה: ${dm(lastDay! + MEASURE_EVERY)}.`}` : "עוד אין מדידת כניסה."}</p></div>
+        <Btn v={due ? "main" : "line"} onClick={() => { setA(ASK.map(() => null)); setEd(true); }}>{f ? "מדידה חוזרת" : "למדוד עכשיו"}</Btn>
+      </div>
+      {f && (
+        <table className="tb">
+          <caption className="sr">תשובות בכניסה ובמדידה האחרונה</caption>
+          <thead><tr><th>מה מודדים</th><th>בכניסה, {dm(f.day)}</th><th>{l ? `עכשיו, ${dm(l.day)}` : "עכשיו"}</th></tr></thead>
+          <tbody>{ASK.map((q, i) => { const d = l ? l.a[i]! - f.a[i]! : 0; return (
+            <tr key={q.id}><th scope="row" style={{ color: "var(--ink)" }}>{q.name}</th><td>{q.o[f.a[i]!]}</td>
+              <td>{l ? <span className="row" style={{ gap: 6 }}>{q.o[l.a[i]!]}{d !== 0 && <Tag tone={d > 0 ? "green" : "red"}>{d > 0 ? "השתפר" : "ירד"}</Tag>}</span> : <span className="mut">עוד לא נמדד</span>}</td></tr>); })}</tbody>
+        </table>
+      )}
+      {ed && (
+        <Sheet title={f ? "מדידה חוזרת" : "מדידת כניסה"} onClose={() => setEd(false)} foot={<Btn v="main" big wide disabled={a.some((x) => x === null)} onClick={() => { act({ t: "measure", pid: p.id, a: a as number[] }); setEd(false); }}>{a.some((x) => x === null) ? `נשארו ${a.filter((x) => x === null).length} שאלות` : "לשמור מדידה"}</Btn>}>
+          <div className="col" style={{ gap: 20 }}>
+            {ASK.map((q, i) => (
+              <div key={q.id} className="col" style={{ gap: 8 }} role="radiogroup" aria-label={q.q}>
+                <b>{q.q}</b>
+                <div className="chips">{q.o.map((o, k) => <button type="button" key={o} role="radio" aria-checked={a[i] === k} className="chip" onClick={() => setA(a.map((x, j) => (j === i ? k : x)))}>{o}</button>)}</div>
+              </div>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </section>
   );
 }
 

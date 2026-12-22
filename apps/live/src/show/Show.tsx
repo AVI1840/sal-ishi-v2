@@ -319,8 +319,14 @@ function End({ w, restart }: { w: World; restart: () => void }) {
     <main className="hello end">
       <img src={H.friends} alt="חיים עם חברים סביב שולחן" />
       <div className="tx">
-        <p className="who">{days} ימים בשבוע לא לבד. {came} מפגשים ב-{Math.round(w.day / 7)} שבועות. {xs.reduce((a, e) => a + perMonth(svcOf(w, e.svc)), 0)} ₪ בחודש.</p>
-        <h1>חיים אחד. 410 אלף זכאי סיעוד.</h1>
+        <p className="who">היום: שירות אחיד ל-410 אלף זכאי סיעוד.</p>
+        <h1>{evidence?.lead && <>{evidence.lead}<br /></>}שבוע אחד, שנבנה סביב חיים.</h1>
+        <ul className="four">
+          <li><b>בחירה</b>{h.goals.map((g) => GOALS[g].about).join(", ")}</li>
+          <li><b>התאמה</b>{xs.map((e) => tpl(svcOf(w, e.svc)).short).join(", ")}</li>
+          <li><b>עצמאות</b>{days} ימים בשבוע עם סיבה לקום אליה</li>
+          <li><b>התמדה</b>{came} מפגשים ב-{Math.round(w.day / 7)} שבועות</li>
+        </ul>
         {evidence && (
           <section className="evs" aria-label="מה כבר נמדד">
             <h2>וזה כבר נמדד, בירושלים</h2>
@@ -329,7 +335,7 @@ function End({ w, restart }: { w: World; restart: () => void }) {
           </section>
         )}
         <div className="row wrap" style={{ gap: 12 }}>
-          <button type="button" className="btn big" onClick={() => go(`companion-today/${HAIM}`)}>להמשיך לשחק במערכת</button>
+          <button type="button" className="btn big" onClick={() => go(`companion-today_${HAIM}`)}>להמשיך לשחק במערכת</button>
           <button type="button" className="btn big gh" onClick={restart}><Icon n="RotateCcw" s={20} />להתחיל מחדש</button>
         </div>
       </div>

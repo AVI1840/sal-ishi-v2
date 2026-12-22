@@ -1,9 +1,9 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
-import { CAT_IDS, CATS, FLOOR, SMALL, T, TPL, WALLET, COST } from "./data";
+import { ASK, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
 import { active, came, svcOf, tpl } from "./core";
 import { cancelRate, waiting } from "./sim";
 import { kept } from "./match";
-import { flag } from "./triage";
+import { flag, REASON } from "./triage";
 import type { BarrierId, Cat, Decision, World } from "./types";
 import { dm, num, pct } from "./util";
 
@@ -40,7 +40,7 @@ export function byNb(w: World): NbStat[] {
     for (const p of ps) {
       if (came(p, w.day - 30, w.day) >= 2) act++;
       const f = flag(w, p);
-      if (f && f.due < w.day) late++;
+      if (f && REASON[f.r].tone !== "blue" && f.due < w.day) late++;
       let u = 0;
       for (const l of p.led) if (l[0] >= w.day - 30) u += l[1];
       if (p.joined <= w.day - 35 && u / WALLET < w.rules.redFlag) low++;
@@ -123,7 +123,7 @@ export function needs(w: World): Need[] {
     if (load <= w.rules.caseload || done(key)) continue;
     const s = byNb(w).find((x) => x.id === nb.id)!;
     out.push({
-      key, title: `${nb.name}: עומס על המלוות`, size: 34, why: `${load} אנשים למלווה, מעל התקן של ${w.rules.caseload}. ${num(s.late)} פניות עברו את מועד הטיפול.`,
+      key, title: `${nb.name}: עומס על המלוות`, size: 34, why: `${load} אנשים למלווה, מעל התקן של ${w.rules.caseload}. ${cell(s.late)} פניות עברו את מועד הטיפול.`,
       facts: [["אנשים למלווה", String(load)], ["פניות באיחור", cell(s.late)], ["מימוש", pct(s.util)], ["דגל אדום", cell(s.low)]],
       yes: "לאשר מלווה נוספת", then: `מתחילה ב-${dm(w.day + 14)}. העומס יורד ל-${Math.round((load * cs) / (cs + 1))}, ובודקים שוב ב-${dm(w.day + 42)}.`, cost: `${num(COST.companion * w.rules.caseload)} ₪ בחודש, מרכיב הליווי`, owner: "הרשות המקומית",
     });
@@ -202,3 +202,20 @@ export function scale(w: World, o: { people: number; ratio: number; util: number
   };
 }
 export { T };
+
+/** מה השתנה אצל אנשים בין מדידת הכניסה למדידה האחרונה, ולמי עוד חסרה מדידה */
+export function change(w: World) {
+  const all = w.people.filter((p) => p.joined <= w.day - 7);
+  const due = all.filter((p) => p.meas[0] && w.day - p.meas[0].day >= MEASURE_EVERY);
+  const two = all.filter((p) => p.meas.length > 1);
+  const rate = (ps: typeof two, i: number, f: (d: number) => boolean) => (ps.length ? ps.filter((p) => f(p.meas[p.meas.length - 1]!.a[i]! - p.meas[0]!.a[i]!)).length / ps.length : 0);
+  const often = (p: (typeof two)[number]) => came(p, p.meas[0]!.day, p.meas[p.meas.length - 1]!.day) / Math.max(1, (p.meas[p.meas.length - 1]!.day - p.meas[0]!.day) / 7);
+  const hi = two.filter((p) => often(p) >= 2);
+  const lo = two.filter((p) => often(p) < 2);
+  const still = all.filter((p) => p.meas[0]?.a[2] === 0);
+  const began = still.filter((p) => p.enr.reduce((a, e) => a + (tpl(svcOf(w, e.svc)).goals.includes("move") ? e.att.filter((x) => x[1] === "came").length : 0), 0) >= 4);
+  return {
+    people: all.length, t0: all.filter((p) => p.meas.length).length, due: due.length, two: two.length, hi: hi.length, lo: lo.length, still: still.length, began: began.length,
+    rows: ASK.map((q, i) => ({ q, up: rate(two, i, (d) => d > 0), same: rate(two, i, (d) => d === 0), down: rate(two, i, (d) => d < 0), hi: rate(hi, i, (d) => d > 0), lo: rate(lo, i, (d) => d > 0) })),
+  };
+}

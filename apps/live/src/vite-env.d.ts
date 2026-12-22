@@ -6,6 +6,6 @@ declare module "virtual:day0" {
 }
 declare module "virtual:evidence" {
   interface Fact { big: string; from?: string; text: string; note: string }
-  const data: { items: Fact[]; companion: Fact; source: string } | null;
+  const data: { items: Fact[]; companion: Fact; source: string; lead?: string } | null;
   export default data;
 }

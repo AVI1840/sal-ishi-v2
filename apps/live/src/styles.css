@@ -139,3 +139,6 @@ textarea,input[type=text],input[type=search],select{border:1px solid var(--line2
 @media(max-width:700px){.top .day .undo span{display:none}.top .day .undo{padding:0 7px}.roles button{padding:0 7px}.top .day{gap:3px}.top .day button{padding:0 8px;min-height:40px}}
 .gate .pic{object-position:50% 20%}
 .gate .tour{display:flex;gap:14px;align-items:center;justify-self:start;background:#F2B84B;color:#15233A;border:0;border-radius:16px;padding:14px 24px;text-align:start;font-size:16px}.gate .tour b{display:block;font-size:22px;line-height:1.2}.gate .tour:hover{background:#FFCB66}
+.chg{display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:center}.chg .stack{height:32px}.chg i{overflow:hidden;display:grid;place-items:center}.chg em{font-style:normal;font-weight:700;font-size:14px}
+.mini{display:grid;gap:12px}.mini div{display:flex;justify-content:space-between;gap:14px;align-items:baseline}.mini dt{color:var(--ink2)}.mini dd{font-size:24px;font-weight:800}
+@media(max-width:700px){.tb th{white-space:normal}}

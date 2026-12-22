@@ -1,7 +1,21 @@
-// ניתוב פשוט לפי # כדי שכל מסך יהיה כתובת שאפשר לשלוח
+// ניתוב פשוט: המסך נשמר בזיכרון, והכתובת (#) רק משקפת אותו, כדי שהמערכת תעבוד גם במקום שחוסם שינוי כתובת.
 import { useSyncExternalStore } from "react";
-const get = () => location.hash.slice(1);
-export const go = (h: string) => {
-  location.hash = h;
+
+let cur = location.hash.slice(1);
+const subs = new Set<() => void>();
+const set = (h: string) => {
+  if (h === cur) return;
+  cur = h;
+  subs.forEach((f) => f());
 };
-export const useHash = () => useSyncExternalStore((f) => (addEventListener("hashchange", f), () => removeEventListener("hashchange", f)), get);
+addEventListener("hashchange", () => set(location.hash.slice(1)));
+export function go(h: string) {
+  set(h);
+  try {
+    location.hash = h;
+  } catch {
+    /* המסך כבר התחלף */
+  }
+}
+const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f));
+export const useHash = () => useSyncExternalStore(sub, () => cur);

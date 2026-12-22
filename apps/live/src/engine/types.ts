@@ -99,8 +99,14 @@ export interface Person {
   handled?: number;
   share: boolean;
   family?: { name: string; rel: string; on: boolean };
-  /** מצב בכניסה לתוכנית, דיווח עצמי */
-  t0: { outings: number; contacts: number };
+  /** מדידות: אותו שאלון בכניסה וכל שלושה חודשים. תשובה 0 עד 3 לכל שאלה */
+  meas: Measure[];
+}
+
+export interface Measure {
+  day: number;
+  by: string;
+  a: number[];
 }
 
 export interface Companion {
@@ -183,6 +189,7 @@ export type Action =
   | { t: "dismiss"; pid: string; tpl: string; why: string }
   | { t: "asked"; pid: string; tpl: string }
   | { t: "propose"; pid: string; svc: string }
+  | { t: "measure"; pid: string; a: number[] }
   | { t: "roll"; svc: string; came: string[] }
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }

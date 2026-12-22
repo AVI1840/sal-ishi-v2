@@ -15,7 +15,7 @@ import { Case } from "./Case";
 const DAILY = 8;
 export function Companion({ view }: { view: string }) {
   const w = useWorld();
-  const [v, id] = view.split("/") as [string, string | undefined];
+  const [v, id] = view.split("_") as [string, string | undefined];
   const q = useCalc((x) => queue(x, RONIT));
   const me = w.comps.find((c) => c.id === RONIT)!;
   const mine = w.people.filter((p) => p.comp === RONIT);
@@ -57,7 +57,7 @@ function Today({ w, q, id }: { w: World; q: Item[]; id?: string }) {
         {(done.length > 0 || tried.length > 0) && (
           <>
             <h2 className="sec">טופלו היום ({done.length + tried.length})</h2>
-            <ul>{[...done, ...tried].map((p) => <li key={p.id}><button type="button" className="qi" aria-current={sel === p.id} onClick={() => go(`companion-today/${p.id}`)}><Avatar p={p} s={36} /><span className="ti">{full(p)}</span><Icon n={p.handled === w.day ? "Check" : "PhoneMissed"} s={18} /><span className="wh">{p.handled === w.day ? "שיחה נרשמה" : `לא ענה, ניסיון ${p.tries}`}</span></button></li>)}</ul>
+            <ul>{[...done, ...tried].map((p) => <li key={p.id}><button type="button" className="qi" aria-current={sel === p.id} onClick={() => go(`companion-today_${p.id}`)}><Avatar p={p} s={36} /><span className="ti">{full(p)}</span><Icon n={p.handled === w.day ? "Check" : "PhoneMissed"} s={18} /><span className="wh">{p.handled === w.day ? "שיחה נרשמה" : `לא ענה, ניסיון ${p.tries}`}</span></button></li>)}</ul>
           </>
         )}
       </section>
@@ -71,7 +71,7 @@ function Row({ i, w, on }: { i: Item; w: World; on: boolean }) {
   const d = i.due - w.day;
   return (
     <li>
-      <button type="button" className="qi" aria-current={on} onClick={() => go(`companion-today/${i.p.id}`)}>
+      <button type="button" className="qi" aria-current={on} onClick={() => go(`companion-today_${i.p.id}`)}>
         <Avatar p={i.p} />
         <span className="ti">{full(i.p)}</span>
         <Tag tone={REASON[i.r].tone}>{REASON[i.r].name}</Tag>
@@ -105,7 +105,7 @@ function People({ w, id }: { w: World; id?: string }) {
             <tbody>
               {xs.map((r) => (
                 <tr key={r.p.id}>
-                  <td><button type="button" className="lnk" onClick={() => go(`companion-people/${r.p.id}`)}>{full(r.p)}</button><div className="sm mut">גיל {r.p.age}, רמה {r.p.level}</div></td>
+                  <td><button type="button" className="lnk" onClick={() => go(`companion-people_${r.p.id}`)}>{full(r.p)}</button><div className="sm mut">גיל {r.p.age}, רמה {r.p.level}</div></td>
                   <td>{r.it ? <Tag tone={REASON[r.it.r].tone}>{REASON[r.it.r].name}</Tag> : <span className="mut">{w.day - r.p.joined < 35 ? "בהתחלה" : r.u < w.rules.redFlag ? "בטיפול" : "תקין"}</span>}</td>
                   <td><div className="ub"><div className="bar"><i style={{ width: pct(Math.min(1, r.u)) }} /><u style={{ insetInlineStart: pct(w.rules.redFlag) }} /></div><span className="num">{pct(r.u)}</span></div></td>
                   <td className="num hide-m">{r.n}</td>
@@ -167,7 +167,7 @@ function Fits({ w, id, close }: { w: World; id: string; close: () => void }) {
         {xs.length ? <ul>{xs.map(({ p, u }) => (
           <li key={p.id} className="row sp" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
             <span><b>{full(p)}</b><br /><span className="sm mut">{p.goals.filter((g) => t.goals.includes(g)).map((g) => GOALS[g].about).join(", ") || "מתאים לקשיים"}. מימוש {pct(u)}</span></span>
-            <Btn onClick={() => { close(); go(`companion-people/${p.id}`); }}>לתיק</Btn>
+            <Btn onClick={() => { close(); go(`companion-people_${p.id}`); }}>לתיק</Btn>
           </li>))}</ul> : <p className="mut">כרגע אין אצלך מי שזה מתאים לו יותר מהחלופות.</p>}
       </div>
     </Sheet>

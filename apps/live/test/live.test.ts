@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { active, check, detect, person, svcOf, tpl, wallet } from "../src/engine/core";
 import { WALLET } from "../src/engine/data";
 import { helpers, options } from "../src/engine/fixes";
-import { byNb, cell, needs } from "../src/engine/metrics";
+import { byNb, cell, change, needs } from "../src/engine/metrics";
 import { ranked, recommend } from "../src/engine/match";
 import { apply, create, HAIM, RONIT, waiting } from "../src/engine/sim";
 import { flag, queue } from "../src/engine/triage";
@@ -122,4 +122,35 @@ describe("המטה", () => {
 it("מזהה קושי מתוך מה שנאמר", () => {
   expect(detect("כמעט החלקתי במדרגות, ומאז לא נעים לי לצאת לבד").sort()).toEqual(["alone", "fall"]);
   expect(detect("הכול בסדר, תודה")).toEqual([]);
+});
+
+describe("מדידה", () => {
+  it("מדידה חוזרת נרשמת, מופיעה בסיכום ומבטלת את התזכורת", () => {
+    const w = fresh();
+    const p = w.people.find((x) => flag(w, x)?.r === "measure" && x.meas.length === 1)!;
+    const before = change(w).two;
+    apply(w, { t: "measure", pid: p.id, a: [3, 3, 3, 3, 3] });
+    expect(change(w).two).toBe(before + 1);
+    expect(flag(w, p)?.r).not.toBe("measure");
+  });
+  it("השתפר, נשמר וירד מסתכמים למאה אחוז", () => {
+    for (const r of change(fresh()).rows) expect(r.up + r.same + r.down).toBeCloseTo(1);
+  });
+});
+
+describe("מסלול מודרך", () => {
+  it("רץ על אותו מנוע: שבוע חדש, קושי, פתרון, הגעה", () => {
+    const w = fresh();
+    apply(w, { t: "guide", k: "start" });
+    const h = person(w, HAIM);
+    expect(active(h)).toHaveLength(0);
+    apply(w, { t: "goals", pid: HAIM, goals: ["move"], barriers: ["digital"], role: "citizen" });
+    const s = w.services.find((x) => x.nb === "pz" && x.tpl === "gym" && !check(w, h, x))!;
+    apply(w, { t: "enroll", pid: HAIM, svc: s.id, role: "citizen" });
+    apply(w, { t: "tick", days: 14 });
+    apply(w, { t: "guide", k: "slip" });
+    expect(active(h)[0]!.att.slice(-2).every((a) => a[1] === "missed")).toBe(true);
+    apply(w, { t: "guide", k: "end" });
+    expect(w.guided).toBe(false);
+  });
 });
