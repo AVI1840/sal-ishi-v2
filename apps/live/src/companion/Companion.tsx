@@ -40,19 +40,19 @@ function Today({ w, q, id }: { w: World; q: Item[]; id?: string }) {
   const tried = w.people.filter((p) => compNow(w, p) === myComp() && p.snooze !== undefined && p.snooze > w.day && p.handled !== w.day);
   const wide = typeof innerWidth === "number" && innerWidth > 1000;
   const sel = w.people.some((p) => p.id === id) ? id : wide ? first[0]?.p.id : undefined;
-  const late = q.filter((i) => i.due < w.day).length;
+  const over = (xs: Item[]) => { const n = xs.filter((i) => i.due < w.day).length; return n ? `, ${n === xs.length ? "כולן" : n === 1 ? "אחת מהן" : `${n} מהן`} באיחור` : ""; };
   const next = q.find((i) => i.p.id !== sel);
   return (
     <div className={`split${id && sel ? " has" : ""}`}>
       <section className="q" aria-label="הפניות של היום" tabIndex={0}>
         <div className="hd">
           <h1>{q.length ? `${first.length} שיחות להיום` : "אין פניות פתוחות"}</h1>
-          <p className="mut sm">{q.length ? `${late ? `${late} עברו את המועד. ` : ""}${rest.length ? `עוד ${rest.length} יכולות לחכות.` : "אחריהן סיימת."}` : "כל מי שבאחריותך פעיל, בלי סימן לבעיה."}</p>
+          <p className="mut sm">{q.length ? `לפי דחיפות${over(first)}. ${rest.length ? `עוד ${rest.length} בתור אחריהן${over(rest)}.` : "אחריהן סיימת."}` : "כל מי שבאחריותך פעיל, בלי סימן לבעיה."}</p>
         </div>
         <ul>{first.map((i) => <Row key={i.p.id} i={i} w={w} on={sel === i.p.id} />)}</ul>
         {rest.length > 0 && (
           <>
-            <button type="button" className="qi" style={{ display: "flex", justifyContent: "space-between" }} aria-expanded={all} onClick={() => setAll(!all)}><b>יכולות לחכות ({rest.length})</b><Icon n={all ? "ChevronUp" : "ChevronDown"} /></button>
+            <button type="button" className="qi" style={{ display: "flex", justifyContent: "space-between" }} aria-expanded={all} onClick={() => setAll(!all)}><b>הבאות בתור ({rest.length})</b><Icon n={all ? "ChevronUp" : "ChevronDown"} /></button>
             {all && <ul>{rest.map((i) => <Row key={i.p.id} i={i} w={w} on={sel === i.p.id} />)}</ul>}
           </>
         )}
