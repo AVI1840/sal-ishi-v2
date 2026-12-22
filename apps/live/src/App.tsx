@@ -74,7 +74,7 @@ export function App() {
       {last?.t === "tick" && w.last && <News w={w} days={last.days} />}
       {!n && !seen[role!] && (!view || view === "today") && <Intro role={role as Role} close={() => setSeen({ ...seen, [role!]: true })} />}
       <div className="stage">
-        <main id="main" tabIndex={-1}>
+        <main id="main" tabIndex={-1} onClickCapture={() => { if (!seen[role!]) setSeen({ ...seen, [role!]: true }); }}>
           {role === "citizen" ? <CitizenStage w={w} /> : role === "companion" ? <Companion view={view} /> : role === "state" ? <State view={view} /> : role === "manage" ? <Manage view={view} /> : <Provider view={view} />}
         </main>
         {phone && (
