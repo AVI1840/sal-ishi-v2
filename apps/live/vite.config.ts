@@ -10,7 +10,7 @@ import { create } from "./src/engine/sim";
 const day0 = () => ({
   name: "day0",
   resolveId: (id: string) => (id === "virtual:day0" ? "\0day0" : undefined),
-  load: (id: string) => (id === "\0day0" ? `export default ${JSON.stringify(JSON.stringify(create()))}` : undefined),
+  load: (id: string) => (id === "\0day0" ? `export default ${process.env.VITE_API === "1" ? '""' : JSON.stringify(JSON.stringify(create()))}` : undefined),
 });
 
 // תוצאות מדידה מוצגות רק בבנייה שמקבלת קובץ חיצוני (EVIDENCE_FILE). הקובץ לא נשמר כאן,

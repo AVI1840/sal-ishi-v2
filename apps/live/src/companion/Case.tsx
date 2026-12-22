@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { active, came, full, hits, nextOf, open, perMonth, person, pts, say, svcOf, tpl, trailing, wallet } from "../engine/core";
-import { BARRIERS, BARRIER_IDS, ASK, GOALS, MEASURE_EVERY, WALLET } from "../engine/data";
+import { BARRIERS, BARRIER_IDS, ASK, GOALS, GOAL_IDS, MEASURE_EVERY, T, WALLET } from "../engine/data";
 import { detect } from "../engine/core";
 import { helpers, options } from "../engine/fixes";
 import { missingIn, recommend, type Match } from "../engine/match";
 import { HAIM, when } from "../engine/sim";
 import { flag, REASON, type Item } from "../engine/triage";
-import type { BarrierId, Enrollment, Fix, Person, World } from "../engine/types";
+import type { BarrierId, Enrollment, GoalId, Fix, Person, World } from "../engine/types";
 import { ago, dm, MONTHS, date, monthStart, rel } from "../engine/util";
 import { act, useCalc } from "../store";
+import { myComp } from "../me";
 import { go } from "../nav";
 import { Avatar, Btn, CatTag, Icon, Meter, Sheet, Tag } from "../ui/kit";
 
@@ -33,7 +34,9 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
           <h1>{full(p)}</h1>
           <p className="mut">גיל {p.age}, {LEVEL[p.level]}{p.alone ? `, ${say(p, "גר", "גרה")} לבד` : ""}{p.mobility === "walker" ? ", הליכון" : p.mobility === "home" ? ", בבית" : ""}. {p.lang}. {p.channel === "app" ? "באפליקציה" : "בטלפון בלבד"}. בתוכנית {ago(w.day - p.joined).replace("לפני ", "")}.</p>
         </div>
+        {p.goals.length > 0 && <Btn v={p.hospital === undefined ? "quiet" : "line"} onClick={() => act({ t: "hospital", pid: p.id, on: p.hospital === undefined })}>{p.hospital === undefined ? "לדווח אשפוז" : say(p, "חזר הביתה", "חזרה הביתה")}</Btn>}
       </div>
+      {!p.goals.length ? <Welcome w={w} p={p} it={it} /> : <>
       {fin || (talked && !call) ? (
         <section className="done" role="status">
           <h2 className="row"><Icon n="CircleCheck" s={24} />{fin ?? "השיחה נרשמה היום"}</h2>
@@ -50,8 +53,31 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
       <Basket w={w} p={p} />
       <Recs w={w} p={p} />
       <Measures w={w} p={p} />
-      <Life w={w} p={p} />
+      <Life w={w} p={p} /></>}
     </div>
+  );
+}
+
+/** שיחת היכרות: מה חשוב, מה מקשה, איך נוח לדבר, וחמש שאלות המדידה. בלי מדידת כניסה לא פותחים סל */
+function Welcome({ w, p, it }: { w: World; p: Person; it: Item | null }) {
+  const [g, setG] = useState<GoalId[]>([]);
+  const [bs, setBs] = useState<BarrierId[]>([]);
+  const [ch, setCh] = useState<"app" | "phone">("phone");
+  const [a, setA] = useState<(number | null)[]>(ASK.map(() => null));
+  const [ok, setOk] = useState(false);
+  const left = [g.length < 1 && "מה חשוב", a.some((x) => x === null) && `${a.filter((x) => x === null).length} שאלות`, !ok && "הסכמה"].filter(Boolean);
+  const flip = <X,>(xs: X[], x: X, max = 9) => (xs.includes(x) ? xs.filter((y) => y !== x) : xs.length < max ? [...xs, x] : xs);
+  return (
+    <section className="card" aria-label="שיחת היכרות">
+      <div className="step"><h2>שיחת היכרות</h2><p className="mut">{p.phone ? `טלפון: ${p.phone}. ` : ""}אפשר לפתוח כך: "{opener(p, it, w)}"</p><div><Btn icon="PhoneMissed" onClick={() => act({ t: "noanswer", pid: p.id })}>{say(p, "לא ענה", "לא ענתה")}</Btn>{p.tries > 0 && <span className="sm mut"> {p.tries} ניסיונות</span>}</div></div>
+      <div className="step"><h2>מה חשוב {say(p, "לו", "לה")}</h2><p className="sm mut">עד שלושה, לפי הסדר</p><div className="chips" role="group" aria-label="מה חשוב">{GOAL_IDS.map((x) => <button type="button" className="chip" key={x} aria-pressed={g.includes(x)} onClick={() => setG(flip(g, x, 3))}>{g.includes(x) && <b className="num">{g.indexOf(x) + 1}</b>}{GOALS[x].about}</button>)}</div></div>
+      <div className="step"><h2>מה מקשה</h2><div className="chips" role="group" aria-label="מה מקשה">{BARRIER_IDS.map((x) => <button type="button" className="chip" key={x} aria-pressed={bs.includes(x)} onClick={() => setBs(flip(bs, x))}>{BARRIERS[x].about}</button>)}</div></div>
+      <div className="step"><h2>נקודת ההתחלה</h2><p className="sm mut">אותן שאלות יחזרו בעוד שלושה חודשים, כדי לדעת מה השתנה.</p>{ASK.map((q, i) => <div key={q.id} className="col" style={{ gap: 8 }} role="radiogroup" aria-label={q.q}><b>{q.q}</b><div className="chips">{q.o.map((o, k) => <button type="button" key={o} role="radio" aria-checked={a[i] === k} className="chip" onClick={() => setA(a.map((x, j) => (j === i ? k : x)))}>{o}</button>)}</div></div>)}</div>
+      <div className="step"><h2>איך נוח לדבר</h2><div className="chips" role="group" aria-label="ערוץ">{([["phone", "שיחת טלפון"], ["app", "אפליקציה"]] as const).map(([k, t]) => <button type="button" className="chip" key={k} aria-pressed={ch === k} onClick={() => setCh(k)}>{t}</button>)}</div>
+        <button type="button" role="checkbox" aria-checked={ok} className="opt sq" onClick={() => setOk(!ok)}><i className="k">{ok && <Icon n="Check" s={14} />}</i><b>{say(p, "הסכים", "הסכימה")} להצטרף ושהמידע יישמר</b><span>הוסבר מי רואה מה, ושאפשר לצאת בכל רגע.</span></button>
+        <div className="row wrap"><Btn v="main" big disabled={left.length > 0} onClick={() => act({ t: "welcome", pid: p.id, goals: g, barriers: bs, a: a as number[], channel: ch })}>לשמור ולבחור שירות ראשון</Btn>{left.length > 0 && <span className="sm mut" role="status">חסר: {left.join(", ")}</span>}</div>
+      </div>
+    </section>
   );
 }
 
@@ -78,13 +104,13 @@ function facts(w: World, p: Person, it: Item | null) {
   return out.slice(0, 4);
 }
 function opener(p: Person, it: Item | null, w: World): string {
-  const n = `שלום ${p.first}, מדברת רונית.`;
+  const n = `שלום ${p.first}, מדברת ${w.comps.find((c) => c.id === myComp())?.name ?? "המלווה"}.`;
   const b = p.barriers.find((x) => x.solved === undefined && x.since >= w.day - 3 && x.since > p.joined);
   if (b) return `${n} ראיתי מה שכתבת לי, תודה שסיפרת. מתי זה התחיל?`;
   if (!it) return `${n} רציתי לשמוע מה שלומך.`;
   const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
   const t = e ? tpl(svcOf(w, e.svc)).short : "";
-  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי חמש שאלות קצרות, כדי לראות יחד מה השתנה.`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
+  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, new: `${n} אני המלווה שלך בסל האישי. יש לך כמה דקות להכיר?`, closed: `${n} ${p.lost ? T[p.lost.tpl]!.short : "השירות"} נסגר, ואני רוצה למצוא לך משהו טוב במקום. מה הכי חסר לך?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי חמש שאלות קצרות, כדי לראות יחד מה השתנה.`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
 }
 
 function Brief({ w, p, it, answered }: { w: World; p: Person; it: Item | null; answered: () => void }) {
@@ -294,7 +320,7 @@ function Life({ w, p }: { w: World; p: Person }) {
     rows.push({ day: p.joined, who: "מערכת", text: `הצטרפות לתוכנית. חשוב ${say(p, "לו", "לה")}: ${p.goals.map((g) => GOALS[g].about).join(", ")}` });
     for (const e of p.enr) {
       const s = svcOf(w, e.svc);
-      if (e.start < 0) rows.push({ day: e.start, who: "רונית", text: `${e.status === "wait" ? "המתנה" : "הרשמה"} ל${tpl(s).name}` });
+      if (e.start < 0) rows.push({ day: e.start, who: w.comps.find((c) => c.id === p.comp)?.name ?? "מלווה", text: `${e.status === "wait" ? "המתנה" : "הרשמה"} ל${tpl(s).name}` });
       if (e.end !== undefined && e.end < 0) rows.push({ day: e.end, who: "מערכת", text: `סיום ${tpl(s).name}: ${e.why}` });
       for (const [d, k] of e.att) if (d < 0 && d > -21 && k !== "cancelled" && tpl(s).kind !== "product") rows.push({ day: d, who: s.provider, text: `${KIND[k]}: ${tpl(s).short}` });
     }

@@ -1,23 +1,25 @@
 import { useState } from "react";
-import { pts, recorded, tpl } from "../engine/core";
+import { full, pts, recorded, runs, tpl } from "../engine/core";
+import { myNb, myProv } from "../me";
 import type { Service, World } from "../engine/types";
 import { DOW, date, MONTHS, monthStart, num, rel, wd } from "../engine/util";
 import { act, useCalc, useWorld } from "../store";
 import { Btn, Empty, Icon, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 
-const inNb = (w: World) => w.services.filter((s) => s.nb === "pz" && s.opened <= w.day && s.hour);
+const inNb = (w: World) => w.services.filter((s) => myNb(s.nb) && runs(w, s) && s.hour);
 const roll = (w: World, s: Service, d = w.day) => w.people.flatMap((p) => p.enr.filter((e) => e.svc === s.id && e.status === "active" && e.start <= d).map((e) => ({ p, e })));
 
 export function Provider({ view }: { view: string }) {
   const w = useWorld();
-  const names = [...new Set(w.services.filter((s) => s.nb === "pz").map((s) => s.provider))];
+  const names = [...new Set(w.services.filter((s) => myNb(s.nb)).map((s) => s.provider))];
   const today = inNb(w).filter((s) => s.days.includes(wd(w.day))).sort((a, b) => a.hour.localeCompare(b.hour));
-  const [me, setMe] = useState(today[0]?.provider ?? names[0]!);
+  const [pick, setMe] = useState(today[0]?.provider ?? names[0] ?? "");
+  const me = myProv() ?? pick;
   return (
-    <Shell base="provider" cur={view || "today"} who={{ name: me, role: "מפעיל, פסגת זאב", first: me, last: "" }} items={[["today", "מפגשים היום", "ClipboardCheck"], ["pay", "תשלום", "Receipt"]]} foot="רק הקבוצות שלך. בלי מידע על קשיים או בריאות.">
+    <Shell base="provider" cur={view || "today"} who={{ name: me, role: "מפעיל שירות", first: me || "מ", last: "" }} items={[["today", "מפגשים היום", "ClipboardCheck"], ["pay", "תשלום", "Receipt"]]} foot="רק הקבוצות שלך. בלי מידע על קשיים או בריאות.">
       <div className="page">
-        <label className="row wrap"><span className="mut">מחובר בתור</span><select style={{ width: 220 }} value={me} onChange={(e) => setMe(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
+        {!myProv() && <label className="row wrap"><span className="mut">מחובר בתור</span><select style={{ width: 220 }} value={me} onChange={(e) => setMe(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>}
         {view === "pay" ? <Pay w={w} me={me} /> : <Today w={w} xs={today.filter((s) => s.provider === me)} me={me} />}
       </div>
     </Shell>
@@ -41,14 +43,14 @@ function Roll({ w, s }: { w: World; s: Service }) {
   const out = xs.filter((x) => recorded(x.e, w.day) || x.p.hospital !== undefined);
   return (
     <section className="card pad col">
-      <div className="row sp wrap"><div><h2>{t.name}, {s.hour}</h2><p className="mut">{s.place}. {xs.length} רשומים.</p></div>{sent && <Tag tone="green">דווח</Tag>}</div>
+      <div className="row sp wrap"><div><h2>{t.name}, {s.hour}</h2><p className="mut">{w.nbs.length > 1 ? `${w.nbs.find((n) => n.id === s.nb)?.name}, ` : ""}{s.place}. {xs.length} רשומים.</p></div>{sent && <Tag tone="green">דווח</Tag>}</div>
       {sent ? <p>{xs.filter((x) => x.e.att.some((a) => a[0] === w.day && a[1] === "came")).length} הגיעו. מי שלא הגיע פעמיים ברצף עובר אוטומטית למלווה.</p> : (
         <>
           <p className="sm mut">כולם מסומנים כהגיעו. להוריד את הסימון ממי שלא הגיע.</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 8 }}>
             {xs.map(({ p, e }) => { const dis = recorded(e, w.day) || p.hospital !== undefined; const on = !off.includes(e.id) && !dis; return (
               <button type="button" key={e.id} role="checkbox" aria-checked={on} disabled={dis} className="opt sq" onClick={() => setOff(on ? [...off, e.id] : off.filter((x) => x !== e.id))}>
-                <i className="k">{on && <Icon n="Check" s={14} />}</i><b>{p.first} {p.last}׳</b>{(dis || e.buddy) && <span className="sm">{dis ? "הודיעו שלא יגיעו" : `מגיעים יחד עם ${e.buddy}`}</span>}
+                <i className="k">{on && <Icon n="Check" s={14} />}</i><b>{full(p)}</b>{(dis || e.buddy) && <span className="sm">{dis ? "הודיעו שלא יגיעו" : `מגיעים יחד עם ${e.buddy}`}</span>}
               </button>); })}
           </div>
           <div className="row wrap"><Btn v="main" big onClick={() => act({ t: "roll", svc: s.id, came: here.map((x) => x.e.id) })}>לשלוח: {here.length} הגיעו</Btn>{out.length > 0 && <span className="mut sm">{out.length} הודיעו מראש</span>}</div>
@@ -60,7 +62,7 @@ function Roll({ w, s }: { w: World; s: Service }) {
 function Pay({ w, me }: { w: World; me: string }) {
   const rows = useCalc((x) => {
     const a = monthStart(x.day);
-    return x.services.filter((s) => s.nb === "pz" && s.provider === me).map((s) => {
+    return x.services.filter((s) => myNb(s.nb) && s.provider === me).map((s) => {
       let c = 0, m = 0, sum = 0;
       for (const p of x.people) for (const e of p.enr) if (e.svc === s.id) { for (const [d, k] of e.att) if (d >= a) { if (k === "came") c++; else if (k === "missed") m++; } }
       for (const p of x.people) for (const l of p.led) if (l[0] >= a) { const e = p.enr.find((y) => y.id === l[2]); if (e?.svc === s.id) sum += l[1]; }

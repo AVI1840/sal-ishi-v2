@@ -1,6 +1,6 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
 import { ASK, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
-import { active, came, svcOf, tpl } from "./core";
+import { active, came, capOf, live, runs, svcOf, tpl } from "./core";
 import { cancelRate, waiting } from "./sim";
 import { kept } from "./match";
 import { flag, REASON } from "./triage";
@@ -8,6 +8,9 @@ import type { BarrierId, Cat, Decision, World } from "./types";
 import { dm, num, pct } from "./util";
 
 export const cell = (n: number) => (n > 0 && n < SMALL ? `פחות מ-${SMALL}` : num(n));
+
+/** חישוב מצטבר: בדפדפן של המטה מגיע מוכן מהשרת, ובכל מקום אחר מחושב כאן */
+const agg = <A extends unknown[], R>(name: string, f: (w: World, ...a: A) => R, key: (...a: A) => string = (...a) => a.map(String).join("|")) => (w: World, ...a: A): R => (w.agg?.[`${name}|${key(...a)}`] as R | undefined) ?? f(w, ...a);
 
 export interface NbStat {
   id: string;
@@ -32,8 +35,8 @@ function utilOf(w: World, pid: (p: World["people"][number]) => boolean, end: num
   }
   return n ? u / (n * WALLET) : 0;
 }
-export function byNb(w: World): NbStat[] {
-  return w.nbs.map((nb) => {
+export const byNb = agg("byNb", (w: World): NbStat[] => {
+  return live(w).map((nb) => {
     const ps = w.people.filter((p) => p.nb === nb.id && p.joined <= w.day);
     let low = 0, wait = 0, late = 0, act = 0;
     const firsts: number[] = [];
@@ -52,11 +55,11 @@ export function byNb(w: World): NbStat[] {
     firsts.sort((a, b) => a - b);
     return {
       id: nb.id, name: nb.name, n: ps.length, active: act, util: utilOf(w, (p) => p.nb === nb.id, w.day), prev: utilOf(w, (p) => p.nb === nb.id, w.day - 28), low, wait, late,
-      load: Math.round(ps.length / w.comps.filter((c) => c.nb === nb.id).length), first: firsts[Math.floor(firsts.length / 2)] ?? 0,
+      load: Math.round(ps.length / Math.max(1, w.comps.filter((c) => c.nb === nb.id).length)), first: firsts[Math.floor(firsts.length / 2)] ?? 0,
     };
   });
-}
-export const trend = (w: World, weeks = 12) => Array.from({ length: weeks }, (_, i) => { const d = w.day - (weeks - 1 - i) * 7; return { d, u: utilOf(w, () => true, d) }; });
+});
+export const trend = agg("trend", (w: World) => Array.from({ length: 12 }, (_, i) => { const d = w.day - (11 - i) * 7; return { d, u: utilOf(w, () => true, d) }; }));
 
 export interface Supply {
   nb: string;
@@ -68,19 +71,19 @@ export interface Supply {
   asked: number;
   ok: boolean;
 }
-export function supply(w: World): Supply[] {
+export const supply = agg("supply", (w: World): Supply[] => {
   const out: Supply[] = [];
-  for (const nb of w.nbs)
+  for (const nb of live(w))
     for (const cat of CAT_IDS) {
-      const ss = w.services.filter((s) => s.nb === nb.id && tpl(s).cat === cat && s.opened <= w.day);
+      const ss = w.services.filter((s) => s.nb === nb.id && tpl(s).cat === cat && runs(w, s));
       let wait = 0, asked = 0;
       for (const t of TPL) if (t.cat === cat) { wait += waiting(w, nb.id, t.key); asked += w.asked[`${nb.id}|${t.key}`] ?? 0; }
       const n = new Set(ss.map((s) => s.tpl)).size;
       const need = cat === "prevention_products" ? 1 : FLOOR;
-      out.push({ nb: nb.id, cat, n, seats: ss.reduce((a, s) => a + tpl(s).cap, 0), taken: ss.reduce((a, s) => a + s.taken, 0), wait, asked, ok: n >= need });
+      out.push({ nb: nb.id, cat, n, seats: ss.reduce((a, s) => a + capOf(s), 0), taken: ss.reduce((a, s) => a + s.taken, 0), wait, asked, ok: n >= need });
     }
   return out;
-}
+});
 
 export interface Need {
   key: string;
@@ -94,31 +97,31 @@ export interface Need {
   size: number;
 }
 /** מה דורש החלטה. כל כרטיס נגזר מהנתונים של אותו יום, ונעלם כשהבעיה נפתרת או כשהוחלט. */
-export function needs(w: World): Need[] {
+export const needs = agg("needs", (w: World): Need[] => {
   const out: Need[] = [];
   const done = (key: string) => w.decisions.some((d) => d.key === key && (d.choice !== "later" || d.check > w.day));
   const nm = (id: string) => w.nbs.find((n) => n.id === id)!.name;
   const sup = supply(w);
-  for (const nb of w.nbs)
+  for (const nb of live(w))
     for (const t of TPL) {
       if (t.kind === "product") continue;
       const wt = waiting(w, nb.id, t.key);
       const ask = w.asked[`${nb.id}|${t.key}`] ?? 0;
       const c = sup.find((x) => x.nb === nb.id && x.cat === t.cat)!;
-      const have = w.services.filter((s) => s.nb === nb.id && s.tpl === t.key);
+      const have = w.services.filter((s) => s.nb === nb.id && s.tpl === t.key && s.status !== "closed");
       if (done(`open|${nb.id}|${t.key}`)) continue;
       if (wt + ask < 7 || (!wt && c.ok)) continue;
       const month = Math.round(4.33 * t.price * Math.min(t.cap, wt + ask));
       out.push({
         key: `open|${nb.id}|${t.key}`, title: wt ? `${nm(nb.id)}: ממתינים ל${t.short}` : `${nm(nb.id)}: אין ${t.short}`, size: wt * 1.6 + ask + (c.ok ? 0 : 12),
         why: wt ? `${num(wt)} אנשים מחכים, והקבוצה הקיימת מלאה.` : `${num(ask)} ביקשו ואין בשכונה. ${CATS[t.cat].name}: ${c.n} מתוך ${FLOOR} שירותים נדרשים.`,
-        facts: [["ממתינים", cell(wt)], ["ביקשו ואין", cell(ask)], ["תפוסה", have.length ? `${have.reduce((a, s) => a + s.taken, 0)}/${have.length * t.cap}` : "אין שירות"], ["התמדה", pctN(kept(w, t.key))]],
+        facts: [["ממתינים", cell(wt)], ["ביקשו ואין", cell(ask)], ["תפוסה", have.length ? `${have.reduce((a, s) => a + s.taken, 0)}/${have.reduce((a, s) => a + capOf(s), 0)}` : "אין שירות"], ["התמדה", pctN(kept(w, t.key))]],
         yes: "לאשר קבוצה נוספת", then: `הרשות פותחת קבוצה עד ${dm(w.day + 14)}. הממתינים מקבלים הצעה, ובודקים שוב ב-${dm(w.day + 28)}.`, cost: `עד ${num(month)} ₪ בחודש, מתוך הארנקים הקיימים`, owner: "הרשות המקומית",
       });
     }
-  for (const nb of w.nbs) {
+  for (const nb of live(w)) {
     const cs = w.comps.filter((c) => c.nb === nb.id).length;
-    const load = Math.round(w.people.filter((p) => p.nb === nb.id).length / cs);
+    const load = Math.round(w.people.filter((p) => p.nb === nb.id && p.joined <= w.day).length / cs);
     const key = `load|${nb.id}|`;
     if (load <= w.rules.caseload || done(key)) continue;
     const s = byNb(w).find((x) => x.id === nb.id)!;
@@ -128,7 +131,7 @@ export function needs(w: World): Need[] {
       yes: "לאשר מלווה נוספת", then: `מתחילה ב-${dm(w.day + 14)}. העומס יורד ל-${Math.round((load * cs) / (cs + 1))}, ובודקים שוב ב-${dm(w.day + 42)}.`, cost: `${num(COST.companion * w.rules.caseload)} ₪ בחודש, מרכיב הליווי`, owner: "הרשות המקומית",
     });
   }
-  for (const nb of w.nbs) {
+  for (const nb of live(w)) {
     const r = cancelRate(w, nb.id);
     const key = `cancel|${nb.id}|club`;
     if (r < 0.12 || done(key)) continue;
@@ -149,7 +152,7 @@ export function needs(w: World): Need[] {
       });
   }
   return out.sort((x, y) => y.size - x.size);
-}
+});
 const pctN = (k: { n: number; kept: number }) => (k.n >= 10 ? pct(k.kept / k.n) : "מעט נתונים");
 export function keptNb(w: World, key: string, nb: string) {
   let n = 0, k = 0;
@@ -157,7 +160,7 @@ export function keptNb(w: World, key: string, nb: string) {
   return { n, kept: k };
 }
 
-export function outcome(w: World, d: Decision): { now: string; before: string; state: string } {
+export const outcome = agg("outcome", (w: World, d: Decision): { now: string; before: string; state: string } => {
   if (d.choice === "later") return { now: "", before: "", state: `חוזר לדיון ${dm(d.check)}` };
   if (d.metric === "wait") {
     const now = waiting(w, d.nb!, d.tpl!) + (w.asked[`${d.nb}|${d.tpl}`] ?? 0);
@@ -166,45 +169,46 @@ export function outcome(w: World, d: Decision): { now: string; before: string; s
   if (d.metric === "caseload") return { before: `${d.before} למלווה`, now: `${Math.round(w.people.filter((p) => p.nb === d.nb).length / w.comps.filter((c) => c.nb === d.nb).length)} למלווה`, state: w.day < d.day + 14 ? `מתחילה ${dm(d.day + 14)}` : "בתפקיד" };
   if (d.metric === "cancel") return { before: pct(d.before), now: w.day <= d.day + 7 ? pct(d.before) : pct(cancelRate(w, d.nb!, "club", d.day + 7)), state: w.day < d.day + 7 ? "בבירור" : "סוכם יעד" };
   return { before: "כללי", now: "לפי קושי", state: `בודקים ${dm(d.check)}` };
-}
+}, (d) => d.id);
 
-export function works(w: World, b: BarrierId | null) {
+export const works = agg("works", (w: World, b: BarrierId | null) => {
   return TPL.filter((t) => t.kind !== "product").map((t) => {
     const k = kept(w, t.key, b);
     let c = 0, m = 0;
     for (const p of w.people) if (!b || p.barriers.some((x) => x.id === b)) for (const e of p.enr) if (tpl(svcOf(w, e.svc)).key === t.key) for (const a of e.att) { if (a[1] === "came") c++; else if (a[1] === "missed") m++; }
     return { t, ...k, rate: k.n ? k.kept / k.n : 0, att: c + m ? c / (c + m) : 0 };
   }).sort((x, y) => (y.n >= 10 ? y.rate : -1) - (x.n >= 10 ? x.rate : -1));
-}
+});
 
+/** הצריכה שנמדדה: כמה הרשמות וקבוצות יש היום בכל תחום, וגודל קבוצה ממוצע */
+export const usage = agg("usage", (w: World) => {
+  const n = w.people.filter((p) => p.joined <= w.day && p.enr.length).length;
+  const cur: Record<Cat, number> = { belonging: 0, health_function: 0, resilience: 0, digital: 0, prevention_products: 0 };
+  // מערכת שזה עתה הוקמה: עוד אין צריכה למדוד, ולכן יוצאים מהנחת פתיחה גלויה
+  if (n < 100) return { n: 100, u: 0.7, assumed: true, cur: { belonging: 75, health_function: 90, resilience: 25, digital: 35, prevention_products: 0 } as Record<Cat, number>, grp: cur, avg: { belonging: 30, health_function: 24, resilience: 20, digital: 30, prevention_products: 1 } as Record<Cat, number> };
+  const grp: Record<Cat, number> = { ...cur };
+  const seats: Record<Cat, number> = { ...cur };
+  for (const p of w.people) for (const e of active(p)) if (tpl(svcOf(w, e.svc)).kind !== "product") cur[tpl(svcOf(w, e.svc)).cat]++;
+  for (const s of w.services) if (tpl(s).kind !== "product" && runs(w, s)) { grp[tpl(s).cat]++; seats[tpl(s).cat] += capOf(s); }
+  const nb = byNb(w);
+  const all = nb.reduce((a, x) => a + x.n, 0);
+  return { n: all, u: nb.reduce((a, x) => a + x.util * x.n, 0) / all, assumed: false, cur, grp, avg: Object.fromEntries(CAT_IDS.map((c) => [c, seats[c] / Math.max(1, grp[c])])) as Record<Cat, number> };
+});
 /** מה נדרש להרחבה, לפי הצריכה שנמדדה בנתונים האלה */
 export function scale(w: World, o: { people: number; ratio: number; util: number; hire: number }) {
-  const n = w.people.length;
-  const cur: Record<Cat, number> = { belonging: 0, health_function: 0, resilience: 0, digital: 0, prevention_products: 0 };
-  const grp: Record<Cat, number> = { ...cur };
-  let sess = 0, seats = 0;
-  for (const p of w.people) for (const e of active(p)) if (tpl(svcOf(w, e.svc)).kind !== "product") cur[tpl(svcOf(w, e.svc)).cat]++;
-  for (const s of w.services) if (tpl(s).kind !== "product" && s.opened <= w.day) { grp[tpl(s).cat]++; sess += s.days.length; seats += tpl(s).cap; }
-  void sess;
-  void seats;
-  const u = byNb(w).reduce((a, x) => a + x.util * x.n, 0) / n;
+  const { n, u, cur, grp, avg, assumed } = usage(w);
   const f = (o.people / n) * (o.util / Math.max(0.01, u));
   const comps = Math.ceil(o.people / o.ratio);
-  const cats = CAT_IDS.filter((c) => c !== "prevention_products").map((c) => {
-    const cap = w.services.filter((s) => tpl(s).cat === c && s.opened <= w.day);
-    const avg = cap.reduce((a, s) => a + tpl(s).cap, 0) / Math.max(1, cap.length);
-    const need = Math.ceil((cur[c] * f) / (avg * 0.85));
-    return { c, now: grp[c], need, per: Math.round(avg) };
-  });
+  const cats = CAT_IDS.filter((c) => c !== "prevention_products").map((c) => ({ c, now: grp[c], need: Math.ceil((cur[c] * f) / (Math.max(1, avg[c]) * 0.85)), per: Math.round(avg[c]) }));
   return {
-    util: u, comps, months: Math.ceil(comps / o.hire), cats, groups: cats.reduce((a, x) => a + x.need, 0),
+    util: u, comps, assumed, months: Math.ceil(comps / o.hire), cats, groups: cats.reduce((a, x) => a + x.need, 0),
     cost: { wallet: o.people * COST.wallet, used: o.people * COST.wallet * o.util, companion: o.people * COST.companion, community: o.people * COST.community, overhead: o.people * COST.overhead, total: o.people * COST.total },
   };
 }
 export { T };
 
 /** מה השתנה אצל אנשים בין מדידת הכניסה למדידה האחרונה, ולמי עוד חסרה מדידה */
-export function change(w: World) {
+export const change = agg("change", (w: World) => {
   const all = w.people.filter((p) => p.joined <= w.day - 7);
   const due = all.filter((p) => p.meas[0] && w.day - p.meas[0].day >= MEASURE_EVERY);
   const two = all.filter((p) => p.meas.length > 1);
@@ -218,4 +222,4 @@ export function change(w: World) {
     people: all.length, t0: all.filter((p) => p.meas.length).length, due: due.length, two: two.length, hi: hi.length, lo: lo.length, still: still.length, began: began.length,
     rows: ASK.map((q, i) => ({ q, up: rate(two, i, (d) => d > 0), same: rate(two, i, (d) => d === 0), down: rate(two, i, (d) => d < 0), hi: rate(hi, i, (d) => d > 0), lo: rate(lo, i, (d) => d > 0) })),
   };
-}
+});

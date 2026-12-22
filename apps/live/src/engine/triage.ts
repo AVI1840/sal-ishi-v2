@@ -1,10 +1,10 @@
 // למי לפנות היום ולמה. כלל אחד לכל סיבה, לפי סדר חומרה קבוע וגלוי.
-import { MEASURE_EVERY, WALLET } from "./data";
-import { active, hits, lastCame, svcOf, tpl, trailing, util30 } from "./core";
+import { MEASURE_EVERY, T, WALLET } from "./data";
+import { active, compNow, hits, lastCame, svcOf, tpl, trailing, util30 } from "./core";
 import type { Person, World } from "./types";
 import { ago, monthEnd, pct, rel, wd } from "./util";
 
-export type Reason = "hospital" | "callback" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "measure" | "routine";
+export type Reason = "hospital" | "callback" | "closed" | "new" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "measure" | "routine";
 export interface Item {
   p: Person;
   r: Reason;
@@ -19,6 +19,8 @@ export interface Item {
 export const REASON: Record<Reason, { name: string; tone: "red" | "amber" | "blue"; rule: string }> = {
   hospital: { name: "אשפוז", tone: "red", rule: "דווח אשפוז" },
   callback: { name: "ביקש שיחה", tone: "red", rule: "לחזור עד סוף יום העבודה הבא" },
+  closed: { name: "שירות נסגר", tone: "red", rule: "השירות נסגר וצריך חלופה" },
+  new: { name: "חדש", tone: "red", rule: "שיחת היכרות תוך יומיים מהשיבוץ" },
   missed: { name: "לא הגיע", tone: "red", rule: "שני מפגשים רצופים בלי הגעה" },
   offer: { name: "הצעה בלי תשובה", tone: "amber", rule: "יומיים בלי תשובה להצעה" },
   inactive: { name: "אין פעילות", tone: "red", rule: "שלושה שבועות בלי פעילות" },
@@ -44,6 +46,8 @@ export function flag(w: World, p: Person): Item | null {
   if (p.hospital !== undefined && h < p.hospital) return mk("hospital", 100, p.hospital, `${he ? "אושפז" : "אושפזה"} ${rel(p.hospital, w.day)}`, "המפגשים הוקפאו והנקודות חזרו לארנק. המפעילים עודכנו.", "לברר מה המצב ומתי השחרור");
   if (p.callback !== undefined) return mk("callback", 92, p.callback, `${he ? "ביקש" : "ביקשה"} שיחזרו ${he ? "אליו" : "אליה"} ${rel(p.callback, w.day)}`, "הבקשה נשלחה מהאפליקציה או מהמוקד.", "להתקשר עד סוף היום");
   if (p.snooze !== undefined && p.snooze > w.day) return null;
+  if (!p.goals.length) return p.comp ? mk("new", 78, Math.max(p.joined, p.assigned ?? p.joined), "שיחת היכרות", "הצטרפות חדשה. עוד לא ידוע מה חשוב ומה מקשה.", "להכיר, למדוד ולבחור יחד שירות ראשון") : null;
+  if (p.lost && h < p.lost.day) return mk("closed", 80, p.lost.day, `${T[p.lost.tpl]!.name} נסגר`, "המפעיל הפסיק. הנקודות חזרו לארנק.", "להציע חלופה באותו תחום");
   const act = active(p);
   const wait = p.enr.find((e) => e.status === "proposed" && w.day - e.start >= 2);
   if (wait) return mk("offer", 58, wait.start + 2, `ההצעה ל${tpl(svcOf(w, wait.svc)).short} מחכה לתשובה`, `נשלחה ${rel(wait.start, w.day)}. אולי לא נראתה.`, "להתקשר ולשאול");
@@ -80,4 +84,4 @@ export function flag(w: World, p: Person): Item | null {
   return null;
 }
 export const queue = (w: World, comp: string): Item[] =>
-  w.people.filter((p) => p.comp === comp).map((p) => flag(w, p)).filter((x): x is Item => !!x).sort((a, b) => b.sev - a.sev);
+  w.people.filter((p) => compNow(w, p) === comp).map((p) => flag(w, p)).filter((x): x is Item => !!x).sort((a, b) => b.sev - a.sev);

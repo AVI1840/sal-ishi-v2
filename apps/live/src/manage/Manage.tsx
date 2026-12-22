@@ -1,0 +1,186 @@
+import { useState, type ReactNode } from "react";
+import { full, live, recorded, tpl } from "../engine/core";
+import { jobs, payBlock, payments, roster, team, type Job, type PayRow } from "../engine/ops";
+import { REPORTS, CODEBOOK, csv } from "../engine/reports";
+import type { World } from "../engine/types";
+import { DOW, date, dm, monthEnd, monthName, MONTHS, monthStart, num, pct, rel, wd } from "../engine/util";
+import { runs } from "../engine/core";
+import { SAID, saveFile } from "../files";
+import { go } from "../nav";
+import { act, useCalc, useWorld } from "../store";
+import { Btn, Empty, Icon, Sheet, Tag } from "../ui/kit";
+import { Shell } from "../ui/Shell";
+import { Intake } from "./Intake";
+import { Launch } from "./Launch";
+import { Services } from "./Services";
+import { Team } from "./Team";
+
+/** ניהול ותפעול: מה דורש טיפול היום, ומי עושה אותו */
+export function Manage({ view }: { view: string }) {
+  const w = useWorld();
+  const [v, sub] = view.split("_") as [string, string | undefined];
+  const nb = sub && w.nbs.some((n) => n.id === sub) ? sub : undefined;
+  const n = useCalc((x) => jobs(x).filter((j) => j.when === 0 && j.sent === undefined).length);
+  return (
+    <Shell base="manage" cur={v || "today"} who={{ name: "ניהול ותפעול", role: "רכזי שכונות ומטה", first: "נ", last: "" }}
+      items={[["today", "היום", "ListChecks", n || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "דוחות", "FileDown"]]}
+      foot="כל פעולה כאן נרשמת ביומן, עם שם ותאריך.">
+      {v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
+    </Shell>
+  );
+}
+
+/** בחירת שכונה, אותו רכיב בכל המסכים */
+export function Pick({ w, base, nb, all = true, setup = false }: { w: World; base: string; nb?: string; all?: boolean; setup?: boolean }) {
+  const xs = setup ? w.nbs : live(w);
+  return (
+    <div className="chips pick" role="group" aria-label="שכונה">
+      {all && <button type="button" className="chip" aria-pressed={!nb} onClick={() => go(`manage-${base}`)}>הכול</button>}
+      {xs.map((n) => <button type="button" className="chip" key={n.id} aria-pressed={nb === n.id} onClick={() => go(`manage-${base}_${n.id}`)}>{n.setup ? `${n.name}, בהקמה` : n.name}</button>)}
+    </div>
+  );
+}
+
+const IC: Record<Job["kind"], string> = { gap: "ClipboardX", assign: "UserPlus", late: "Clock", load: "Users", doc: "FileWarning", empty: "Armchair", pay: "Receipt", setup: "Rocket", measure: "Ruler" };
+function Today({ w, nb }: { w: World; nb?: string }) {
+  const js = useCalc((x) => jobs(x, nb), [nb]);
+  const d = useCalc((x) => {
+    const by = roster(x);
+    const td = x.services.filter((s) => (!nb || s.nb === nb) && runs(x, s) && s.days.includes(wd(x.day)) && by.has(s.id));
+    const t = team(x, nb);
+    return { ses: td.length, people: td.reduce((a, s) => a + s.taken, 0), rep: td.filter((s) => by.get(s.id)!.some((r) => recorded(r.e, x.day))).length, open: t.reduce((a, c) => a + c.open, 0), late: t.reduce((a, c) => a + c.late, 0), away: t.filter((c) => c.c.away).length, staff: t.length };
+  }, [nb]);
+  const [roll, setRoll] = useState<Job | null>(null);
+  const now = js.filter((j) => j.when === 0 && j.sent === undefined);
+  const wait = js.filter((j) => j.sent !== undefined);
+  const week = js.filter((j) => j.when === 1 && j.sent === undefined);
+  return (
+    <div className="page">
+      <div className="row sp wrap"><div><p className="mut">יום {DOW[wd(w.day)]}, {date(w.day).getUTCDate()} ב{MONTHS[date(w.day).getUTCMonth()]}</p><h1>{now.length ? (now.length === 1 ? "דבר אחד לטפל בו היום" : `${now.length} דברים לטפל בהם היום`) : "אין מה לטפל היום"}</h1></div></div>
+      <Pick w={w} base="today" nb={nb} />
+      <dl className="kp">
+        <div><dt>מפגשים היום</dt><dd className="num">{num(d.ses)}<small>{num(d.people)} אנשים רשומים</small></dd></div>
+        <div><dt>דיווחו נוכחות</dt><dd className="num">{d.ses ? `${d.rep}/${d.ses}` : "0"}<small>עד סוף היום</small></dd></div>
+        <div><dt>פניות אצל המלוות</dt><dd className="num">{num(d.open)}<small>{d.late ? `${num(d.late)} עברו את המועד` : "אין איחורים"}</small></dd></div>
+        <div><dt>צוות ליווי</dt><dd className="num">{d.staff - d.away}/{d.staff}<small>{d.away ? "עם מחליפה למי שנעדרת" : "כולן בעבודה"}</small></dd></div>
+      </dl>
+      <List title="היום" js={now} roll={setRoll} empty="כל מה שדחוף טופל." />
+      {wait.length > 0 && <List title="מחכה לתשובה" js={wait} roll={setRoll} />}
+      <List title="השבוע" js={week} roll={setRoll} empty="אין משימות לשבוע הזה." />
+      {roll && <LateRoll w={w} j={roll} close={() => setRoll(null)} />}
+    </div>
+  );
+}
+function List({ title, js, roll, empty }: { title: string; js: Job[]; roll: (j: Job) => void; empty?: string }) {
+  const [all, setAll] = useState(false);
+  const xs = all ? js : js.slice(0, 7);
+  const w = useWorld();
+  return (
+    <section className="col">
+      <h2>{title}{js.length > 0 && <span className="mut num"> {js.length}</span>}</h2>
+      {js.length ? (
+        <ul className="card jobs">
+          {xs.map((j) => (
+            <li key={j.key}>
+              <span className={`ji ${j.when === 0 ? "r" : ""}`}><Icon n={IC[j.kind]} /></span>
+              <div><b>{j.title}</b><p className="mut">{j.why}{j.sent !== undefined ? ` תזכורת נשלחה ${rel(j.sent, w.day)}.` : ""}</p></div>
+              <div className="row wrap ja">
+                {j.kind === "gap" && <Btn onClick={() => roll(j)}>לרשום במקומם</Btn>}
+                {j.nag && j.sent === undefined && <Btn v="main" onClick={() => act({ t: "nag", key: j.key, ...j.nag! })}>{j.kind === "gap" ? "לשלוח תזכורת" : "לבקש מסמך"}</Btn>}
+                {j.go && <Btn v={j.nag ? "line" : "main"} onClick={() => go(`manage-${j.go}`)}>{j.goText}</Btn>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : empty && <p className="mut">{empty}</p>}
+      {js.length > 7 && <div><Btn v="quiet" onClick={() => setAll(!all)}>{all ? "פחות" : `עוד ${js.length - 7}`}</Btn></div>}
+    </section>
+  );
+}
+function LateRoll({ w, j, close }: { w: World; j: Job; close: () => void }) {
+  const s = w.services.find((x) => x.id === j.svc)!;
+  const xs = w.people.flatMap((p) => p.enr.filter((e) => e.svc === s.id && e.status === "active" && e.start <= j.day! && !recorded(e, j.day!) && p.hospital === undefined).map((e) => ({ p, e })));
+  const [off, setOff] = useState<string[]>([]);
+  return (
+    <Sheet title={`${tpl(s).name}, ${dm(j.day!)}`} onClose={close} foot={<Btn v="main" big wide onClick={() => { act({ t: "roll", svc: s.id, day: j.day, came: xs.filter((x) => !off.includes(x.e.id)).map((x) => x.e.id) }); close(); }}>לשמור: {xs.length - off.length} הגיעו</Btn>}>
+      <p className="mut" style={{ marginBottom: 12 }}>לפי שיחה עם {s.provider}. להוריד את מי שלא הגיע.</p>
+      <div className="chips">{xs.map(({ p, e }) => { const on = !off.includes(e.id); return <button type="button" key={e.id} role="checkbox" aria-checked={on} className="chip" onClick={() => setOff(on ? [...off, e.id] : off.filter((x) => x !== e.id))}>{on && <Icon n="Check" s={16} />}{full(p)}</button>; })}</div>
+    </Sheet>
+  );
+}
+
+function Pay({ w }: { w: World }) {
+  const cur = monthStart(w.day);
+  const prev = monthStart(cur - 1);
+  const [m, setM] = useState(prev);
+  const rows = useCalc((x) => payments(x, m), [m]);
+  const closed = monthEnd(m) <= w.day;
+  const [o, setO] = useState<string | null>(null);
+  const wait = rows.filter((r) => !r.paid);
+  const okNow = wait.filter((r) => !payBlock(r, closed));
+  const tot = rows.reduce((a, r) => a + r.sum, 0);
+  return (
+    <div className="page">
+      <div className="row sp wrap">
+        <div><h1>{closed ? (wait.length ? `${wait.length === 1 ? "מפעיל אחד מחכה" : `${wait.length} מפעילים מחכים`} לאישור` : `כל התשלומים של ${monthName(m)} אושרו`) : `${monthName(m)} עוד פתוח`}</h1><p className="mut">הסכום נבנה מהנוכחות שדווחה. מפגש בלי דיווח לא משולם.</p></div>
+        <div className="chips" role="group" aria-label="חודש">{[prev, cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => setM(x)}>{monthName(x)}</button>)}</div>
+      </div>
+      <dl className="kp">
+        <div><dt>סך הכול</dt><dd className="num">{num(tot)} ₪<small>{rows.length} מפעילים</small></dd></div>
+        <div><dt>אושר</dt><dd className="num">{num(rows.reduce((a, r) => a + (r.paid?.sum ?? 0), 0))} ₪<small>{rows.length - wait.length} מפעילים</small></dd></div>
+        <div><dt>חריגים</dt><dd className="num">{rows.reduce((a, r) => a + r.gaps, 0)}<small>מפגשים בלי דיווח</small></dd></div>
+        <div><dt>עלות להגעה</dt><dd className="num">{num(tot / Math.max(1, rows.reduce((a, r) => a + r.came, 0)))} ₪<small>ממוצע לכל השירותים</small></dd></div>
+      </dl>
+      {okNow.length > 1 && <div><Btn v="main" onClick={() => okNow.forEach((r) => act({ t: "pay", month: m, prov: r.prov, sum: r.sum }))}>לאשר את {okNow.length} המפעילים בלי חריגים</Btn></div>}
+      <div className="card xs"><table className="tb"><thead><tr><th>מפעיל</th><th>מפגשים</th><th>הגעות</th><th className="hide-m">אי הגעות</th><th>סכום</th><th>מצב</th></tr></thead><tbody>
+        {rows.map((r) => <PayLine key={r.prov} w={w} r={r} closed={closed} open={o === r.prov} toggle={() => setO(o === r.prov ? null : r.prov)} />)}
+      </tbody></table></div>
+      <div className="row wrap"><Save name={`תשלומים-${monthName(m)}`} make={() => csv(REPORTS.find((r) => r.id === "payments")!.rows(w, { month: m }))}>קובץ לחשבות</Save><span className="sm mut">אישור כאן אומר שהסכום נבדק. העברת הכסף נשארת במערכת הכספים.</span></div>
+    </div>
+  );
+}
+function PayLine({ w, r, closed, open, toggle }: { w: World; r: PayRow; closed: boolean; open: boolean; toggle: () => void }) {
+  const b = payBlock(r, closed);
+  const gap = r.lines.find((l) => l.gaps);
+  return (
+    <>
+      <tr><td><button type="button" className="lnk" aria-expanded={open} onClick={toggle}>{r.prov}</button></td><td className="num">{num(r.sessions)}</td><td className="num">{num(r.came)}</td><td className="num hide-m">{num(r.missed)}</td><td className="num"><b>{num(r.sum)}</b></td>
+        <td>{r.paid ? <Tag tone="green">אושר {dm(r.paid.day)}</Tag> : b ? <Tag tone={closed ? "red" : ""}>{b}</Tag> : <Btn onClick={() => act({ t: "pay", month: r.month, prov: r.prov, sum: r.sum })}>לאשר</Btn>}</td></tr>
+      {open && <tr className="sub"><td colSpan={6}><table className="tb"><tbody>{r.lines.map((l) => <tr key={l.s.id}><td>{tpl(l.s).name}, {w.nbs.find((n) => n.id === l.s.nb)!.name}</td><td className="num">{l.sessions} מפגשים</td><td className="num">{num(l.came)} הגעות</td><td className="num">{num(l.sum)} ₪</td><td>{l.gaps ? <Tag tone="red">{l.gaps} בלי דיווח</Tag> : ""}</td></tr>)}</tbody></table>{gap && closed && !r.paid && <FixGap w={w} svc={gap.s.id} month={r.month} />}</td></tr>}
+    </>
+  );
+}
+/** סגירת חריג ישירות ממסך התשלום */
+function FixGap({ w, svc, month }: { w: World; svc: string; month: number }) {
+  const s = w.services.find((x) => x.id === svc)!;
+  const [on, setOn] = useState(false);
+  const day = useCalc((x) => { const xs = x.people.flatMap((p) => p.enr.filter((e) => e.svc === svc && e.status === "active")); for (let d = month; d < monthEnd(month); d++) if (s.days.includes(wd(d)) && xs.some((e) => e.start <= d) && !xs.some((e) => recorded(e, d))) return d; return null; }, [svc, month]);
+  if (day === null) return null;
+  return <><p style={{ padding: "10px 12px 0" }}>חסר דיווח ל{tpl(s).short} ב-{dm(day)}. <Btn onClick={() => setOn(true)}>לרשום נוכחות</Btn></p>{on && <LateRoll w={w} j={{ key: "", kind: "gap", when: 0, size: 0, title: "", why: "", svc, day }} close={() => setOn(false)} />}</>;
+}
+
+export function Save({ name, make, children }: { name: string; make: () => string; children: ReactNode }) {
+  const [said, setSaid] = useState("");
+  return <span className="row"><Btn icon="FileDown" onClick={() => { void saveFile(`${name}.csv`, make()).then((x) => { setSaid(SAID[x]); setTimeout(() => setSaid(""), 4000); }); }}>{children}</Btn><span role="status" className="sm mut">{said}</span></span>;
+}
+function Reports({ w }: { w: World }) {
+  const cur = monthStart(w.day);
+  const [m, setM] = useState(monthStart(cur - 1));
+  const [see, setSee] = useState<string | null>(null);
+  const r = REPORTS.find((x) => x.id === see);
+  const rows = useCalc((x) => (r ? r.rows(x, { month: m }) : []), [see, m]);
+  return (
+    <div className="page">
+      <div className="row sp wrap"><div><h1>דוחות</h1><p className="mut">נבנים מאותם נתונים שעל המסכים. אין בהם שמות.</p></div><div className="chips" role="group" aria-label="חודש">{[monthStart(cur - 1), cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => setM(x)}>{monthName(x)}</button>)}</div></div>
+      <ul className="card jobs">
+        {REPORTS.map((x) => (
+          <li key={x.id}><span className="ji"><Icon n="FileSpreadsheet" /></span><div><b>{x.name}</b><p className="mut">{x.about}. מיועד ל{x.who}.</p></div>
+            <div className="row wrap ja"><Btn onClick={() => setSee(x.id)}>להציג</Btn><Save name={x.name} make={() => csv(x.rows(w, { month: m }))}>להוריד</Save></div></li>
+        ))}
+        <li><span className="ji"><Icon n="BookOpen" /></span><div><b>מילון לדוח המחקר</b><p className="mut">מה כל עמודה אומרת ומה פירוש כל ערך.</p></div><div className="row ja"><Save name="מילון" make={() => csv(CODEBOOK)}>להוריד</Save></div></li>
+      </ul>
+      {r && <Sheet title={r.name} onClose={() => setSee(null)}>{rows.length > 1 ? <><p className="mut sm" style={{ marginBottom: 10 }}>{num(rows.length - 1)} שורות. מוצגות 12 הראשונות.</p><div className="xs" tabIndex={0} role="region" aria-label={r.name}><table className="tb"><thead><tr>{rows[0]!.map((c, i) => <th key={i}>{c}</th>)}</tr></thead><tbody>{rows.slice(1, 13).map((x, i) => <tr key={i}>{x.map((c, k) => <td key={k} className="num">{c}</td>)}</tr>)}</tbody></table></div></> : <Empty icon="FileX" title="אין שורות לחודש הזה" />}</Sheet>}
+    </div>
+  );
+}
+export { pct };

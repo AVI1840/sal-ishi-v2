@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
+    "build:app": "tsc --noEmit && VITE_API=1 vite build --outDir ../../dist/app",
     "build:single": "vite build --mode single"
   },
   "dependencies": {

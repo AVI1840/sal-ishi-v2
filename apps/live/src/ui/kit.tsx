@@ -55,7 +55,7 @@ export function CatTag({ c }: { c: Cat }) {
 export const Avatar = ({ p, s = 40 }: { p: Pick<Person, "first" | "last"> & { id?: string }; s?: number }) => p.id === HAIM ? <img className="ava" src={hFace} alt="" style={{ width: s, height: s, objectFit: "cover", objectPosition: "50% 20%" }} /> : (
   <span className="ava" style={{ width: s, height: s, fontSize: s * 0.38 }} aria-hidden>
     {p.first[0]}
-    {p.last}
+    {p.last[0]}
   </span>
 );
 /** מד הסל: נוצל, שמור למפגשים, פנוי */

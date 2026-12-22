@@ -1,0 +1,19 @@
+{
+  "name": "@sal-ishi/api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "השרת של הסל האישי: אירועים שלא נמחקים, הרשאות, קליטת זכאים, נוכחות, תשלום ודוחות",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --format=esm --packages=external --loader:.sql=text --outfile=../../dist/api/server.mjs",
+    "start": "node ../../dist/api/server.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10"
+  }
+}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { tpl } from "../engine/core";
+import { capOf, live, tpl } from "../engine/core";
 import { BARRIERS, BARRIER_IDS, CATS, CAT_IDS, COST, FIRST_DAYS, FLOOR, SMALL, TPL, WALLET } from "../engine/data";
 import { ranked } from "../engine/match";
 import { byNb, cell, change, needs, outcome, scale, supply, trend, works, type Need } from "../engine/metrics";
@@ -38,7 +38,7 @@ function Now({ w }: { w: World }) {
   return (
     <div className="page">
       <div>
-        <p className="mut">חמש שכונות, {num(d.n)} משתתפים. {dm(w.day)}</p>
+        <p className="mut">{d.nb.length === 5 ? "חמש" : d.nb.length} שכונות, {num(d.n)} משתתפים. {dm(w.day)}</p>
         <h1 className="lead">{gap > 0 ? `הסל מנוצל ב-${pct(d.util)}, ${gap} נקודות אחוז מתחת ליעד. הפער הגדול ביותר ב${worst.name}.` : `הסל מנוצל ב-${pct(d.util)}, ביעד. הכי נמוך ב${worst.name}: ${pct(worst.util)}.`}{d.ns.length ? ` ${d.ns.length === 1 ? "החלטה אחת מחכה." : `${d.ns.length} החלטות מחכות.`}` : ""}</h1>
       </div>
       <dl className="kp">
@@ -107,7 +107,7 @@ function Supply({ w }: { w: World }) {
   const [sel, setSel] = useState(`${bad.nb}|${bad.cat}`);
   const [nb, cat] = sel.split("|");
   const at = rows.find((r) => r.nb === nb && r.cat === cat)!;
-  const list = w.services.filter((s) => s.nb === nb && tpl(s).cat === cat);
+  const list = w.services.filter((s) => s.nb === nb && s.status !== "closed" && tpl(s).cat === cat);
   const miss = TPL.filter((t) => t.cat === cat && !w.services.some((s) => s.nb === nb && s.tpl === t.key));
   const short = rows.filter((r) => !r.ok).length;
   const tight = rows.filter((r) => r.ok && r.wait >= SMALL).length;
@@ -119,7 +119,7 @@ function Supply({ w }: { w: World }) {
         <table className="tb mx" >
           <caption className="sr">היצע לפי שכונה ותחום</caption>
           <thead><tr><th>שכונה</th>{CAT_IDS.map((c) => <th key={c}>{CATS[c].short}</th>)}</tr></thead>
-          <tbody>{w.nbs.map((n) => (
+          <tbody>{live(w).map((n) => (
             <tr key={n.id}><th scope="row" style={{ color: "var(--ink)" }}>{n.name}</th>
               {CAT_IDS.map((c) => { const r = rows.find((x) => x.nb === n.id && x.cat === c)!; const k = `${n.id}|${c}`; const need = c === "prevention_products" ? 1 : FLOOR; return (
                 <td key={c}><button type="button" className={`cel ${!r.ok ? "n" : r.wait >= SMALL ? "w" : ""}`} aria-pressed={sel === k} onClick={() => setSel(k)}><span className="sr">{n.name}, {CATS[c].name}: </span>
@@ -130,7 +130,7 @@ function Supply({ w }: { w: World }) {
       <section className="card pad col">
         <h2>{name}, {CATS[at.cat].name}</h2>
         <div className="xs"><table className="tb"><thead><tr><th>שירות</th><th>מתי</th><th className="hide-m">מפעיל</th><th>תפוסה</th></tr></thead><tbody>
-          {list.map((s) => <tr key={s.id}><td><b>{tpl(s).name}</b></td><td className="num">{s.hour ? `${s.days.map((d) => DOWS[d]).join(" ")} ${s.hour}` : "לפי הזמנה"}</td><td className="hide-m mut">{s.provider}</td><td className="num">{s.opened > w.day ? <Tag tone="blue">נפתח {dm(s.opened)}</Tag> : tpl(s).kind === "product" ? "ללא הגבלה" : `${s.taken}/${tpl(s).cap}`}</td></tr>)}
+          {list.map((s) => <tr key={s.id}><td><b>{tpl(s).name}</b></td><td className="num">{s.hour ? `${s.days.map((d) => DOWS[d]).join(" ")} ${s.hour}` : "לפי הזמנה"}</td><td className="hide-m mut">{s.provider}</td><td className="num">{s.opened > w.day ? <Tag tone="blue">נפתח {dm(s.opened)}</Tag> : tpl(s).kind === "product" ? "ללא הגבלה" : `${s.taken}/${capOf(s)}`}</td></tr>)}
           {miss.map((t) => <tr key={t.key}><td><b>{t.name}</b></td><td colSpan={2} className="mut">לא קיים בשכונה</td><td>{w.asked[`${nb}|${t.key}`] ? <Tag tone="red">{cell(w.asked[`${nb}|${t.key}`]!)} ביקשו</Tag> : <span className="mut">אין ביקוש</span>}</td></tr>)}
         </tbody></table></div>
         {(!at.ok || at.wait >= SMALL) && <div><Btn icon="ArrowLeft" onClick={() => go("state-now")}>להחלטות הפתוחות</Btn></div>}
@@ -219,7 +219,7 @@ function Scale() {
   const big = s.cats.slice().sort((a, b) => b.need - a.need)[0]!;
   return (
     <div className="page">
-      <div><h1>מה צריך כדי להרחיב</h1><p className="mut">מחושב מהצריכה שנמדדה בחמש השכונות. לא מודל נפרד.</p></div>
+      <div><h1>מה צריך כדי להרחיב</h1><p className="mut">מחושב מהצריכה שנמדדה בשכונות הפעילות. לא מודל נפרד.</p></div>
       <div className="two">
         <section className="card pad col" style={{ gap: 18 }}>
           <div className="chips" role="group" aria-label="היקף">{([[16000, "עיר גדולה"], [80000, "מחוז"], [410000, "כל זכאי הסיעוד"]] as const).map(([n, t]) => <button type="button" className="chip" key={n} aria-pressed={people === n} onClick={() => { setP(n); setH(n > 2e5 ? 200 : n > 5e4 ? 60 : 20); }}>{t}</button>)}</div>
@@ -255,7 +255,7 @@ function RulesView({ w }: { w: World }) {
   if (ver !== w.rules.version) { setVer(w.rules.version); setR(w.rules); }
   const dirty = JSON.stringify(r) !== JSON.stringify(w.rules);
   const eff = useCalc((x) => {
-    if (JSON.stringify(r) === JSON.stringify(x.rules)) return null;
+    if (x.agg || JSON.stringify(r) === JSON.stringify(x.rules)) return null;
     const y: World = { ...x, rules: r };
     const ps = x.people.filter((p) => p.nb === "pz");
     let ch = 0;
@@ -279,6 +279,7 @@ function RulesView({ w }: { w: World }) {
           <h2>מה משפיע על הדירוג</h2>
           {W_NAMES.map(([k, n]) => <Range key={k} label={n} v={r.weights[k]} set={(x) => setR({ ...r, weights: { ...r.weights, [k]: x } })} min={0} max={50} step={5} show={pct(r.weights[k] / Math.max(1, tot))} />)}
           <label className="row sp"><span>לדרג לפי התמדה של אנשים עם אותו קושי</span><button type="button" role="switch" className="sw" aria-label="לדרג לפי התמדה של אנשים עם אותו קושי" aria-checked={r.learn} onClick={() => setR({ ...r, learn: !r.learn })} /></label>
+          {dirty && !eff && <div className="ask" style={{ background: "var(--tint)" }}><p>השמירה יוצרת גרסה חדשה, ואפשר לחזור ממנה.</p><div className="row wrap"><Btn v="main" onClick={() => act({ t: "rules", rules: r, label: `עודכנו הכללים, גרסה ${w.rules.version + 1}: ${diffText(w.rules, r)}` })}>לשמור כגרסה {w.rules.version + 1}</Btn><Btn onClick={() => setR(w.rules)}>לבטל</Btn></div></div>}
           {dirty && eff && (
             <div className="ask" style={{ background: "var(--tint)" }} role="status">
               <h3>מה ישתנה אם שומרים</h3>

@@ -1,51 +1,59 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { active, person, svcOf, tpl, trailing } from "./engine/core";
-import { HAIM } from "./engine/sim";
 import type { Action, World } from "./engine/types";
 import { date, DOW, DOWS, dm, MONTHS, num, wd } from "./engine/util";
 import { go, useHash } from "./nav";
-import { act, history, reset, undo, useWorld } from "./store";
+import { act, emit, history, isShared, reset, undo, useCalc, useWorld } from "./store";
+import { enter, leave, net, REMOTE, users } from "./link";
+import { myPid } from "./me";
 import { Citizen } from "./citizen/Citizen";
 import { Companion } from "./companion/Companion";
 import { Show } from "./show/Show";
 import { State } from "./state/State";
 import { Provider } from "./provider/Provider";
-import { Btn, H, Icon, IMG, Sheet } from "./ui/kit";
+import { Manage } from "./manage/Manage";
+import { jobs } from "./engine/ops";
+import { queue } from "./engine/triage";
+import { needs } from "./engine/metrics";
+import { HAIM, RONIT } from "./engine/sim";
+import { HELP } from "./help";
+import { Btn, Icon, Sheet } from "./ui/kit";
 
-const ROLES = [["citizen", "אזרח", "User"], ["companion", "מלווה", "HeartHandshake"], ["state", "מטה", "Landmark"], ["provider", "מפעיל", "ClipboardCheck"]] as const;
+const ROLES = [["manage", "ניהול", "ListChecks"], ["companion", "מלווה", "HeartHandshake"], ["provider", "מפעיל", "ClipboardCheck"], ["citizen", "אזרח", "User"], ["state", "מטה", "Landmark"]] as const;
 
 export function App() {
   const w = useWorld();
   const h = useHash();
   const [role, ...rest] = h.split("-");
   const view = rest.join("-");
-  const [dock, setDock] = useState<Record<string, boolean>>({ companion: true });
+  const [dock, setDock] = useState<Record<string, boolean>>({});
   const [guide, setGuide] = useState(false);
   const n = history().filter((a) => a.t !== "view").length;
   const last = history().filter((a) => a.t !== "view").at(-1);
+  if (REMOTE) return <Online view={view} role={role ?? ""} w={w} />;
   if (role === "start") return <Show />;
   if (!ROLES.some((r) => r[0] === role)) return <Gate w={w} n={n} />;
-  const phone = role !== "citizen" && !!dock[role!];
+  const phone = (role === "companion" || role === "provider") && !!dock[role!];
   return (
     <div className="app">
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>לתוכן</a>
       <header className="top">
         <button type="button" className="brand" onClick={() => go("")}>הסל האישי</button>
         <nav className="roles" aria-label="תפקיד">{ROLES.map(([id, t, ic]) => <button type="button" key={id} aria-current={role === id ? "page" : undefined} onClick={() => go(id)}><Icon n={ic} s={17} />{t}</button>)}</nav>
-        <span className="demo">{n ? "" : "הדגמה, אנשים בדויים"}</span>
+        <span className="demo">{isShared() ? "מסונכרן בין מכשירים" : n ? "" : "כל האנשים בדויים"}</span>
         <span className="sr" role="status">{n ? said(last) : ""}</span>
         <div className="day">
           {n > 0 && <button type="button" className="undo" onClick={undo} aria-label={`לבטל: ${said(last)}`}><span>{said(last)}</span><Icon n="Undo2" s={17} /></button>}
           <span className="dt num">{DOWS[wd(w.day)]} {dm(w.day)}</span>
           <button type="button" onClick={() => act({ t: "tick", days: 1 })}>היום הבא</button>
           <button type="button" className="wkb" onClick={() => act({ t: "tick", days: 7 })}>שבוע</button>
-          <button type="button" className="ic" onClick={() => setGuide(true)} aria-label="המקרה של חיים, שלב אחר שלב"><Icon n="Route" s={18} /></button>
+          <button type="button" className="ic" onClick={() => setGuide(true)} aria-label="נוהל עבודה ועזרה"><Icon n="CircleHelp" s={18} /></button>
         </div>
       </header>
       {last?.t === "tick" && w.last && <News w={w} days={last.days} />}
       <div className="stage">
         <main id="main" tabIndex={-1}>
-          {role === "citizen" ? <CitizenStage w={w} /> : role === "companion" ? <Companion view={view} /> : role === "state" ? <State view={view} /> : <Provider view={view} />}
+          {role === "citizen" ? <CitizenStage w={w} /> : role === "companion" ? <Companion view={view} /> : role === "state" ? <State view={view} /> : role === "manage" ? <Manage view={view} /> : <Provider view={view} />}
         </main>
         {phone && (
           <aside className="side" aria-label="הטלפון של חיים">
@@ -55,14 +63,45 @@ export function App() {
         )}
         {!phone && (role === "companion" || role === "provider") && <button type="button" className="dockb" onClick={() => setDock({ ...dock, [role!]: true })}><Icon n="Smartphone" s={18} />הטלפון של חיים</button>}
       </div>
-      {guide && <Sheet title="המקרה של חיים" onClose={() => setGuide(false)} foot={<Btn icon="RotateCcw" onClick={() => { reset(); setGuide(false); go("citizen"); }}>להתחיל מהתחלה</Btn>}><Guide w={w} close={() => setGuide(false)} /></Sheet>}
+      {guide && <Help role={(role === "manage" ? "ops" : role) as keyof typeof HELP} close={() => setGuide(false)} />}
     </div>
+  );
+}
+/** מול השרת: כל אדם נכנס בשם שלו ורואה רק את סביבת העבודה שלו */
+function Online({ w, view, role }: { w: World; view: string; role: string }) {
+  const [help, setHelp] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { void enter(null, emit).then(() => setReady(true)); }, []);
+  if (!ready) return <main className="gate"><p role="status">נכנסים...</p></main>;
+  if (!net.me || !net.world) return <Login />;
+  const me = net.me;
+  const v = role === (me.role === "ops" ? "manage" : me.role) ? view : "";
+  return (
+    <div className="app">
+      <header className="top">
+        <span className="brand" style={{ display: "grid", placeItems: "center" }}>הסל האישי</span>
+        <span className="demo" role="status" style={{ display: "inline" }}>{net.error || (net.waiting ? "שומר..." : net.demo ? "נתוני הדגמה" : "")}</span>
+        <div className="day"><span className="dt num">{DOWS[wd(w.day)]} {dm(w.day)}</span><button type="button" className="ic" onClick={() => setHelp(true)} aria-label="נוהל עבודה ועזרה"><Icon n="CircleHelp" s={18} /></button><button type="button" onClick={() => void leave(emit)}>יציאה, {me.name}</button></div>
+      </header>
+      <div className="stage"><main id="main" tabIndex={-1}>
+        {me.role === "citizen" ? <div className="cst"><div className="phone"><Citizen pid={myPid()} /></div></div> : me.role === "companion" ? <Companion view={v} /> : me.role === "provider" ? <Provider view={v} /> : me.role === "ops" ? <Manage view={v} /> : <State view={v} />}
+      </main></div>
+      {help && <Help role={me.role} close={() => setHelp(false)} />}
+    </div>
+  );
+}
+function Login() {
+  const [xs, setXs] = useState<{ id: string; name: string; role: string }[]>([]);
+  useEffect(() => { void users().then(setXs).catch(() => {}); }, []);
+  return (
+    <main className="gate"><div className="in"><div><h1>הסל האישי</h1><p>{xs.length ? "כניסה לסביבת הבדיקה" : "הכניסה דרך ההזדהות הארגונית"}</p></div>
+      <ul className="enter">{xs.map((u) => <li key={u.id}><button type="button" onClick={() => void enter(u.id, emit)}><span className="t"><b>{u.name}</b><span>{HELP[u.role as keyof typeof HELP].name}</span></span><Icon n="ChevronLeft" /></button></li>)}</ul></div></main>
   );
 }
 function said(a?: Action): string {
   if (!a) return "";
   if (a.t === "tick") return a.days === 1 ? "עבר יום" : "עבר שבוע";
-  const m: Partial<Record<Action["t"], string>> = { enroll: "ההרשמה נשמרה", leave: "היציאה נשמרה", cancel: "הביטול נשמר", answer: "התשובה נשמרה", callback: "בקשת השיחה נשלחה", goals: "העדכון נשמר", family: "ההרשאה עודכנה", noanswer: "הניסיון נרשם", talk: "השיחה נשמרה", dismiss: "ההמלצה ירדה", guide: "המסלול המודרך", asked: "הבקשה נספרה", propose: "ההצעה נשלחה", roll: "הנוכחות נשלחה", decide: "ההחלטה נרשמה", rules: "הכללים עודכנו" };
+  const m: Partial<Record<Action["t"], string>> = { enroll: "ההרשמה נשמרה", leave: "היציאה נשמרה", cancel: "הביטול נשמר", answer: "התשובה נשמרה", callback: "בקשת השיחה נשלחה", goals: "העדכון נשמר", family: "ההרשאה עודכנה", noanswer: "הניסיון נרשם", talk: "השיחה נשמרה", dismiss: "ההמלצה ירדה", guide: "המסלול המודרך", asked: "הבקשה נספרה", propose: "ההצעה נשלחה", roll: "הנוכחות נשלחה", decide: "ההחלטה נרשמה", rules: "הכללים עודכנו", hospital: "העדכון נשמר", import: "הקובץ נקלט", assign: "השיבוץ נשמר", compadd: "המלווה נוספה", away: "ההחלפה הופעלה", back: "חזרה לעבודה", prov: "המפעיל נוסף", provdoc: "המסמך עודכן", svcadd: "הקבוצה נוספה", svcset: "הקבוצה עודכנה", nag: "התזכורת נשלחה", pay: "התשלום אושר", nbadd: "ההקמה נפתחה", nbcheck: "התנאי עודכן", nbopen: "השכונה נפתחה", welcome: "ההיכרות נשמרה", measure: "המדידה נשמרה" };
   return m[a.t] ?? "נשמר";
 }
 function News({ w, days }: { w: World; days: number }) {
@@ -116,17 +155,35 @@ function CitizenStage({ w }: { w: World }) {
   );
 }
 
+function Help({ role, close }: { role: keyof typeof HELP; close: () => void }) {
+  const h = HELP[role];
+  return (
+    <Sheet title={`נוהל עבודה: ${h.name}`} onClose={close}>
+      <div className="col" style={{ gap: 20 }}>
+        {([["כל יום", h.day], ["כל שבוע", h.week]] as const).map(([t, xs]) => <section key={t} className="col" style={{ gap: 6 }}><h3>{t}</h3><ul className="facts">{xs.map((x) => <li key={x}><Icon n="Check" s={18} /><span>{x}</span></li>)}</ul></section>)}
+        <section className="col" style={{ gap: 6 }}><h3>מה עושים אם</h3><dl>{h.ifs.map(([q, a]) => <div key={q} style={{ padding: "10px 0", borderTop: "1px solid var(--line)" }}><dt><b>{q}</b></dt><dd className="mut">{a}</dd></div>)}</dl></section>
+      </div>
+    </Sheet>
+  );
+}
+
+/** כניסה לפי תפקיד. כל שורה אומרת מה מחכה שם עכשיו */
 function Gate({ w, n }: { w: World; n: number }) {
   const d = date(w.day);
-  const cs: [string, string, string, string][] = [["citizen", "חיים כ., 78", "זכאי. בוחר, מאשר, אומר מה קשה.", "home"], ["companion", "רונית", "מלווה 76 אנשים בפסגת זאב.", "phone"], ["state", "מטה התוכנית", "מחליט איפה לפתוח, מה לתקן, איך להרחיב.", "gym"]];
-  const cnt = w.people.filter((p) => p.comp === "pz-c0").length;
+  const c = useCalc((x) => ({ ops: jobs(x).filter((j) => j.when === 0 && j.sent === undefined).length, comp: queue(x, RONIT).filter((i) => i.due <= x.day).length, st: needs(x).length, ses: x.services.filter((s) => s.nb === "pz" && !s.status && s.opened <= x.day && s.days.includes(wd(x.day))).length }));
+  const xs: [string, string, string, string, string][] = [
+    ["manage", "ניהול ותפעול", "רכזי שכונות. קליטה, צוות, מפעילים, תשלומים, הקמה.", "ListChecks", `${c.ops} דברים להיום`],
+    ["companion", "מלווה", "רונית, פסגת זאב. למי להתקשר היום ומה להציע.", "HeartHandshake", `${c.comp} פניות להיום`],
+    ["provider", "מפעיל שירות", "נוכחות ותשלום, בלי מידע אישי.", "ClipboardCheck", `${c.ses} מפגשים היום`],
+    ["citizen", "אזרח", "חיים, 78. בוחר, מאשר, אומר מה קשה.", "User", ""],
+    ["state", "מטה", "איפה חסר, מה עובד, איך מרחיבים.", "Landmark", c.st ? `${c.st} החלטות פתוחות` : ""],
+  ];
   return (
     <main className="gate">
       <div className="in">
-        <div><h1>הסל האישי</h1><p>מי נכנס?</p></div>
-        <button type="button" className="tour" onClick={() => go("start")}><Icon n="Play" s={24} /><span><b>לבנות לחיים שבוע</b>מסלול מודרך, דקה וחצי</span></button>
-        <ul>{cs.map(([id, t, s, im]) => <li key={id}><button type="button" onClick={() => go(id)}><img className="pic" src={im === "home" ? H.face : im === "phone" ? H.ronit : IMG[im]} alt="" /><span className="t"><b>{t}</b><span>{s.replace("76", String(cnt))}</span></span></button></li>)}</ul>
-        <div className="more"><button type="button" onClick={() => go("provider")}>כניסת מפעיל שירות</button>{n > 0 && <button type="button" onClick={reset}>לאפס את ההדגמה</button>}<span>יום {DOW[wd(w.day)]}, {d.getUTCDate()} ב{MONTHS[d.getUTCMonth()]}. סביבת הדגמה, כל האנשים והנתונים בדויים.</span></div>
+        <div><h1>הסל האישי</h1><p>יום {DOW[wd(w.day)]}, {d.getUTCDate()} ב{MONTHS[d.getUTCMonth()]}</p></div>
+        <ul className="enter">{xs.map(([id, t, s, ic, k]) => <li key={id}><button type="button" onClick={() => go(id)}><span className="ji"><Icon n={ic} s={24} /></span><span className="t"><b>{t}</b><span>{s}</span></span>{k && <span className="k num">{k}</span>}<Icon n="ChevronLeft" /></button></li>)}</ul>
+        <div className="more"><button type="button" onClick={() => go("start")}>היכרות מודרכת, דקה וחצי</button>{n > 0 && <button type="button" onClick={reset}>לאפס את הנתונים</button>}<span>כל האנשים, המפעילים והנתונים כאן בדויים.</span></div>
       </div>
     </main>
   );

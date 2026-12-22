@@ -6,6 +6,9 @@ import { clamp, monthEnd, monthStart, sum, wd } from "./util";
 export const pts = (t: Template) => Math.round(t.price * (1 - (COPAY[t.tier] ?? 0)));
 export const extra = (t: Template) => t.price - pts(t);
 export const tpl = (s: Service) => T[s.tpl]!;
+export const capOf = (s: Service) => s.cap ?? T[s.tpl]!.cap;
+/** השירות עובד היום: נפתח, ולא הוקפא או נסגר */
+export const runs = (w: World, s: Service) => !s.status && s.opened <= w.day;
 const index = new WeakMap<World, { n: number; m: Map<string, Service> }>();
 export function svcOf(w: World, id: string): Service {
   let x = index.get(w);
@@ -19,6 +22,7 @@ export const active = (p: Person) => p.enr.filter((e) => e.status === "active");
 /** ימי המפגשים של שירות בין from (כולל) ל-to (לא כולל) */
 export function sessions(s: Service, from: number, to: number): number[] {
   const out: number[] = [];
+  if (s.status) return out;
   for (let d = Math.max(from, s.opened); d < to; d++) if (s.days.includes(wd(d))) out.push(d);
   return out;
 }
@@ -37,7 +41,7 @@ export function wallet(w: World, p: Person): Wallet {
   let used = 0;
   for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= a; i--) used += p.led[i]![1];
   let held = 0;
-  for (const e of active(p)) {
+  for (const e of p.hospital === undefined ? active(p) : []) {
     const s = svcOf(w, e.svc);
     if (tpl(s).kind === "product") continue;
     held += sessions(s, Math.max(w.day, e.start), b).filter((d) => !recorded(e, d)).length * pts(tpl(s));
@@ -70,10 +74,11 @@ export function clash(w: World, p: Person, s: Service, ignore?: string): Service
   return null;
 }
 
-export type Block = { code: "same" | "move" | "clash" | "points" | "month" | "full"; text: string; other?: string };
+export type Block = { code: "closed" | "same" | "move" | "clash" | "points" | "month" | "full"; text: string; other?: string };
 /** מה מונע הרשמה, אם משהו מונע. "full" אינו חסימה: אפשר להיכנס להמתנה. */
 export function check(w: World, p: Person, s: Service, ignore?: string): Block | null {
   const t = tpl(s);
+  if (s.status) return { code: "closed", text: s.status === "closed" ? "השירות נסגר" : "השירות לא פעיל כרגע" };
   if (p.enr.some((e) => e.id !== ignore && e.svc === s.id && (e.status === "active" || e.status === "wait"))) return { code: "same", text: "כבר בסל" };
   if (p.mobility === "home" && !["home", "remote", "product"].includes(t.kind) && t.key !== "talk") return { code: "move", text: "השירות מתקיים מחוץ לבית" };
   if (p.mobility === "walker" && !t.walker) return { code: "move", text: "לא מתאים להליכון" };
@@ -86,7 +91,7 @@ export function check(w: World, p: Person, s: Service, ignore?: string): Block |
   if (need > wa.free + back) return { code: "points", text: `חסרות ${need - wa.free - back} נקודות החודש` };
   const month = sum(active(p).filter((e) => e.id !== ignore), (e) => (tpl(svcOf(w, e.svc)).kind === "product" ? 0 : perMonth(svcOf(w, e.svc))));
   if (t.kind !== "product" && month + perMonth(s) > WALLET) return { code: "month", text: "בחודש מלא זה עובר את הסל" };
-  if (s.taken >= t.cap) return { code: "full", text: "הקבוצה מלאה" };
+  if (s.taken >= capOf(s)) return { code: "full", text: "הקבוצה מלאה" };
   return null;
 }
 const costHeld = (w: World, e: Enrollment) => {
@@ -144,7 +149,7 @@ export function util30(w: World, p: Person) {
   return u / WALLET;
 }
 export const came = (p: Person, from: number, to: number) => sum(p.enr, (e) => e.att.filter((a) => a[1] === "came" && a[0] >= from && a[0] < to).length);
-export const full = (p: Person) => `${p.first} ${p.last}׳`;
+export const full = (p: Pick<Person, "first" | "last">) => (p.last.length === 1 ? `${p.first} ${p.last}׳` : `${p.first} ${p.last}`.trim() || "ללא פרטים");
 export const say = (p: Person, m: string, f: string) => (p.g === "m" ? m : f);
 export const nextOf = (w: World, e: Enrollment, from = w.day) => {
   const s = svcOf(w, e.svc);
@@ -156,3 +161,11 @@ export function detect(text: string): BarrierId[] {
   const x = ` ${text.replace(/[.,!?;:"]/g, " ")} `;
   return (Object.keys(BARRIERS) as BarrierId[]).filter((b) => BARRIERS[b].words.some((v) => x.includes(v)));
 }
+
+/** מי מטפלת באדם היום: המלווה שלו, או המחליפה שלה בזמן היעדרות */
+export const compNow = (w: World, p: Person): string => {
+  const c = w.comps.find((x) => x.id === p.comp);
+  return c?.away && c.away.until >= w.day ? c.away.cover : p.comp;
+};
+/** שכונות שכבר עובדות */
+export const live = (w: World) => w.nbs.filter((n) => !n.setup);

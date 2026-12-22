@@ -1,6 +1,6 @@
 // מנוע ההתאמה: חמש שכבות עם משקלות גלויים, סינון קשיח לפני הדירוג, וסיבה לכל המלצה.
 import { BARRIERS, GOALS, TPL } from "./data";
-import { check, hits, say, svcOf, tpl, type Block } from "./core";
+import { check, hits, runs, say, svcOf, tpl, type Block } from "./core";
 import type { BarrierId, Person, Service, World } from "./types";
 import { pct } from "./util";
 
@@ -24,9 +24,16 @@ export interface Kept {
   n: number;
   kept: number;
 }
+/** כל ההתמדות במערכת, לשליחה מהשרת במקום התיקים עצמם */
+export function keptAll(w: World): Record<string, Kept> {
+  kept(w, "");
+  return Object.fromEntries(cache!.m);
+}
 let cache: { w: World; day: number; m: Map<string, Kept> } | null = null;
 /** התמדה: מתוך מי שהתחילו לפני שמונה שבועות ומעלה, כמה עדיין הגיעו אחרי שמונה שבועות. */
 export function kept(w: World, key: string, b?: BarrierId | null): Kept {
+  const sent = w.agg?.kept as Record<string, Kept> | undefined;
+  if (sent) return sent[b ? `${key}|${b}` : key] ?? { n: 0, kept: 0 };
   if (!cache || cache.w !== w || cache.day !== w.day) {
     const m = new Map<string, Kept>();
     const add = (k: string, ok: boolean) => {
@@ -95,7 +102,7 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
 export function ranked(w: World, p: Person, light = false): Match[] {
   const have = new Set(p.enr.filter((e) => e.status !== "ended").map((e) => svcOf(w, e.svc).tpl));
   return w.services
-    .filter((s) => s.nb === p.nb && s.opened <= w.day && !have.has(s.tpl) && !p.dismissed[s.tpl])
+    .filter((s) => s.nb === p.nb && runs(w, s) && !have.has(s.tpl) && !p.dismissed[s.tpl])
     .map((s) => match(w, p, s, light))
     .filter((m) => m.block?.code !== "move" && m.block?.code !== "same")
     .sort((a, b) => b.score - a.score);

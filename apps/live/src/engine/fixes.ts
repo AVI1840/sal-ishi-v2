@@ -1,6 +1,6 @@
 // מה אפשר לעשות: פתרונות אמיתיים לכל קושי, מתוך מה שיש בשכונה ונכנס לסל.
 import { BARRIERS } from "./data";
-import { check, hits, open, svcOf, tpl } from "./core";
+import { check, hits, open, runs, svcOf, tpl } from "./core";
 import { kept, match } from "./match";
 import { buddies } from "./sim";
 import type { BarrierId, Enrollment, Fix, Person, Service, World } from "./types";
@@ -24,7 +24,7 @@ export function options(w: World, p: Person, e: Enrollment | undefined, bs: Barr
   const cur = e ? svcOf(w, e.svc) : undefined;
   const all = new Set([...open(p), ...bs]);
   const fake: Person = { ...p, barriers: [...all].map((id) => ({ id, since: w.day })) };
-  const near = w.services.filter((s) => s.nb === p.nb && s.opened <= w.day && s.id !== cur?.id && !p.dismissed[s.tpl]);
+  const near = w.services.filter((s) => s.nb === p.nb && runs(w, s) && s.id !== cur?.id && !p.dismissed[s.tpl]);
   const usable = near
     .filter((s) => !check(w, p, s, e?.id))
     .filter((s) => !p.enr.some((x) => x.id !== e?.id && x.status === "active" && tpl(svcOf(w, x.svc)).key === s.tpl))

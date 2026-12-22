@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { came, check, full, hits, lastCame, nextOf, open, perMonth, person, say, svcOf, tpl, trailing, util30, wallet } from "../engine/core";
+import { came, capOf, check, compNow, full, hits, lastCame, nextOf, open, perMonth, person, runs, say, svcOf, tpl, trailing, util30, wallet } from "../engine/core";
 import { BARRIERS, CATS, CAT_IDS, GOALS } from "../engine/data";
 import { ranked } from "../engine/match";
-import { RONIT, when } from "../engine/sim";
+import { when } from "../engine/sim";
+import { myComp } from "../me";
 import { flag, queue, REASON, type Item } from "../engine/triage";
 import type { Person, World } from "../engine/types";
 import { ago, dm, DOWS, pct, rel } from "../engine/util";
@@ -16,12 +17,12 @@ const DAILY = 8;
 export function Companion({ view }: { view: string }) {
   const w = useWorld();
   const [v, id] = view.split("_") as [string, string | undefined];
-  const q = useCalc((x) => queue(x, RONIT));
-  const me = w.comps.find((c) => c.id === RONIT)!;
-  const mine = w.people.filter((p) => p.comp === RONIT);
+  const q = useCalc((x) => queue(x, myComp()));
+  const me = w.comps.find((c) => c.id === myComp()) ?? { id: "", name: "מלווה", nb: "" };
+  const mine = w.people.filter((p) => compNow(w, p) === myComp());
   return (
     <Shell
-      base="companion" cur={v || "today"} who={{ name: me.name, role: "מלווה, פסגת זאב", first: me.name, last: "" }}
+      base="companion" cur={v || "today"} who={{ name: me.name, role: `מלווה, ${w.nbs.find((n) => n.id === me.nb)?.name ?? ""}`, first: me.name, last: "" }}
       items={[["today", "היום", "ListChecks", q.filter((i) => i.due <= w.day).length || undefined], ["people", "האנשים שלי", "Users"], ["services", "שירותים בשכונה", "Store"]]}
       foot={`${mine.length} אנשים בליווי. התקן: עד ${w.rules.caseload}.`}
     >
@@ -34,8 +35,8 @@ function Today({ w, q, id }: { w: World; q: Item[]; id?: string }) {
   const first = q.slice(0, DAILY);
   const rest = q.slice(DAILY);
   const [all, setAll] = useState(false);
-  const done = w.people.filter((p) => p.comp === RONIT && p.handled === w.day);
-  const tried = w.people.filter((p) => p.comp === RONIT && p.snooze !== undefined && p.snooze > w.day && p.handled !== w.day);
+  const done = w.people.filter((p) => compNow(w, p) === myComp() && p.handled === w.day);
+  const tried = w.people.filter((p) => compNow(w, p) === myComp() && p.snooze !== undefined && p.snooze > w.day && p.handled !== w.day);
   const wide = typeof innerWidth === "number" && innerWidth > 1000;
   const sel = id ?? (wide ? first[0]?.p.id : undefined);
   const late = q.filter((i) => i.due < w.day).length;
@@ -86,7 +87,7 @@ type F = "all" | "flag" | "low" | "none" | "phone";
 function People({ w, id }: { w: World; id?: string }) {
   const [t, setT] = useState("");
   const [f, setF] = useState<F>("all");
-  const rows = useCalc((x) => x.people.filter((p) => p.comp === RONIT).map((p) => ({ p, it: flag(x, p), u: util30(x, p), last: lastCame(p), wa: wallet(x, p), n: p.enr.filter((e) => e.status === "active").length })).sort((a, b) => a.p.first.localeCompare(b.p.first, "he")));
+  const rows = useCalc((x) => x.people.filter((p) => compNow(x, p) === myComp()).map((p) => ({ p, it: flag(x, p), u: util30(x, p), last: lastCame(p), wa: wallet(x, p), n: p.enr.filter((e) => e.status === "active").length })).sort((a, b) => a.p.first.localeCompare(b.p.first, "he")));
   if (id) return <section className="case" tabIndex={0} aria-label="התיק"><Case key={id} w={w} pid={id} back={() => go("companion-people")} /></section>;
   const xs = rows.filter((r) => (!t || full(r.p).includes(t.trim())) && (f === "all" || (f === "flag" && r.it) || (f === "low" && r.u < w.rules.redFlag && w.day - r.p.joined > 35) || (f === "none" && !r.n) || (f === "phone" && r.p.channel === "phone")));
   const fs: [F, string][] = [["all", "כולם"], ["flag", "עם פנייה פתוחה"], ["low", `מימוש מתחת ל-${pct(w.rules.redFlag)}`], ["none", "בלי שירות פעיל"], ["phone", "בלי אפליקציה"]];
@@ -124,21 +125,21 @@ function People({ w, id }: { w: World; id?: string }) {
 function Services({ w }: { w: World }) {
   const [sel, setSel] = useState<string | null>(null);
   const [free, setFree] = useState(false);
-  const xs = w.services.filter((s) => s.nb === "pz" && tpl(s).kind !== "product");
+  const xs = w.services.filter((s) => s.nb === w.comps.find((c) => c.id === myComp())?.nb && s.status !== "closed" && tpl(s).kind !== "product");
   const wait = (id: string) => w.people.reduce((a, p) => a + p.enr.filter((e) => e.svc === id && e.status === "wait").length, 0);
   return (
     <div className="page">
       <div className="row sp wrap"><div><h1>שירותים בפסגת זאב</h1><p className="mut">מקום פנוי הוא הזדמנות. לחיצה על שירות מראה למי מהאנשים שלך הוא מתאים.</p></div>
         <button type="button" className="chip" aria-pressed={free} onClick={() => setFree(!free)}>רק עם מקום פנוי</button></div>
       {CAT_IDS.filter((c) => c !== "prevention_products").map((c) => {
-        const ys = xs.filter((s) => tpl(s).cat === c && (!free || (s.taken < tpl(s).cap && s.opened <= w.day)));
+        const ys = xs.filter((s) => tpl(s).cat === c && (!free || (s.taken < capOf(s) && runs(w, s))));
         return ys.length ? (
           <section key={c} className="col">
             <h2 style={{ color: CATS[c].c }}>{CATS[c].name}</h2>
             <div className="card xs">
               <table className="tb">
                 <thead><tr><th style={{ width: "34%" }}>שירות</th><th>מתי</th><th className="hide-m">מפעיל</th><th>מקומות</th></tr></thead>
-                <tbody>{ys.map((s) => { const n = tpl(s).cap - s.taken; const wt = wait(s.id); return (
+                <tbody>{ys.map((s) => { const n = capOf(s) - s.taken; const wt = wait(s.id); return (
                   <tr key={s.id}>
                     <td><button type="button" className="lnk" onClick={() => setSel(s.id)}>{tpl(s).name}</button></td>
                     <td className="num">{s.days.map((d) => DOWS[d]).join(" ")} {s.hour}</td>
@@ -157,7 +158,7 @@ function Services({ w }: { w: World }) {
 function Fits({ w, id, close }: { w: World; id: string; close: () => void }) {
   const s = svcOf(w, id);
   const t = tpl(s);
-  const xs = useMemo(() => w.people.filter((p) => p.comp === RONIT && !p.dismissed[s.tpl] && !p.enr.some((e) => e.status !== "ended" && svcOf(w, e.svc).tpl === s.tpl) && !["points", "month", "clash", "move"].includes(check(w, p, s)?.code ?? "")).map((p) => ({ p, m: ranked(w, p).findIndex((m) => m.s.id === id), u: util30(w, p) })).filter((x) => x.m >= 0 && x.m < 6).sort((a, b) => a.m - b.m || a.u - b.u).slice(0, 8), [w.day, id]);
+  const xs = useMemo(() => w.people.filter((p) => compNow(w, p) === myComp() && !p.dismissed[s.tpl] && !p.enr.some((e) => e.status !== "ended" && svcOf(w, e.svc).tpl === s.tpl) && !["points", "month", "clash", "move"].includes(check(w, p, s)?.code ?? "")).map((p) => ({ p, m: ranked(w, p).findIndex((m) => m.s.id === id), u: util30(w, p) })).filter((x) => x.m >= 0 && x.m < 6).sort((a, b) => a.m - b.m || a.u - b.u).slice(0, 8), [w.day, id]);
   return (
     <Sheet title={t.name} onClose={close}>
       <div className="col">

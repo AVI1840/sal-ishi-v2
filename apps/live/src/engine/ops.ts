@@ -1,0 +1,431 @@
+// התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
+import { CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
+import { active, capOf, compNow, live, recorded, runs, sessions, svcOf, tpl } from "./core";
+import { byNb, scale, supply } from "./metrics";
+import { flag, REASON, workdays } from "./triage";
+import type { Action, Cat, Companion, DocId, Enrollment, Neighborhood, Person, Provider, Service, World } from "./types";
+import { DOW, dm, hash, monthEnd, monthName, monthStart, num, pct, rel, wd } from "./util";
+
+export const DOCS: Record<DocId, { name: string; why: string }> = {
+  agreement: { name: "הסכם", why: "בלי הסכם אין בסיס לתשלום" },
+  insurance: { name: "ביטוח", why: "אחריות כלפי משתתפים" },
+  staff: { name: "אישורי צוות", why: "כשירות ומהימנות של מי שפוגש את האנשים" },
+  access: { name: "נגישות", why: "המקום מתאים להליכון ולכיסא גלגלים" },
+  training: { name: "הדרכה", why: "יודעים לדווח נוכחות ולזהות סימני מצוקה" },
+};
+export const DOC_IDS = Object.keys(DOCS) as DocId[];
+/** כמה ימים לפני פקיעה מתחילים להתריע */
+export const DOC_WARN = 30;
+/** קבוצה נחשבת חצי ריקה מתחת לתפוסה הזאת, אחרי שהייתה לה תקופת התבססות */
+export const LOW_FILL = 0.35;
+
+export type DocState = "ok" | "soon" | "bad";
+export const docState = (w: World, p: Provider, d: DocId): DocState => {
+  const u = p.docs[d];
+  return u === undefined || u < w.day ? "bad" : u <= w.day + DOC_WARN ? "soon" : "ok";
+};
+export const ready = (w: World, p: Provider) => DOC_IDS.every((d) => docState(w, p, d) !== "bad");
+export const provOf = (w: World, name: string) => w.ops.prov.find((p) => p.name === name);
+
+/** מפגשים שהתקיימו לפי הלוח, יש בהם רשומים, ואין עליהם דיווח */
+export interface Gap {
+  key: string;
+  s: Service;
+  day: number;
+  n: number;
+}
+export function gaps(w: World, from = w.day - 7, to = w.day): Gap[] {
+  const by = roster(w);
+  const out: Gap[] = [];
+  for (const s of w.services) {
+    if (!runs(w, s) || !s.hour) continue;
+    for (const d of sessions(s, from, to)) {
+      const xs = (by.get(s.id) ?? []).filter((x) => x.e.start <= d && x.p.hospital === undefined);
+      if (xs.length && !xs.some((x) => x.e.att.some((a) => a[0] === d && a[1] !== "cancelled"))) out.push({ key: `gap|${s.id}|${d}`, s, day: d, n: xs.filter((x) => !recorded(x.e, d)).length });
+    }
+  }
+  return out.filter((g) => g.n > 0);
+}
+export function roster(w: World) {
+  const by = new Map<string, { p: Person; e: Enrollment }[]>();
+  for (const p of w.people) for (const e of p.enr) if (e.status === "active") (by.get(e.svc) ?? by.set(e.svc, []).get(e.svc)!).push({ p, e });
+  return by;
+}
+
+export interface Load {
+  c: Companion;
+  n: number;
+  /** משקל לפי רמת סיעוד: רמה 3 דורשת בערך פי אחת וחצי זמן. הנחת עבודה, ניתנת לשינוי */
+  weight: number;
+  late: number;
+  open: number;
+  fresh: number;
+  low: number;
+}
+const LEVEL_W = { 1: 0.85, 2: 1, 3: 1.45 };
+export function team(w: World, nb?: string): Load[] {
+  const m = new Map<string, Load>(w.comps.filter((c) => !nb || c.nb === nb).map((c) => [c.id, { c, n: 0, weight: 0, late: 0, open: 0, fresh: 0, low: 0 }]));
+  for (const p of w.people) {
+    const own = m.get(p.comp);
+    const x = m.get(compNow(w, p));
+    if (own) {
+      own.n++;
+      own.weight += LEVEL_W[p.level];
+      if (!p.goals.length) own.fresh++;
+    }
+    const f = x && flag(w, p);
+    if (!x || !f) continue;
+    if (f.due <= w.day && REASON[f.r].tone !== "blue") x.open++;
+    if (f.due < w.day && REASON[f.r].tone !== "blue") x.late++;
+  }
+  return [...m.values()];
+}
+export const unassigned = (w: World, nb?: string) => w.people.filter((p) => !p.comp && (!nb || p.nb === nb));
+
+/** שיבוץ: כל אדם למלווה עם העומס המשוקלל הנמוך ביותר, קודם מי שדוברת את השפה ומי שלא בהיעדרות */
+export function spread(w: World, people: Person[], only?: string[]): [string, string][] {
+  const t = team(w).filter((x) => !x.c.away && (!only || only.includes(x.c.id)));
+  const out: [string, string][] = [];
+  for (const p of [...people].sort((a, b) => b.level - a.level)) {
+    const xs = t.filter((x) => x.c.nb === p.nb);
+    const x = xs.sort((a, b) => a.weight - b.weight)[0];
+    if (!x) continue;
+    x.weight += LEVEL_W[p.level];
+    x.n++;
+    out.push([p.id, x.c.id]);
+  }
+  return out;
+}
+/** מי עדיף להעביר ממלווה עמוסה: מי שהקשר איתו הכי חדש ואין לו פנייה פתוחה */
+export function movable(w: World, comp: string, k: number): Person[] {
+  return w.people.filter((p) => p.comp === comp && !flag(w, p)).sort((a, b) => b.joined - a.joined).slice(0, k);
+}
+
+export interface PayRow {
+  prov: string;
+  month: number;
+  sessions: number;
+  came: number;
+  missed: number;
+  sum: number;
+  gaps: number;
+  noDocs: boolean;
+  paid?: { sum: number; day: number; by: string };
+  lines: { s: Service; sessions: number; came: number; missed: number; sum: number; gaps: number }[];
+}
+/** תשלום לפי נוכחות. מפגש בלי דיווח לא משולם, ומופיע כחריג עד שמדווחים */
+export function payments(w: World, month: number, nb?: string): PayRow[] {
+  const to = Math.min(monthEnd(month), w.day);
+  const m = new Map<string, PayRow["lines"][number]>();
+  const xs = w.services.filter((s) => (!nb || s.nb === nb) && s.opened < to && s.status !== "draft");
+  for (const s of xs) m.set(s.id, { s, sessions: 0, came: 0, missed: 0, sum: 0, gaps: 0 });
+  const held = new Map<string, Set<number>>();
+  for (const p of w.people) {
+    const own = new Map<string, string>();
+    for (const e of p.enr) {
+      own.set(e.id, e.svc);
+      const l = m.get(e.svc);
+      if (!l) continue;
+      for (const [d, k] of e.att) if (d >= month && d < to) {
+        if (k === "came") l.came++;
+        else if (k === "missed") l.missed++;
+        if (k === "came" || k === "missed") (held.get(e.svc) ?? held.set(e.svc, new Set()).get(e.svc)!).add(d);
+      }
+    }
+    for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= month; i--) { const l = p.led[i]!; const x = l[0] < to ? m.get(own.get(l[2]) ?? "") : undefined; if (x) x.sum += l[1]; }
+  }
+  for (const [id, d] of held) m.get(id)!.sessions = d.size;
+  for (const g of gaps(w, month, to)) { const l = m.get(g.s.id); if (l) l.gaps++; }
+  const out = new Map<string, PayRow>();
+  for (const l of m.values()) {
+    const prov = l.s.provider;
+    const r = out.get(prov) ?? { prov, month, sessions: 0, came: 0, missed: 0, sum: 0, gaps: 0, noDocs: false, lines: [], paid: w.ops.pay[`${month}|${prov}`] };
+    r.sessions += l.sessions; r.came += l.came; r.missed += l.missed; r.sum += l.sum; r.gaps += l.gaps;
+    if (l.came || l.gaps || l.sum) r.lines.push(l);
+    out.set(prov, r);
+  }
+  for (const r of out.values()) { const p = provOf(w, r.prov); r.noDocs = !p || docState(w, p, "agreement") === "bad"; }
+  return [...out.values()].filter((r) => r.lines.length).sort((a, b) => b.sum - a.sum);
+}
+export const payBlock = (r: PayRow, closed: boolean) => (r.paid ? "" : !closed ? "החודש עוד פתוח" : r.gaps ? `חסר דיווח על ${r.gaps === 1 ? "מפגש אחד" : `${r.gaps} מפגשים`}` : r.noDocs ? "ההסכם לא בתוקף" : "");
+
+export interface Fill {
+  s: Service;
+  fill: number;
+  wait: number;
+  rep: number;
+  off: number;
+}
+export function groups(w: World, nb?: string): Fill[] {
+  const wait = new Map<string, number>();
+  const held = new Map<string, Set<number>>();
+  const off = new Map<string, Set<number>>();
+  for (const p of w.people) for (const e of p.enr) {
+    if (e.status === "wait") wait.set(e.svc, (wait.get(e.svc) ?? 0) + 1);
+    for (let i = e.att.length - 1; i >= 0 && e.att[i]![0] >= w.day - 28; i--) {
+      const [d, k] = e.att[i]!;
+      if (k === "cancelled") continue;
+      const m = k === "provider" ? off : held;
+      (m.get(e.svc) ?? m.set(e.svc, new Set()).get(e.svc)!).add(d);
+    }
+  }
+  const g = new Map<string, number>();
+  for (const x of gaps(w, w.day - 28)) g.set(x.s.id, (g.get(x.s.id) ?? 0) + 1);
+  return w.services.filter((s) => (!nb || s.nb === nb) && s.status !== "closed").map((s) => {
+    const h = held.get(s.id)?.size ?? 0, o = off.get(s.id)?.size ?? 0, x = g.get(s.id) ?? 0;
+    return { s, fill: tpl(s).kind === "product" ? 1 : s.taken / capOf(s), wait: wait.get(s.id) ?? 0, rep: h + o + x ? (h + o) / (h + o + x) : 1, off: h + o ? o / (h + o) : 0 };
+  });
+}
+
+/** תוכנית לשכונה חדשה, מאותו חישוב של מסך ההרחבה */
+export function plan(w: World, n: number, opens: number) {
+  const s = scale(w, { people: n, ratio: w.rules.caseload, util: w.rules.target, hire: 1 });
+  return { comps: s.comps, cats: s.cats.map((c) => ({ c: c.c, need: Math.max(FLOOR, c.need) })), cost: s.cost.used + s.cost.companion + s.cost.community + s.cost.overhead, weeks: Math.max(0, Math.round((opens - w.day) / 7)) };
+}
+export interface Gate {
+  k: string;
+  name: string;
+  owner: string;
+  /** כמה ימים לפני הפתיחה זה צריך להיות סגור */
+  before: number;
+  done: boolean;
+  now: string;
+  go?: string;
+  manual?: boolean;
+}
+/** התנאים לפתיחת שכונה. מה שאפשר לחשב, מחושב. השאר מאושר בידי בעל התפקיד ונרשם. */
+export function gates(w: World, nb: Neighborhood): Gate[] {
+  const pl = plan(w, nb.n, nb.setup?.opens ?? w.day);
+  const comps = w.comps.filter((c) => c.nb === nb.id).length;
+  const ss = w.services.filter((s) => s.nb === nb.id && s.status !== "closed");
+  const kinds = (c: Cat) => new Set(ss.filter((s) => tpl(s).cat === c).map((s) => s.tpl)).size;
+  const miss = CAT_IDS.filter((c) => kinds(c) < (c === "prevention_products" ? 1 : FLOOR));
+  const names = [...new Set(ss.map((s) => s.provider))];
+  const bad = names.filter((x) => { const p = provOf(w, x); return !p || !ready(w, p); });
+  const ps = w.people.filter((p) => p.nb === nb.id);
+  const free = ps.filter((p) => !p.comp).length;
+  const c = nb.setup?.checks ?? {};
+  const man = (k: string, name: string, owner: string, before: number, todo: string): Gate => ({ k, name, owner, before, manual: true, done: c[k] !== undefined, now: c[k] !== undefined ? `אושר ${rel(c[k]!, w.day)}` : todo });
+  return [
+    man("deal", "הסכם עם הרשות המקומית", "מטה", 56, "חתימה על תפקידים, תקציב ודיווח"),
+    man("privacy", "אישור פרטיות ואבטחת מידע", "ממונה פרטיות", 42, "מסמך השפעה, הרשאות ותקופת שמירה"),
+    { k: "team", name: "צוות ליווי", owner: "רכז השכונה", before: 28, done: comps >= pl.comps, now: `${comps} מתוך ${pl.comps} מלוות`, go: `team_${nb.id}` },
+    { k: "supply", name: "היצע שירותים", owner: "רכז השכונה", before: 21, done: !miss.length, now: miss.length ? `חסר: ${miss.map((x) => CATS[x].short).join(", ")}` : `${ss.length} שירותים, מינימום בכל תחום`, go: `services_${nb.id}` },
+    { k: "prov", name: "מפעילים מאושרים", owner: "רכז השכונה", before: 14, done: names.length > 0 && !bad.length, now: !names.length ? "עוד לא נבחרו מפעילים" : bad.length ? `חסרים מסמכים: ${bad.slice(0, 2).join(", ")}${bad.length > 2 ? ` ועוד ${bad.length - 2}` : ""}` : `${names.length} מפעילים, כל המסמכים בתוקף`, go: `services_${nb.id}` },
+    { k: "people", name: "זכאים נקלטו ושובצו", owner: "מטה ורכז", before: 14, done: ps.length >= nb.n * 0.5 && !free, now: `${num(ps.length)} מתוך ${num(nb.n)} נקלטו${free ? `, ${free} בלי מלווה` : ""}. לפתיחה צריך חצי`, go: `intake_${nb.id}` },
+    man("train", "הדרכת מלוות ומפעילים", "רכז השכונה", 7, "יום הדרכה ותרגול על נתונים בדויים"),
+    man("drill", "יום תרגול מלא", "רכז השכונה", 3, "הרשמה, נוכחות, אי הגעה, תקלה, תשלום"),
+  ];
+}
+
+export type JobKind = "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure";
+export interface Job {
+  key: string;
+  kind: JobKind;
+  nb?: string;
+  /** 0 היום, 1 השבוע */
+  when: 0 | 1;
+  size: number;
+  title: string;
+  why: string;
+  nag?: { who: string; text: string };
+  sent?: number;
+  go?: string;
+  goText?: string;
+  svc?: string;
+  day?: number;
+}
+/** סדר היום של מי שמנהל את השטח. משימה נעלמת כשהסיבה שלה נפתרת, לא כשמסמנים אותה */
+export function jobs(w: World, nb?: string): Job[] {
+  const out: Job[] = [];
+  const nm = (id: string) => w.nbs.find((n) => n.id === id)!.name;
+  const inNb = (id: string) => !nb || nb === id;
+  for (const g of gaps(w)) if (inNb(g.s.nb)) {
+    const t = tpl(g.s);
+    out.push({ key: g.key, kind: "gap", nb: g.s.nb, when: w.day - g.day >= 1 ? 0 : 1, size: 50 + g.n, title: `לא דווחה נוכחות: ${t.short}, ${nm(g.s.nb)}`, why: `${rel(g.day, w.day)} ב-${g.s.hour}, ${g.n} רשומים, ${g.s.provider}. עד הדיווח אין תשלום, ומלווה לא יודעת מי לא הגיע.`, nag: { who: g.s.provider, text: `חסר דיווח נוכחות ל${t.name}, ${dm(g.day)}` }, sent: w.ops.nag[g.key], svc: g.s.id, day: g.day });
+  }
+  for (const n of w.nbs) {
+    if (!inNb(n.id) || n.setup) continue;
+    const xs = unassigned(w, n.id);
+    if (xs.length) out.push({ key: `assign|${n.id}`, kind: "assign", nb: n.id, when: 0, size: 90 + xs.length, title: `${xs.length} אנשים חדשים ב${n.name} בלי מלווה`, why: `נקלטו ${rel(Math.min(...xs.map((p) => p.joined)), w.day)}. שיחת היכרות צריכה להתקיים תוך ${w.rules.sla} ימי עבודה.`, go: `intake_${n.id}`, goText: "לשבץ" });
+  }
+  const ts = team(w).filter((x) => inNb(x.c.nb) && live(w).some((n) => n.id === x.c.nb));
+  for (const x of ts) {
+    if (x.late >= 5) out.push({ key: `late|${x.c.id}`, kind: "late", nb: x.c.nb, when: 0, size: 30 + x.late * 3, title: `${x.c.name}, ${nm(x.c.nb)}: ${x.late} פניות עברו את המועד`, why: `${x.n} אנשים בליווי, התקן ${w.rules.caseload}. ${x.open} פניות פתוחות להיום.`, go: `team_${x.c.nb}`, goText: "לאזן עומס" });
+    else if (x.n > w.rules.caseload) out.push({ key: `load|${x.c.id}`, kind: "load", nb: x.c.nb, when: 1, size: 20 + x.n - w.rules.caseload, title: `${x.c.name}, ${nm(x.c.nb)}: ${x.n} אנשים, מעל התקן`, why: `התקן ${w.rules.caseload}. עוד אין איחורים.`, go: `team_${x.c.nb}`, goText: "לאזן עומס" });
+  }
+  for (const p of w.ops.prov) {
+    const ss = w.services.filter((s) => s.provider === p.name && !s.status && inNb(s.nb));
+    if (!ss.length) continue;
+    const people = new Set(w.people.flatMap((q) => (active(q).some((e) => ss.some((s) => s.id === e.svc)) ? [q.id] : []))).size;
+    for (const d of DOC_IDS) {
+      const st = docState(w, p, d);
+      if (st === "ok") continue;
+      const u = p.docs[d];
+      out.push({ key: `doc|${p.id}|${d}`, kind: "doc", when: st === "bad" ? 0 : 1, size: st === "bad" ? 80 : 25 - (u! - w.day) / 3, title: st === "bad" ? `${p.name}: ${DOCS[d].name} ${u === undefined ? "חסר" : "לא בתוקף"}` : `${p.name}: ${DOCS[d].name} בתוקף עד ${dm(u!)}`, why: `${DOCS[d].why}. ${ss.length === 1 ? "קבוצה אחת" : `${ss.length} קבוצות`}, ${num(people)} אנשים.`, nag: { who: p.name, text: `נדרש ${DOCS[d].name} מעודכן` }, sent: w.ops.nag[`doc|${p.id}|${d}`], go: `services_prov`, goText: "למפעיל" });
+    }
+  }
+  for (const g of groups(w)) if (inNb(g.s.nb) && runs(w, g.s) && ["group", "small"].includes(tpl(g.s).kind) && g.fill < LOW_FILL && w.day - g.s.opened > 42)
+    out.push({ key: `empty|${g.s.id}`, kind: "empty", nb: g.s.nb, when: 1, size: 12 + (LOW_FILL - g.fill) * 20, title: `${tpl(g.s).short}, ${nm(g.s.nb)}: ${pct(g.fill)} תפוסה`, why: `${g.s.taken} רשומים מתוך ${capOf(g.s)}. אפשר לשנות שעה, לצרף לקבוצה אחרת או לסגור.`, go: `services_${g.s.nb}`, goText: "לקבוצה" });
+  const pm = monthStart(monthStart(w.day) - 1);
+  const pr = payments(w, pm, nb).filter((r) => !r.paid);
+  if (pr.length && !nb) { const stuck = pr.filter((r) => payBlock(r, true)).length; out.push({ key: `pay|${pm}`, kind: "pay", when: 0, size: 60, title: `תשלומי ${monthName(pm)}: ${pr.length === 1 ? "מפעיל אחד מחכה" : `${pr.length} מפעילים מחכים`} לאישור`, why: `${num(pr.reduce((a, r) => a + r.sum, 0))} ₪${stuck ? `. ${stuck === 1 ? "אחד" : stuck} עם חריג שצריך לסגור קודם` : ""}.`, go: "pay", goText: "לתשלומים" }); }
+  for (const n of w.nbs) if (n.setup && inNb(n.id)) {
+    const g = gates(w, n).filter((x) => !x.done);
+    const lateG = g.filter((x) => n.setup!.opens - x.before < w.day);
+    if (lateG.length) out.push({ key: `setup|${n.id}`, kind: "setup", nb: n.id, when: 0, size: 55, title: `הקמת ${n.name}: ${lateG[0]!.name} באיחור`, why: `${lateG[0]!.now}. היה צריך להיסגר עד ${dm(n.setup.opens - lateG[0]!.before)} כדי לפתוח ב-${dm(n.setup.opens)}.`, go: `launch_${n.id}`, goText: "להקמה" });
+  }
+  const un = live(w).filter((n) => inNb(n.id)).map((n) => ({ n, k: w.people.filter((p) => p.nb === n.id && p.comp && p.goals.length && w.day - p.joined >= 14 && !p.meas.length).length })).filter((x) => x.k).sort((x, y) => y.k - x.k);
+  const tot = un.reduce((x, y) => x + y.k, 0);
+  if (tot >= 5) out.push({ key: "measure", kind: "measure", nb, when: 1, size: 18, title: `${tot} אנשים בלי מדידת כניסה`, why: `${un.slice(0, 3).map((x) => `${x.n.name} ${x.k}`).join(", ")}. בלי נקודת התחלה אי אפשר להראות תוצאה.`, go: `team${nb ? `_${nb}` : ""}`, goText: "לצוות" });
+  return out.sort((a, b) => a.when - b.when || b.size - a.size);
+}
+
+/** הפעולות של התפעול. מחזיר טקסט ליומן, או ריק אם הפעולה לא חוקית */
+export function applyOps(w: World, a: Action): string | null {
+  const nm = (id: string) => w.nbs.find((n) => n.id === id)?.name ?? id;
+  switch (a.t) {
+    case "import": {
+      const nb = w.nbs.find((n) => n.id === a.nb);
+      if (!nb) return "";
+      const have = new Set(w.people.map((p) => p.ext).filter(Boolean));
+      const rows = a.rows.filter((r) => !have.has(r.ext));
+      for (const r of rows)
+        w.people.push({
+          id: `${nb.id}-n${++w.seq}`, ext: r.ext, first: r.first, last: r.last, g: r.g, age: r.age, level: r.level, nb: nb.id, comp: "", lang: r.lang, mobility: r.mobility, alone: r.alone, morning: true, goals: [], barriers: [],
+          channel: "phone", phone: r.phone, joined: nb.setup ? 1e6 : w.day, lastContact: w.day, tries: 0, enr: [], led: [], dismissed: {}, share: false, meas: [],
+        });
+      w.ops.batches.push({ day: w.day, nb: nb.id, file: a.file, ok: rows.length, bad: a.bad });
+      return `נקלט קובץ זכאות ל${nb.name}: ${rows.length} אנשים${a.bad ? `, ${a.bad} שורות הוחזרו לתיקון` : ""}`;
+    }
+    case "assign": {
+      let k = 0;
+      const to = new Set<string>();
+      for (const [pid, c] of a.moves) {
+        const p = w.people.find((x) => x.id === pid);
+        const x = w.comps.find((y) => y.id === c);
+        if (!p || !x || x.nb !== p.nb) continue;
+        p.comp = c;
+        p.assigned = w.day;
+        to.add(x.name);
+        k++;
+      }
+      return k ? `${k === 1 ? "אדם אחד שובץ" : `${k} אנשים שובצו`} ל${[...to].join(", ")}` : "";
+    }
+    case "compadd":
+      w.comps.push({ id: `${a.nb}-c${++w.seq}`, name: a.name, nb: a.nb });
+      return `${a.name} נוספה לצוות של ${nm(a.nb)}`;
+    case "away": {
+      const c = w.comps.find((x) => x.id === a.comp);
+      const v = w.comps.find((x) => x.id === a.cover);
+      if (!c || !v || c === v) return "";
+      c.away = { until: a.until, cover: a.cover };
+      return `${c.name} בהיעדרות עד ${dm(a.until)}. ${v.name} מחליפה`;
+    }
+    case "back": {
+      const c = w.comps.find((x) => x.id === a.comp);
+      if (!c?.away) return "";
+      c.away = undefined;
+      return `${c.name} חזרה לעבודה`;
+    }
+    case "prov":
+      if (provOf(w, a.name)) return "";
+      w.ops.prov.push({ id: `v${++w.seq}`, name: a.name, docs: {} });
+      return `נוסף מפעיל: ${a.name}`;
+    case "provdoc": {
+      const p = w.ops.prov.find((x) => x.id === a.id);
+      if (!p) return "";
+      if (a.until === null) delete p.docs[a.doc];
+      else p.docs[a.doc] = a.until;
+      delete w.ops.nag[`doc|${p.id}|${a.doc}`];
+      return a.until === null ? `${p.name}: ${DOCS[a.doc].name} בוטל` : `${p.name}: ${DOCS[a.doc].name} בתוקף עד ${dm(a.until)}`;
+    }
+    case "svcadd": {
+      const p = provOf(w, a.provider);
+      const nb = w.nbs.find((n) => n.id === a.nb);
+      if (!p || !nb || !T[a.tpl] || (!nb.setup && !ready(w, p))) return "";
+      w.services.push({ id: `${a.nb}-s${++w.seq}x`, tpl: a.tpl, nb: a.nb, days: a.days, hour: a.hour, walk: a.walk, place: a.place, provider: a.provider, opened: nb.setup ? nb.setup.opens : a.start, cancelP: 0.015, taken: 0, cap: a.cap, status: nb.setup ? "draft" : undefined });
+      return `נוספה קבוצה: ${T[a.tpl]!.name}, ${nb.name}${nb.setup ? "" : `. מתחילה ${dm(a.start)}`}`;
+    }
+    case "svcset": {
+      const s = w.services.find((x) => x.id === a.id);
+      if (!s) return "";
+      const t = `${tpl(s).name}, ${nm(s.nb)}`;
+      if (a.cap !== undefined) {
+        s.cap = Math.max(s.taken, a.cap);
+        return `קיבולת ${t}: ${s.cap}`;
+      }
+      if (a.status === "open") {
+        const p = provOf(w, s.provider);
+        if (p && !ready(w, p)) return "";
+        s.status = undefined;
+        return `חודשה הפעילות: ${t}`;
+      }
+      if (a.status === "paused") {
+        s.status = "paused";
+        return `הוקפאה הפעילות: ${t}. הנקודות השמורות חזרו`;
+      }
+      let k = 0;
+      for (const p of w.people) for (const e of p.enr) if (e.svc === s.id && (e.status === "active" || e.status === "wait" || e.status === "proposed")) {
+        if (e.status === "active") { p.lost = { tpl: s.tpl, day: w.day }; k++; }
+        e.status = "ended"; e.end = w.day; e.why = "השירות נסגר";
+      }
+      s.taken = 0;
+      s.status = "closed";
+      return `נסגר השירות: ${t}. ${k} אנשים עברו למלוות שלהם כדי לקבל חלופה`;
+    }
+    case "nag":
+      w.ops.nag[a.key] = w.day;
+      return `תזכורת ל${a.who}: ${a.text}`;
+    case "pay": {
+      const r = payments(w, a.month).find((x) => x.prov === a.prov);
+      if (!r || r.paid || payBlock(r, monthEnd(a.month) <= w.day)) return "";
+      w.ops.pay[`${a.month}|${a.prov}`] = { sum: r.sum, day: w.day, by: "ניהול" };
+      return `אושר תשלום ${monthName(a.month)}: ${a.prov}, ${num(r.sum)} ₪`;
+    }
+    case "nbadd": {
+      const id = `n${++w.seq}`;
+      const nb: Neighborhood = { id, name: a.name, n: a.n, lang: a.lang, setup: { opens: a.opens, from: w.day, checks: {} } };
+      w.nbs.push(nb);
+      if (a.copy) for (const s of w.services.filter((x) => x.nb === a.copy && x.status !== "closed")) w.services.push({ ...s, id: `${id}-s${++w.seq}x`, nb: id, opened: a.opens, taken: 0, cancelP: 0.015, status: "draft" });
+      return `נפתחה הקמה: ${a.name}, ${num(a.n)} זכאים, פתיחה ב-${dm(a.opens)}`;
+    }
+    case "nbcheck": {
+      const nb = w.nbs.find((n) => n.id === a.nb);
+      if (!nb?.setup) return "";
+      if (a.on) nb.setup.checks[a.k] = w.day;
+      else delete nb.setup.checks[a.k];
+      return `${nb.name}: ${gates(w, nb).find((g) => g.k === a.k)?.name ?? a.k} ${a.on ? "אושר" : "נפתח מחדש"}`;
+    }
+    case "nbopen": {
+      const nb = w.nbs.find((n) => n.id === a.nb);
+      if (!nb?.setup || gates(w, nb).some((g) => !g.done)) return "";
+      nb.setup = undefined;
+      for (const s of w.services) if (s.nb === nb.id && s.status === "draft") { s.status = undefined; s.opened = w.day; }
+      for (const p of w.people) if (p.nb === nb.id) { p.joined = w.day; p.assigned = w.day; p.lastContact = w.day; }
+      return `${nb.name} נפתחה. ${num(w.people.filter((p) => p.nb === nb.id).length)} אנשים מחכים לשיחת היכרות`;
+    }
+  }
+  return null;
+}
+
+/** מצב פתיחה של התפעול בנתוני ההדגמה */
+export function seedOps(w: World) {
+  const names = [...new Set(w.services.map((s) => s.provider))];
+  w.ops.prov = names.map((name, i) => {
+    const docs: Provider["docs"] = {};
+    for (const d of DOC_IDS) docs[d] = 60 + Math.floor(hash("doc", name, d) * 260);
+    return { id: `v${i}`, name, docs };
+  });
+  const set = (name: string, d: DocId, u?: number) => { const p = provOf(w, name); if (p) { if (u === undefined) delete p.docs[d]; else p.docs[d] = u; } };
+  set("יד לשכן", "insurance", -2);
+  set("קול בשישים", "agreement", 9);
+  set("מנוע חשיבה", "staff", 21);
+  const pm = monthStart(-1 - 21);
+  // בנובמבר נשאר מפגש אחד בלי דיווח, ולכן התשלום של המפעיל הזה תקוע
+  const g = w.services.find((s) => s.nb === "bh" && s.tpl === "gym")!;
+  const gd = sessions(g, pm + 14, pm + 21)[0]!;
+  for (const p of w.people) for (const e of p.enr) if (e.svc === g.id) { e.att = e.att.filter((a) => a[0] !== gd); p.led = p.led.filter((l) => !(l[0] === gd && l[2] === e.id)); }
+  for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps) w.ops.pay[`${pm}|${r.prov}`] = { sum: r.sum, day: -12, by: "ניהול" };
+}
+export { workdays, DOW, wd, byNb, supply, svcOf, TPL, COST, live };
