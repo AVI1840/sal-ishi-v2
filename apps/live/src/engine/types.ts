@@ -165,6 +165,8 @@ export interface World {
   /** תוצאות מפגשים אתמול, לסיכום היומי */
   last: { day: number; sessions: number; came: number; points: number; notes: string[] } | null;
   seq: number;
+  /** פעיל רק במסלול המודרך: חיים מגיע לכל מה שאין בו קושי פתוח */
+  guided?: boolean;
 }
 
 export type Action =
@@ -184,7 +186,9 @@ export type Action =
   | { t: "roll"; svc: string; came: string[] }
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }
-  | { t: "view"; pid: string };
+  | { t: "view"; pid: string }
+  /** מסלול מודרך: חיים מתחיל מאפס, נתקל בקושי, ובסוף חוזרים לסימולציה הרגילה */
+  | { t: "guide"; k: "start" | "slip" | "end" };
 
 export type Fix =
   | { k: "buddy"; svc: string; buddy: string }

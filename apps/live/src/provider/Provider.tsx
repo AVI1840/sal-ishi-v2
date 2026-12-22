@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { full, pts, recorded, tpl } from "../engine/core";
+import { pts, recorded, tpl } from "../engine/core";
 import type { Service, World } from "../engine/types";
 import { DOW, date, MONTHS, monthStart, num, rel, wd } from "../engine/util";
 import { act, useCalc, useWorld } from "../store";
@@ -48,7 +48,7 @@ function Roll({ w, s }: { w: World; s: Service }) {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 8 }}>
             {xs.map(({ p, e }) => { const dis = recorded(e, w.day) || p.hospital !== undefined; const on = !off.includes(e.id) && !dis; return (
               <button type="button" key={e.id} role="checkbox" aria-checked={on} disabled={dis} className="opt sq" onClick={() => setOff(on ? [...off, e.id] : off.filter((x) => x !== e.id))}>
-                <i className="k">{on && <Icon n="Check" s={14} />}</i><b>{full(p)}</b>{(dis || e.buddy) && <span className="sm">{dis ? "הודיעו שלא יגיעו" : `מגיעים יחד עם ${e.buddy}`}</span>}
+                <i className="k">{on && <Icon n="Check" s={14} />}</i><b>{p.first} {p.last}׳</b>{(dis || e.buddy) && <span className="sm">{dis ? "הודיעו שלא יגיעו" : `מגיעים יחד עם ${e.buddy}`}</span>}
               </button>); })}
           </div>
           <div className="row wrap"><Btn v="main" big onClick={() => act({ t: "roll", svc: s.id, came: here.map((x) => x.e.id) })}>לשלוח: {here.length} הגיעו</Btn>{out.length > 0 && <span className="mut sm">{out.length} הודיעו מראש</span>}</div>

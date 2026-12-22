@@ -6,7 +6,7 @@ import { lateFee } from "../engine/sim";
 import type { BarrierId, Enrollment, GoalId, Person, Service, World } from "../engine/types";
 import { ago, date, dm, DOW, MONTHS, monthEnd, monthStart, rel, wd } from "../engine/util";
 import { act, useWorld } from "../store";
-import { Btn, Icon, IMG, Meter, Sheet } from "../ui/kit";
+import { Btn, Icon, imgOf, Meter, Sheet } from "../ui/kit";
 
 type Tab = "today" | "find" | "basket" | "me";
 type Open = { k: "svc"; id: string } | { k: "cancel"; eid: string; day: number } | { k: "leave"; eid: string } | { k: "why"; eid: string } | null;
@@ -130,7 +130,7 @@ function Today({ w, p, open: set, go, done }: P & { open: (o: Open) => void; go:
       )}
       {nx ? (
         <section className="next" aria-label="הפעילות הבאה">
-          <img src={IMG[tpl(nx.s).img]} alt="" />
+          <img src={imgOf(p.id, tpl(nx.s))} alt="" />
           <div className="b">
             <div>
               <div className="when">{rel(nx.d, w.day)} ב-{nx.s.hour}</div>
@@ -170,7 +170,7 @@ function Today({ w, p, open: set, go, done }: P & { open: (o: Open) => void; go:
       {rec && !offers.length && (
         <section className="col">
           <h2>אולי יעניין אותך</h2>
-          <SvcCard w={w} m={rec} onClick={() => set({ k: "svc", id: rec.s.id })} />
+          <SvcCard p={p} m={rec} onClick={() => set({ k: "svc", id: rec.s.id })} />
         </section>
       )}
       {p.callback === undefined && (
@@ -197,7 +197,7 @@ function Offer({ w, p, e, done }: P & { e: Enrollment; done: (t: string) => void
   return (
     <section className="offer" aria-label={`הצעה: ${t.name}`}>
       <div className="h"><Icon n="MessageCircle" />{e.by === "state" ? "התפנה מקום בשבילך" : `הצעה מ${comp}`}</div>
-      <img src={IMG[t.img]} alt="" style={{ width: "100%", height: 150, objectFit: "cover", display: "block" }} />
+      <img src={imgOf(p.id, t)} alt="" style={{ width: "100%", height: 150, objectFit: "cover", display: "block" }} />
       <div className="b">
         <div><h2>{t.name}</h2>{e.note && <p className="mut">{e.note}</p>}</div>
         <ul className="facts">
@@ -215,12 +215,11 @@ function Offer({ w, p, e, done }: P & { e: Enrollment; done: (t: string) => void
   );
 }
 
-function SvcCard({ w, m, onClick }: { w: World; m: Match; onClick: () => void }) {
+function SvcCard({ p, m, onClick }: { p: Person; m: Match; onClick: () => void }) {
   const t = tpl(m.s);
-  void w;
   return (
     <button type="button" className="svc" onClick={onClick}>
-      <img src={IMG[t.img]} alt="" />
+      <img src={imgOf(p.id, t)} alt="" />
       <span className="t">
         <b>{t.name}</b>
         <span className="sm mut">{daysText(m.s)}</span>
@@ -249,7 +248,7 @@ function Find({ w, p, open: set }: P & { open: (o: Open) => void }) {
       </div>
       <p className="sr" role="status">{xs.length} פעילויות</p>
       {xs.length ? (
-        <ul className="col">{xs.slice(0, n).map((m) => <li key={m.s.id}><SvcCard w={w} m={m} onClick={() => set({ k: "svc", id: m.s.id })} /></li>)}</ul>
+        <ul className="col">{xs.slice(0, n).map((m) => <li key={m.s.id}><SvcCard p={p} m={m} onClick={() => set({ k: "svc", id: m.s.id })} /></li>)}</ul>
       ) : (
         <section className="ask">
           <h2>כל מה שיש כאן כבר בסל שלך</h2>
@@ -289,7 +288,7 @@ function Detail({ w, p, s, free, close, done }: P & { s: Service; free: number; 
       }
     >
       <div className="col" style={{ gap: 16 }}>
-        <img src={IMG[t.img]} alt="" style={{ width: "100%", height: 170, objectFit: "cover", borderRadius: 14 }} />
+        <img src={imgOf(p.id, t)} alt="" style={{ width: "100%", height: 170, objectFit: "cover", borderRadius: 14 }} />
         <p>{t.desc}</p>
         {alts.length > 0 && (
           <div className="col" role="radiogroup" aria-label="בחירת מועד">

@@ -7,9 +7,10 @@ import { go, useHash } from "./nav";
 import { act, history, reset, undo, useWorld } from "./store";
 import { Citizen } from "./citizen/Citizen";
 import { Companion } from "./companion/Companion";
+import { Show } from "./show/Show";
 import { State } from "./state/State";
 import { Provider } from "./provider/Provider";
-import { Btn, Icon, IMG, Sheet } from "./ui/kit";
+import { Btn, H, Icon, IMG, Sheet } from "./ui/kit";
 
 const ROLES = [["citizen", "אזרח", "User"], ["companion", "מלווה", "HeartHandshake"], ["state", "מטה", "Landmark"], ["provider", "מפעיל", "ClipboardCheck"]] as const;
 
@@ -22,6 +23,7 @@ export function App() {
   const [guide, setGuide] = useState(false);
   const n = history().filter((a) => a.t !== "view").length;
   const last = history().filter((a) => a.t !== "view").at(-1);
+  if (role === "start") return <Show />;
   if (!ROLES.some((r) => r[0] === role)) return <Gate w={w} n={n} />;
   const phone = role !== "citizen" && !!dock[role!];
   return (
@@ -60,7 +62,7 @@ export function App() {
 function said(a?: Action): string {
   if (!a) return "";
   if (a.t === "tick") return a.days === 1 ? "עבר יום" : "עבר שבוע";
-  const m: Partial<Record<Action["t"], string>> = { enroll: "ההרשמה נשמרה", leave: "היציאה נשמרה", cancel: "הביטול נשמר", answer: "התשובה נשמרה", callback: "בקשת השיחה נשלחה", goals: "העדכון נשמר", family: "ההרשאה עודכנה", noanswer: "הניסיון נרשם", talk: "השיחה נשמרה", dismiss: "ההמלצה ירדה", asked: "הבקשה נספרה", propose: "ההצעה נשלחה", roll: "הנוכחות נשלחה", decide: "ההחלטה נרשמה", rules: "הכללים עודכנו" };
+  const m: Partial<Record<Action["t"], string>> = { enroll: "ההרשמה נשמרה", leave: "היציאה נשמרה", cancel: "הביטול נשמר", answer: "התשובה נשמרה", callback: "בקשת השיחה נשלחה", goals: "העדכון נשמר", family: "ההרשאה עודכנה", noanswer: "הניסיון נרשם", talk: "השיחה נשמרה", dismiss: "ההמלצה ירדה", guide: "המסלול המודרך", asked: "הבקשה נספרה", propose: "ההצעה נשלחה", roll: "הנוכחות נשלחה", decide: "ההחלטה נרשמה", rules: "הכללים עודכנו" };
   return m[a.t] ?? "נשמר";
 }
 function News({ w, days }: { w: World; days: number }) {
@@ -116,13 +118,14 @@ function CitizenStage({ w }: { w: World }) {
 
 function Gate({ w, n }: { w: World; n: number }) {
   const d = date(w.day);
-  const cs: [string, string, string, string][] = [["citizen", "חיים כ., 81", "זכאי. בוחר, מאשר, אומר מה קשה.", "home"], ["companion", "רונית", "מלווה 76 אנשים בפסגת זאב.", "phone"], ["state", "מטה התוכנית", "מחליט איפה לפתוח, מה לתקן, איך להרחיב.", "gym"]];
+  const cs: [string, string, string, string][] = [["citizen", "חיים כ., 78", "זכאי. בוחר, מאשר, אומר מה קשה.", "home"], ["companion", "רונית", "מלווה 76 אנשים בפסגת זאב.", "phone"], ["state", "מטה התוכנית", "מחליט איפה לפתוח, מה לתקן, איך להרחיב.", "gym"]];
   const cnt = w.people.filter((p) => p.comp === "pz-c0").length;
   return (
     <main className="gate">
       <div className="in">
         <div><h1>הסל האישי</h1><p>מי נכנס?</p></div>
-        <ul>{cs.map(([id, t, s, im]) => <li key={id}><button type="button" onClick={() => go(id)}><img className="pic" src={IMG[im]} alt="" /><span className="t"><b>{t}</b><span>{s.replace("76", String(cnt))}</span></span></button></li>)}</ul>
+        <button type="button" className="tour" onClick={() => go("start")}><Icon n="Play" s={24} /><span><b>לבנות לחיים שבוע</b>מסלול מודרך, דקה וחצי</span></button>
+        <ul>{cs.map(([id, t, s, im]) => <li key={id}><button type="button" onClick={() => go(id)}><img className="pic" src={im === "home" ? H.face : im === "phone" ? H.ronit : IMG[im]} alt="" /><span className="t"><b>{t}</b><span>{s.replace("76", String(cnt))}</span></span></button></li>)}</ul>
         <div className="more"><button type="button" onClick={() => go("provider")}>כניסת מפעיל שירות</button>{n > 0 && <button type="button" onClick={reset}>לאפס את ההדגמה</button>}<span>יום {DOW[wd(w.day)]}, {d.getUTCDate()} ב{MONTHS[d.getUTCMonth()]}. סביבת הדגמה, כל האנשים והנתונים בדויים.</span></div>
       </div>
     </main>

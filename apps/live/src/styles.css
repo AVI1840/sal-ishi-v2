@@ -137,3 +137,5 @@ textarea,input[type=text],input[type=search],select{border:1px solid var(--line2
 
 .top .day .undo{display:flex;align-items:center;gap:7px;background:transparent;color:#BFD6F2;font-weight:500}.top .day .undo:hover{color:#fff}
 @media(max-width:700px){.top .day .undo span{display:none}.top .day .undo{padding:0 7px}.roles button{padding:0 7px}.top .day{gap:3px}.top .day button{padding:0 8px;min-height:40px}}
+.gate .pic{object-position:50% 20%}
+.gate .tour{display:flex;gap:14px;align-items:center;justify-self:start;background:#F2B84B;color:#15233A;border:0;border-radius:16px;padding:14px 24px;text-align:start;font-size:16px}.gate .tour b{display:block;font-size:22px;line-height:1.2}.gate .tour:hover{background:#FFCB66}

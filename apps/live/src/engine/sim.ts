@@ -156,7 +156,7 @@ function step(w: World) {
       const s = svcOf(w, e.svc);
       const t = tpl(s);
       if (p.hospital !== undefined && !done) continue;
-      const k = done ? done[1] : off.has(e.svc) ? "provider" : hash("att3", p.id, e.svc, d) < chance(p, s, e) ? "came" : "missed";
+      const k = done ? done[1] : off.has(e.svc) ? "provider" : w.guided && p.id === HAIM ? "came" : hash("att3", p.id, e.svc, d) < chance(p, s, e) ? "came" : "missed";
       if (!done) e.att.push([d, k]);
       const pay = k === "came" || (k === "missed" && (t.kind === "single" || t.kind === "home"));
       if (pay && !(done && p.led.some((l) => l[0] === d && l[2] === e.id))) charge(p, d, pts(t), e.id);
@@ -281,7 +281,7 @@ export function create(): World {
     });
   makePeople(w);
   const h = w.people.find((p) => p.id === HAIM)!;
-  Object.assign(h, { first: "חיים", last: "כ", g: "m", age: 81, level: 2, lang: "עברית", mobility: "walk", alone: true, morning: true, goals: ["people", "move", "family"], barriers: [], channel: "app", joined: -44, lastContact: -44, share: true, family: { name: "מיכל", rel: "הבת", on: true }, t0: { outings: 1, contacts: 1 } } satisfies Partial<Person>);
+  Object.assign(h, { first: "חיים", last: "כ", g: "m", age: 78, level: 1, lang: "עברית", mobility: "walk", alone: true, morning: true, goals: ["people", "move", "family"], barriers: [], channel: "app", joined: -44, lastContact: -44, share: true, family: { name: "מיכל", rel: "הבת", on: true }, t0: { outings: 1, contacts: 1 } } satisfies Partial<Person>);
   while (w.day < 0) step(w);
   seedHaim(w, h);
   // מגוון פניות בתיק של רונית
@@ -352,6 +352,40 @@ function haimLog(w: World, h: Person) {
   h.lastContact = -27;
   w.log = rows.sort((a, b) => a.day - b.day);
 }
+
+function guide(w: World, k: "start" | "slip" | "end") {
+  const h = person(w, HAIM);
+  if (k === "end") {
+    w.guided = false;
+    return;
+  }
+  if (k === "start") {
+    for (const e of h.enr) if (e.status === "active") svcOf(w, e.svc).taken--;
+    Object.assign(h, { enr: [], led: [], goals: [], barriers: [{ id: "digital", since: w.day }], joined: w.day, lastContact: w.day, handled: undefined, dismissed: {} } satisfies Partial<Person>);
+    w.log = w.log.filter((l) => l.pid !== HAIM);
+    w.guided = true;
+    // במסלול המודרך כל בחירה אפשרית: בכל שירות בשכונה, חוץ מזה שיש אליו תור, יש לפחות מקום אחד
+    for (const s of w.services) {
+      if (s.nb !== h.nb || s.tpl === "balance" || s.taken < tpl(s).cap) continue;
+      for (const p of w.people) { const e = p.id !== HAIM && p.enr.find((x) => x.svc === s.id && x.status === "active"); if (e) { end(w, e, "סיום טבעי"); break; } }
+    }
+    log(w, { role: "companion", who: "רונית", pid: HAIM, kind: "act", text: "חיים הצטרף לתוכנית" });
+    return;
+  }
+  // הקושי פוגש את השירות שהכי תלוי בו: שני המפגשים האחרונים הופכים לאי הגעה
+  const e = slipOf(w, h);
+  if (!e) return;
+  for (const a of e.att.slice(-2)) {
+    a[1] = "missed";
+    h.led = h.led.filter((l) => !(l[0] === a[0] && l[2] === e.id));
+  }
+  log(w, { role: "system", who: "מערכת", pid: HAIM, kind: "event", text: `שני מפגשים בלי הגעה ל${tpl(svcOf(w, e.svc)).short}` });
+}
+export const slipOf = (w: World, h: Person) => {
+  const xs = active(h).filter((e) => e.att.length >= 2 && !["home", "remote", "product"].includes(tpl(svcOf(w, e.svc)).kind));
+  for (const k of ["gym", "walk", "club", "choir", "give"]) { const e = xs.find((x) => svcOf(w, x.svc).tpl === k); if (e) return e; }
+  return xs[0];
+};
 
 /** בן או בת זוג לדרך: מישהו מאותה קבוצה, שמגיע באופן קבוע והסכים שיספרו עליו. */
 export function buddies(w: World, p: Person, s: Service): { name: string; weeks: number; min: number }[] {
@@ -563,6 +597,9 @@ export function apply(w: World, a: Action): void {
       log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: a.label });
       return;
     }
+    case "guide":
+      guide(w, a.k);
+      return;
     case "decide":
       decide(w, a.key, a.choice);
       return;

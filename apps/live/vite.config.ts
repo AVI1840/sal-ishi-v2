@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import fs from "fs";
 import path from "path";
 import { create } from "./src/engine/sim";
 
@@ -12,11 +13,19 @@ const day0 = () => ({
   load: (id: string) => (id === "\0day0" ? `export default ${JSON.stringify(JSON.stringify(create()))}` : undefined),
 });
 
+// תוצאות מדידה מוצגות רק בבנייה שמקבלת קובץ חיצוני (EVIDENCE_FILE). הקובץ לא נשמר כאן,
+// ובלעדיו המסלול המודרך פשוט לא מציג את החלק הזה.
+const evidence = () => ({
+  name: "evidence",
+  resolveId: (id: string) => (id === "virtual:evidence" ? "\0evidence" : undefined),
+  load: (id: string) => (id === "\0evidence" ? `export default ${process.env.EVIDENCE_FILE ? fs.readFileSync(process.env.EVIDENCE_FILE, "utf8") : "null"}` : undefined),
+});
+
 export default defineConfig(({ mode }) => {
   const single = mode === "single";
   return {
     base: "./",
-    plugins: [react(), day0(), ...(single ? [viteSingleFile()] : [])],
+    plugins: [react(), day0(), evidence(), ...(single ? [viteSingleFile()] : [])],
     css: { postcss: { plugins: [] } },
     server: { port: 5176 },
     build: {

@@ -4,3 +4,8 @@ declare module "virtual:day0" {
   const json: string;
   export default json;
 }
+declare module "virtual:evidence" {
+  interface Fact { big: string; from?: string; text: string; note: string }
+  const data: { items: Fact[]; companion: Fact; source: string } | null;
+  export default data;
+}

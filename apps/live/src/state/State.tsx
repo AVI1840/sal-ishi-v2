@@ -146,7 +146,7 @@ function Works({ w }: { w: World }) {
   const few = xs.filter((x) => x.n < 10 && x.n > 0).length;
   // משווים רק שירותים שמחליפים זה את זה, כלומר מאותו תחום
   let hi = ok[0], lo = ok[ok.length - 1], top = 0;
-  for (const a of ok) for (const c of ok) if (a.t.cat === c.t.cat && a.n >= 15 && c.n >= 15 && a.rate - c.rate > top) [hi, lo, top] = [a, c, a.rate - c.rate];
+  for (const a of ok) for (const c of ok) if (a.t.goals[0] === c.t.goals[0] && a.t.cat === c.t.cat && a.n >= 15 && c.n >= 15 && a.rate - c.rate > top) [hi, lo, top] = [a, c, a.rate - c.rate];
   return (
     <div className="page">
       <div><h1>מה מחזיק אנשים לאורך זמן, ואת מי</h1><p className="mut">התמדה: עדיין מגיעים אחרי שמונה שבועות, מתוך מי שהתחילו לפני כן</p></div>
@@ -265,7 +265,7 @@ function RulesView({ w }: { w: World }) {
           <section className="card pad col">
             <h2>מי רואה מה</h2>
             <div className="xs"><table className="tb"><thead><tr><th>מידע</th><th>אזרח</th><th>מלווה</th><th>מפעיל</th><th>מטה</th></tr></thead><tbody>
-              {([["שם ופרטים", "שלו", "אנשיה", "שם פרטי", "לא"], ["מטרות וקשיים", "שלו", "אנשיה", "לא", "מצטבר"], ["נוכחות", "שלו", "אנשיה", "בקבוצה שלו", "מצטבר"], ["מי צפה בתיק", "כן", "לא", "לא", "לא"], ["שינוי כללים", "לא", "לא", "לא", "כן, נרשם"]] as string[][]).map((x) => <tr key={x[0]}>{x.map((c, i) => i ? <td key={i} className={c === "לא" ? "mut" : ""}>{c}</td> : <th scope="row" key={i} style={{ color: "var(--ink)" }}>{c}</th>)}</tr>)}
+              {([["שם ופרטים", "שלו", "אנשיה", "שם פרטי בלבד", "לא"], ["מטרות וקשיים", "שלו", "אנשיה", "לא", "מצטבר"], ["נוכחות", "שלו", "אנשיה", "בקבוצה שלו", "מצטבר"], ["מי צפה בתיק", "כן", "לא", "לא", "לא"], ["שינוי כללים", "לא", "לא", "לא", "כן, נרשם"]] as string[][]).map((x) => <tr key={x[0]}>{x.map((c, i) => i ? <td key={i} className={c === "לא" ? "mut" : ""}>{c}</td> : <th scope="row" key={i} style={{ color: "var(--ink)" }}>{c}</th>)}</tr>)}
             </tbody></table></div>
           </section>
         </div>

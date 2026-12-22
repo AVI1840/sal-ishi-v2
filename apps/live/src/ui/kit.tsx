@@ -13,8 +13,23 @@ import gym from "../assets/gym.webp";
 import home from "../assets/home.webp";
 import phone from "../assets/phone.webp";
 import walk from "../assets/walk.webp";
+import hAlone from "../assets/haim/alone.webp";
+import hChess from "../assets/haim/chess.webp";
+import hFace from "../assets/haim/face.webp";
+import hFamily from "../assets/haim/family.webp";
+import hFriends from "../assets/haim/friends.webp";
+import hGym from "../assets/haim/gym.webp";
+import hHome from "../assets/haim/home.webp";
+import hRonit from "../assets/haim/ronit.webp";
+import hWalk from "../assets/haim/walk.webp";
+import { HAIM } from "../engine/sim";
 
 export const IMG: Record<string, string> = { art, balance, choir, club, games, give, gym, home, phone, walk };
+/** חיים, דמות שנוצרה ב-AI, אותה דמות שבסרטון */
+export const H = { alone: hAlone, chess: hChess, face: hFace, family: hFamily, friends: hFriends, gym: hGym, home: hHome, ronit: hRonit, walk: hWalk };
+const MINE: Record<string, string> = { club: hFriends, games: hChess, memory: hChess, gym: hGym, walk: hWalk, phone1: hFamily, support: hFamily, chair: hHome, bars: hHome };
+/** תמונה של השירות. לחיים מוצגות התמונות שלו */
+export const imgOf = (pid: string, t: { key: string; img: string }) => (pid === HAIM && MINE[t.key]) || IMG[t.img]!;
 
 export function Icon({ n, s = 20 }: { n: keyof typeof L | string; s?: number }) {
   const C = (L as unknown as Record<string, L.LucideIcon>)[n] ?? L.Circle;
@@ -37,7 +52,7 @@ export function CatTag({ c }: { c: Cat }) {
     </span>
   );
 }
-export const Avatar = ({ p, s = 40 }: { p: Pick<Person, "first" | "last">; s?: number }) => (
+export const Avatar = ({ p, s = 40 }: { p: Pick<Person, "first" | "last"> & { id?: string }; s?: number }) => p.id === HAIM ? <img className="ava" src={hFace} alt="" style={{ width: s, height: s, objectFit: "cover", objectPosition: "50% 20%" }} /> : (
   <span className="ava" style={{ width: s, height: s, fontSize: s * 0.38 }} aria-hidden>
     {p.first[0]}
     {p.last}
@@ -104,7 +119,7 @@ export const Empty = ({ icon, title, children }: { icon: string; title: string; 
 );
 /** קו מגמה עם קו יעד */
 export function Trend({ data, target, label }: { data: { x: string; y: number }[]; target: number; label: string }) {
-  const W = 640, H = 170, l = 8, r = 44, t = 14, b = 26;
+  const W = 640, H = 170, l = 8, r = 66, t = 14, b = 26;
   const max = 0.9, min = 0.2;
   const X = (i: number) => W - r - (i * (W - l - r)) / Math.max(1, data.length - 1);
   const Y = (v: number) => t + ((max - v) / (max - min)) * (H - t - b);
