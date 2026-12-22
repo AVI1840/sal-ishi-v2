@@ -29,7 +29,13 @@ export interface User {
   prof?: boolean;
   /** מנהל משתמשים והרשאות בשרת */
   admin?: boolean;
+  /** כשהמערכת מחולקת לפי רשויות: הרשות, או הרשויות, שהמשתמש שייך אליהן. ריק: תפקיד ארצי */
+  auth?: string | string[];
 }
+/** תפקיד שיכול לפעול בלי שיוך לרשות */
+export const wide = (u: Pick<User, "role" | "hq" | "fin" | "prof" | "admin" | "research">) => u.role === "state" || (u.role === "ops" && !!(u.hq || u.fin || u.prof || u.admin || u.research));
+/** הרשויות שמשתמש רשאי להיכנס אליהן. עובד מקומי בלי שיוך לא נכנס לשום רשות */
+export const authsOf = (u: User, all: string[]) => (u.auth ? all.filter((a) => [u.auth].flat().includes(a)) : wide(u) ? all : []);
 /** תפקיד ארצי צר: רואה רק מה שנדרש להחלטה שלו */
 const narrow = (u: User) => u.role === "ops" && !u.hq && !u.nbs?.length && (!!u.fin || !!u.prof || !!u.admin);
 

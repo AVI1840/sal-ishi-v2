@@ -18,7 +18,7 @@ export function Shell({ base, cur, who, items, foot, children }: { base: string;
         ))}
         <p className="foot nm">{foot}</p>
       </nav>
-      <div className="main" tabIndex={-1}>{children}</div>
+      <div className="main" tabIndex={0}>{children}</div>
     </div>
   );
 }

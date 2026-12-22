@@ -5,6 +5,7 @@ import path from "node:path";
 import type { User } from "../../live/src/engine/access";
 import type { Action } from "../../live/src/engine/types";
 import { begin, check, external, finish, sign, type Flow, type Oidc } from "./auth";
+import type { Nation } from "./nation";
 import { Denied, type Service } from "./service";
 
 export interface Options {
@@ -19,12 +20,12 @@ export interface Options {
 }
 const MAX = 2_000_000;
 const TYPE: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json" };
-const HEAD = {
+export const HEAD = {
   "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "same-origin", "cache-control": "no-store",
   "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
-export function server(s: Service, o: Options) {
+export function server(s: Service | Nation, o: Options) {
   const hits = new Map<string, { n: number; at: number }>();
   /** עד 240 פעולות בדקה למשתמש. מספיק לעבודה, עוצר סקריפט */
   const calm = (id: string) => {
@@ -72,13 +73,14 @@ export function server(s: Service, o: Options) {
         return void r.end();
       }
       if (u.pathname === "/api/logout" && q.method === "POST") return send(200, {}, { "set-cookie": "sal=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" });
-      if (u.pathname === "/api/dev-users" && o.devLogin) return send(200, (await s.db.query("select id, name, role from users where active order by role, id")).rows);
+      if (u.pathname === "/api/dev-users" && o.devLogin) return send(200, (await s.db.query("select id, name, role from public.users where active order by role, id")).rows);
       const me = await who(q);
       if (!me) return send(401, { error: "login" });
       if (!calm(me.id)) return send(429, { error: "slow" });
       if (u.pathname === "/api/me") return send(200, me);
+      if (u.pathname === "/api/auths") return send(200, { all: [], cur: "" });
       if (u.pathname === "/api/users") {
-        if (q.method === "POST") { await s.setUser(me, (await body(q)) as Parameters<typeof s.setUser>[1]); return send(200, {}); }
+        if (q.method === "POST") { await s.setUser(me, (await body(q)) as Parameters<Service["setUser"]>[1]); return send(200, {}); }
         return send(200, await s.users(me));
       }
       if (u.pathname === "/api/world") {
@@ -117,9 +119,10 @@ export function server(s: Service, o: Options) {
       send(500, { error: "server" });
     });
   });
+  srv.keepAliveTimeout = 75_000;
   return srv;
 }
-function files(root: string | undefined, p: string, r: http.ServerResponse) {
+export function files(root: string | undefined, p: string, r: http.ServerResponse) {
   const f = root && path.join(root, path.normalize(p === "/" ? "/index.html" : decodeURIComponent(p)));
   if (!root || !f || !f.startsWith(path.resolve(root)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404, HEAD); return void r.end(); }
   r.writeHead(200, { ...HEAD, "content-type": TYPE[path.extname(f)] ?? "application/octet-stream", "cache-control": f.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" });

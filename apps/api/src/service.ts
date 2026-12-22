@@ -2,7 +2,7 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import pg from "pg";
-import { may, split, touches, view, type User } from "../../live/src/engine/access";
+import { authsOf, may, split, touches, view, wide, type User } from "../../live/src/engine/access";
 import { apply, create, empty } from "../../live/src/engine/sim";
 import { csv, REPORTS } from "../../live/src/engine/reports";
 import type { Action, World } from "../../live/src/engine/types";
@@ -23,6 +23,19 @@ export function today(now = new Date()): number {
   return Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 864e5);
 }
 export class Denied extends Error {}
+/** רשות אחת מתוך כמה. לכל אחת סכמה משלה במסד, תהליך משלה וטווח מזהים משלה */
+export interface Part {
+  auth: string;
+  schema: string;
+  /** מספר קבוע לרשות, מ-1. לא משנים אותו אחרי שהרשות התחילה לעבוד */
+  n: number;
+  /** הכתובת הפנימית של התהליך שלה */
+  url?: string;
+}
+export const pool = (url: string, part?: Part, max = 10) => {
+  if (part && !/^[a-z][a-z0-9_]{0,40}$/.test(part.schema)) throw new Error(`schema: ${part.schema}`);
+  return new pg.Pool({ connectionString: url, max, options: part ? `-c search_path=${part.schema},public` : undefined });
+};
 
 export class Service {
   world!: World;
@@ -41,15 +54,25 @@ export class Service {
   private names = new Map<string, { first: string; last: string; phone: string }>();
   private busy: Promise<unknown> = Promise.resolve();
   readonly crypt: Crypt;
-  constructor(readonly db: pg.Pool, readonly opt: { demo: boolean; secret: string; notes?: string; policy?: Partial<Policy> }) {
+  constructor(readonly db: pg.Pool, readonly opt: { demo: boolean; secret: string; notes?: string; policy?: Partial<Policy>; part?: Part; /** עותק לחישוב ארצי: בלי שמות */ blind?: boolean }) {
     this.crypt = new Crypt(opt.notes ?? opt.secret);
   }
 
   async start() {
-    await this.db.query("select pg_advisory_lock($1)", [LOCK + 1]).catch(() => {});
-    await this.db.query(SQL);
-    await this.db.query("insert into meta values ('start', $1) on conflict do nothing", [String(this.opt.demo ? 0 : today())]);
-    await this.db.query("select pg_advisory_unlock($1)", [LOCK + 1]).catch(() => {});
+    const c = await this.db.connect();
+    try {
+      await c.query("begin");
+      await c.query("select pg_advisory_xact_lock($1)", [LOCK + 1]);
+      if (this.opt.part) await c.query(`create schema if not exists ${this.opt.part.schema}`);
+      await c.query(SQL);
+      await c.query("insert into meta values ('start', $1) on conflict do nothing", [String(this.opt.demo ? 0 : today())]);
+      if (this.opt.part) {
+        await c.query("insert into meta values ('part', $1) on conflict do nothing", [String(this.opt.part.n)]);
+        const n = Number((await c.query("select value from meta where key = 'part'")).rows[0].value);
+        if (n !== this.opt.part.n) throw new Error(`הרשות ${this.opt.part.auth} הוקמה עם מספר ${n}, ולא ${this.opt.part.n}`);
+      }
+      await c.query("commit");
+    } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
     await this.load();
     // ערכי מדיניות של הפיילוט נכנסים פעם אחת, כאירוע רגיל עם גרסה
     if (this.opt.policy) await this.act(SYSTEM, { t: "rules", rules: { policy: { ...this.world.rules.policy, ...this.opt.policy } }, label: "ערכי מדיניות לפתיחה" }, POLICY_ID);
@@ -58,7 +81,7 @@ export class Service {
   async load(from: "snapshot" | "events" = "snapshot") {
     const snap = from === "snapshot" ? (await this.db.query("select seq, world from snapshots where world ? 'sealed' order by seq desc limit 1")).rows[0] : undefined;
     const start = Number((await this.db.query("select value from meta where key = 'start'")).rows[0].value);
-    this.world = snap ? (JSON.parse(this.crypt.open(snap.world.sealed)) as World) : this.opt.demo ? create() : empty(start);
+    this.world = snap ? (JSON.parse(this.crypt.open(snap.world.sealed)) as World) : this.opt.demo ? create() : { ...empty(start), seq: (this.opt.part?.n ?? 0) * 1e9 };
     this.seq = snap ? snap.seq : 0;
     this.kept.clear();
     this.wide.clear();
@@ -66,6 +89,7 @@ export class Service {
     await this.catchUp(this.db);
   }
   private async identify(db: pg.Pool | pg.PoolClient = this.db) {
+    if (this.opt.blind) return;
     this.names = new Map((await db.query("select ext, first, last, phone from identities")).rows.map((r) => [r.ext, r]));
     for (const p of this.world.people) if (p.ext && !p.first) this.name(p);
   }
@@ -103,6 +127,8 @@ export class Service {
 
   /** רישום פעולה. אותו id פעמיים נרשם פעם אחת, ולכן מותר לנסות שוב אחרי ניתוק */
   async act(u: User, a: Action, id: string = randomUUID()): Promise<number> {
+    // שכונה חדשה שייכת תמיד לרשות שבה היא הוקמה
+    if (a.t === "nbadd" && this.opt.part) a = { ...a, auth: this.opt.part.auth };
     const job = this.busy.then(() => this.write(u, a, id));
     this.busy = job.catch(() => {});
     return job;
@@ -112,7 +138,7 @@ export class Service {
     let touched = false;
     try {
       await c.query("begin");
-      await c.query("select pg_advisory_xact_lock($1)", [LOCK]);
+      await c.query("select pg_advisory_xact_lock($1, hashtext(current_schema()))", [LOCK]);
       await this.catchUp(c);
       const old = (await c.query("select seq, actor from events where id = $1", [id])).rows[0];
       if (old) {
@@ -168,18 +194,28 @@ export class Service {
   /** משתמשים והרשאות. מנהל לא יכול לשנות את עצמו, וכל שינוי נרשם */
   async users(u: User) {
     if (!u.admin) throw new Denied("users");
-    return (await this.db.query("select id, name, role, scope, active from users order by active desc, role, name")).rows;
+    const xs = (await this.db.query("select id, name, role, scope, active from public.users order by active desc, role, name")).rows as { scope: { auth?: string | string[] } }[];
+    return u.auth ? xs.filter((x) => this.here(x.scope.auth)) : xs;
   }
   async setUser(u: User, x: { id: string; name: string; role: string; scope: Record<string, unknown>; active: boolean }) {
     if (!u.admin || x.id === u.id) throw new Denied("users");
     if (!x.id?.trim() || !x.name?.trim() || !["citizen", "companion", "provider", "ops", "state"].includes(x.role) || typeof x.scope !== "object" || !x.scope) throw new SyntaxError("user");
     const scope = Object.fromEntries(Object.entries(x.scope).filter(([k]) => SCOPE.includes(k)));
     if ((x.role === "companion" && !scope.comp) || (x.role === "provider" && !scope.prov) || (x.role === "citizen" && !scope.pid)) throw new SyntaxError("scope");
+    const part = this.opt.part?.auth;
+    if (part) {
+      // מנהל של רשות אחת לא נותן הרשאה ארצית, ולא נוגע במשתמש של רשות אחרת
+      if (u.auth) {
+        const old = (await this.db.query("select scope from public.users where id = $1", [x.id.trim()])).rows[0];
+        if (old && !this.only(old.scope.auth)) throw new Denied("users");
+        scope.auth = part;
+      } else if (!scope.auth && !wide({ role: x.role as User["role"], ...scope })) scope.auth = part;
+    }
     const c = await this.db.connect();
     try {
       await c.query("begin");
-      await c.query("insert into users (id, name, role, scope, active) values ($1,$2,$3,$4,$5) on conflict (id) do update set name = $2, role = $3, scope = $4, active = $5", [x.id.trim(), x.name.trim(), x.role, JSON.stringify(scope), !!x.active]);
-      await c.query("insert into user_log (actor, target, change) values ($1,$2,$3)", [u.id, x.id.trim(), JSON.stringify({ role: x.role, scope, active: !!x.active })]);
+      await c.query("insert into public.users (id, name, role, scope, active) values ($1,$2,$3,$4,$5) on conflict (id) do update set name = $2, role = $3, scope = $4, active = $5", [x.id.trim(), x.name.trim(), x.role, JSON.stringify(scope), !!x.active]);
+      await c.query("insert into public.user_log (actor, target, change) values ($1,$2,$3)", [u.id, x.id.trim(), JSON.stringify({ role: x.role, scope, active: !!x.active })]);
       await c.query("commit");
     } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
   }
@@ -210,9 +246,13 @@ export class Service {
     return csv(r.rows(w, { month: monthStart(month), anon: (x) => createHmac("sha256", this.opt.secret).update(x).digest("base64url").slice(0, 14) }));
   }
   async user(id: string): Promise<User | null> {
-    const r = (await this.db.query("select id, name, role, scope from users where id = $1 and active", [id])).rows[0];
-    return r ? { id: r.id, name: r.name, role: r.role, ...r.scope } : null;
+    const r = (await this.db.query("select id, name, role, scope from public.users where id = $1 and active", [id])).rows[0];
+    const u: User | null = r ? { id: r.id, name: r.name, role: r.role, ...r.scope } : null;
+    // גם אם בקשה הגיעה לתהליך הלא נכון, מי שלא שייך לרשות לא נכנס אליה
+    return u && this.opt.part && !this.opt.blind && !authsOf(u, [this.opt.part.auth]).length ? null : u;
   }
+  private here(a: string | string[] | undefined) { return [a].flat().includes(this.opt.part?.auth); }
+  private only(a: string | string[] | undefined) { return !!a && [a].flat().every((x) => x === this.opt.part?.auth); }
   /** מחיקת פרטי הזיהוי של אדם. האירועים נשארים, בלי דרך לדעת של מי הם */
   async forget(ext: string) {
     await this.db.query("delete from identities where ext = $1", [ext]);
@@ -220,7 +260,7 @@ export class Service {
     await this.load("events");
   }
 }
-const SCOPE = ["comp", "prov", "pid", "nbs", "hq", "research", "fin", "prof", "admin"];
+const SCOPE = ["auth", "comp", "prov", "pid", "nbs", "hq", "research", "fin", "prof", "admin"];
 const POLICY_ID = "00000000-0000-4000-8000-000000000001";
 /** מזהה קבוע ליום, כדי ששני עותקים של השרת לא יקדמו את השעון פעמיים */
 const dayId = (d: number) => `00000000-0000-4000-8000-${String(1e6 + d).padStart(12, "0")}`;
@@ -236,6 +276,6 @@ export const DEMO_USERS: (User & { scope?: never })[] = [
   { id: "state", name: "מטה התוכנית", role: "state" },
 ];
 export async function seedUsers(db: pg.Pool, xs: User[]) {
-  for (const { id, name, role, ...scope } of xs) await db.query("insert into users (id, name, role, scope) values ($1,$2,$3,$4) on conflict (id) do nothing", [id, name, role, JSON.stringify(scope)]);
+  for (const { id, name, role, ...scope } of xs) await db.query("insert into public.users (id, name, role, scope) values ($1,$2,$3,$4) on conflict (id) do nothing", [id, name, role, JSON.stringify(scope)]);
 }
 export { fs };

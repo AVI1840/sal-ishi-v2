@@ -4,7 +4,7 @@ import type { Action, Person, World } from "./engine/types";
 import { date, DOW, DOWS, dm, MONTHS, num, wd } from "./engine/util";
 import { go, useHash } from "./nav";
 import { act, emit, history, isShared, reset, undo, useCalc, useWorld } from "./store";
-import { enter, leave, net, REMOTE, users, ways } from "./link";
+import { enter, leave, net, REMOTE, toAuth, users, ways } from "./link";
 import { myPid } from "./me";
 import { Citizen } from "./citizen/Citizen";
 import { Companion } from "./companion/Companion";
@@ -81,6 +81,7 @@ function Online({ w, view, role }: { w: World; view: string; role: string }) {
       <header className="top">
         <span className="brand" style={{ display: "grid", placeItems: "center" }}>הסל האישי</span>
         <span className="demo" role="status" style={{ display: "inline" }}>{net.error || (net.waiting ? "שומר..." : net.demo ? "נתוני הדגמה" : "")}</span>
+        {net.auths.all.length > 1 && <label className="auth"><span className="sr">רשות</span><select value={net.auths.cur} disabled={net.waiting > 0} onChange={(e) => void toAuth(e.target.value, emit)}>{net.auths.all.map((x) => <option key={x}>{x}</option>)}</select></label>}
         <div className="day"><span className="dt num">{DOWS[wd(w.day)]} {dm(w.day)}</span><button type="button" className="ic" onClick={() => setHelp(true)} aria-label="נוהל עבודה ועזרה"><Icon n="CircleHelp" s={18} /></button><button type="button" onClick={() => void leave(emit)}>יציאה, {me.name}</button></div>
       </header>
       <div className="stage"><main id="main" tabIndex={-1}>

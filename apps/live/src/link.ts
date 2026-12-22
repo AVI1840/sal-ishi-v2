@@ -12,8 +12,10 @@ export interface Server {
   /** פעולות שעוד לא אושרו בשרת */
   waiting: number;
   error: string;
+  /** הרשויות שהמשתמש רשאי לעבור ביניהן, והרשות הפתוחה. ריק כשהמערכת לא מחולקת */
+  auths: { all: string[]; cur: string };
 }
-export const net: Server = { me: null, world: null, demo: false, waiting: 0, error: "" };
+export const net: Server = { me: null, world: null, demo: false, waiting: 0, error: "", auths: { all: [], cur: "" } };
 
 const json = async <T>(r: Response): Promise<T> => {
   if (!r.ok) throw Object.assign(new Error(String(r.status)), { status: r.status });
@@ -72,11 +74,18 @@ export async function pull(changed: () => void) {
   }
   changed();
 }
+/** מעבר לרשות אחרת. מחכה שכל הפעולות של הרשות הנוכחית יישלחו */
+export async function toAuth(to: string, changed: () => void) {
+  if (queue.length || to === net.auths.cur) return;
+  await fetch(`/api/auths?to=${encodeURIComponent(to)}`, { method: "POST" }).then((r) => json(r)).catch(() => { net.error = "אין חיבור. לנסות שוב"; });
+  await enter(null, changed);
+}
 let stream: EventSource | null = null;
 export async function enter(user: string | null, changed: () => void) {
   if (user) await fetch("/api/login", { method: "POST", body: JSON.stringify({ user }) });
   net.me = await fetch("/api/me").then((r) => (r.ok ? (r.json() as Promise<Me>) : null)).catch(() => null);
   if (!net.me) return changed();
+  net.auths = await fetch("/api/auths").then((r) => json<Server["auths"]>(r)).catch(() => ({ all: [], cur: "" }));
   if (queue.length) { net.waiting = queue.length; void drain(changed); }
   await pull(changed);
   stream?.close();

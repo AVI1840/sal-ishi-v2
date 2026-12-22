@@ -8,12 +8,12 @@ create table if not exists events (
   rules_version int not null,
   action jsonb not null
 );
-create or replace function no_change() returns trigger language plpgsql as $$
+create or replace function public.no_change() returns trigger language plpgsql as $$
 begin
   raise exception 'events are append-only';
 end $$;
 drop trigger if exists events_append_only on events;
-create trigger events_append_only before update or delete or truncate on events for each statement execute function no_change();
+create trigger events_append_only before update or delete or truncate on events for each statement execute function public.no_change();
 
 -- פרטי זיהוי, בנפרד. מחיקת שורה כאן מנתקת את האדם מכל האירועים שלו.
 create table if not exists identities (
@@ -24,7 +24,8 @@ create table if not exists identities (
   created_at timestamptz not null default now()
 );
 
-create table if not exists users (
+-- משתמשים והרשאות משותפים לכל הרשויות. כל השאר נמצא בסכמה של הרשות.
+create table if not exists public.users (
   id text primary key,
   name text not null,
   role text not null check (role in ('citizen','companion','provider','ops','state')),
@@ -65,12 +66,12 @@ create table if not exists messages (
 create index if not exists messages_due on messages (next_at) where status = 'new';
 
 -- מי שינה הרשאות למי. כמו האירועים, רק מוסיפים.
-create table if not exists user_log (
+create table if not exists public.user_log (
   n bigserial primary key,
   at timestamptz not null default now(),
   actor text not null,
   target text not null,
   change jsonb not null
 );
-drop trigger if exists user_log_append_only on user_log;
-create trigger user_log_append_only before update or delete or truncate on user_log for each statement execute function no_change();
+drop trigger if exists user_log_append_only on public.user_log;
+create trigger user_log_append_only before update or delete or truncate on public.user_log for each statement execute function public.no_change();

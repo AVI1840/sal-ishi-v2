@@ -164,3 +164,4 @@ textarea,input[type=text],input[type=search],select{border:1px solid var(--line2
 .path .px{position:relative;height:20px;margin-top:3px}.path .px span{position:absolute;font-size:12.5px;color:var(--ink2);white-space:nowrap}
 .path .k{width:12px;height:12px;border-radius:3px;display:inline-block}.path .k.m{border:2px solid var(--am);transform:rotate(45deg) scale(.8);border-radius:0;background:#fff}
 .jn{gap:18px;grid-template-columns:1fr 1fr}@media(max-width:760px){.jn{grid-template-columns:1fr}}
+.top .auth select{height:40px;max-width:40vw;padding:0 10px;border:1px solid #5d7894;border-radius:8px;background:#1f3d5c;color:#fff;font:inherit;font-weight:600}.top .auth option{background:#fff;color:#12243a}
