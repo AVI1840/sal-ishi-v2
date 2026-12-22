@@ -1,10 +1,11 @@
 // העולם: יצירה, התקדמות יום אחרי יום, והפעולות שמשנות אותו.
 // הכול דטרמיניסטי: אותן פעולות באותו סדר נותנות תמיד אותה תוצאה.
 import { BARRIERS, CATS, COMP_NAMES, DEFAULT_RULES, GOALS, GOAL_IDS, LETTERS, NAMES, NBS, PLAN, priceFor, providerFor, T } from "./data";
-import { active, capOf, chance, charge, check, compNow, full, hits, lastCame, open, person, priceOf, ptsOf, recorded, relief, say, svcOf, tpl, trailing } from "./core";
+import { active, capOf, chance, charge, check, compNow, full, hits, lastCame, open, person, priceOf, ptsOf, recorded, relief, say, util30, svcOf, tpl, trailing } from "./core";
 import { ranked, kept } from "./match";
 import { flag, workdays } from "./triage";
 import { applyOps, gaps, seedOps, spread } from "./ops";
+import { assignRoute, MINUTES, setCare, slipping, suggestStage } from "./care";
 import { applyPolicy, leaveProgram } from "./policy";
 import type { Action, BarrierId, Enrollment, Fix, DocId, GoalId, Intake, LogRow, Person, Policy, Role, Service, World } from "./types";
 import { dm, DOW, hash, rel, rng, wd } from "./util";
@@ -92,7 +93,12 @@ function routine(w: World, p: Person, r: number) {
   p.tries = 0;
   (p.calls ??= []).push(w.day);
   if (p.callback !== undefined) p.callback = undefined;
-  if (it.r === "half" && r < 0.3) p.track = { k: "light", from: w.day };
+  const by = w.comps.find((c) => c.id === p.comp)?.name ?? "";
+  // לא כל קשר נרשם בזמן אמת, ולכן הכיסוי מוצג ליד הדקות
+  if (hash("wk", p.id, w.day) < 0.84) (p.work ??= []).push([w.day, it.r === "hospital" || p.tries > 2 ? "visit" : "call", MINUTES[Math.floor(hash("mn", p.id, w.day) * 4) + (p.level === 3 ? 1 : 0)]!]);
+  if (it.r === "half" && (p.route?.id === "step" ? true : r < 0.3)) setCare(w, p, p.route?.id === "step" && slipping(w, { ...p, track: { k: "light", from: 0 } }) ? "full" : "light", p.route?.id === "step" ? "לפי מסלול הניסוי" : "לבקשת האדם", by);
+  if (it.r === "wake") setCare(w, p, r < 0.8 ? "full" : "light", "השימוש ירד", by);
+  if (it.r === "regress" || it.r === "stage") { stageNow(w, p, by); return; }
   if (it.r === "level3" || it.r === "review") p.rev = w.day;
   if (["hospital", "routine", "half", "level3", "review", "meal", "back"].includes(it.r)) return;
   const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
@@ -109,6 +115,7 @@ function routine(w: World, p: Person, r: number) {
   if (e) swapBest(w, p, e);
   else addBest(w, p);
 }
+const stageNow = (w: World, p: Person, by: string) => { const n = suggestStage(w, p).n; (p.stages ??= []).push({ day: w.day, n, sug: n, by }); };
 const solve = (p: Person, b: BarrierId, d: number) => {
   const x = p.barriers.find((y) => y.id === b);
   if (x && x.solved === undefined) x.solved = d;
@@ -227,7 +234,7 @@ function step(w: World) {
   // שירות מוגבל בזמן נסגר ביום שנקבע, והשהיה מסתיימת לבד
   for (const p of w.people) {
     for (const e of p.enr) if (e.status === "active" && e.until !== undefined && e.until <= d) end(w, e, "התקופה הסתיימה");
-    if (p.track?.until !== undefined && p.track.until <= d) p.track = undefined;
+    if (p.track?.until !== undefined && p.track.until <= d) setCare(w, p, "full", "סוף ההשהיה", "מערכת");
   }
   if (sim) {
     // מפעיל שקיבל תזכורת מדווח למחרת
@@ -265,6 +272,8 @@ function step(w: World) {
     if (p.id === HAIM) continue;
     const k = n - p.joined;
     measured(w, p, k, lead);
+    // עדכון שלב ברבעון, בצוות הרקע. אצל רונית מהיום והלאה המשתמש מעדכן
+    if (k > 0 && (k - 24 - Math.floor(hash("sg", p.id) * 9)) % 88 === 0 && hash("sh", p.id, k) < 0.9 && !(lead && p.comp === RONIT) && p.track?.k !== "pause") stageNow(w, p, w.comps.find((c) => c.id === p.comp)!.name);
     if (k === 3 + Math.floor(hash("f1", p.id) * 9)) addBest(w, p, true);
     if (k === 9 + Math.floor(hash("f2", p.id) * 14)) addBest(w, p, true);
     if (k === 30 + Math.floor(hash("f3", p.id) * 25) && hash("w3", p.id) < 0.72) addBest(w, p, true);
@@ -359,13 +368,16 @@ export function create(policy?: Partial<Policy>): World {
   makePeople(w);
   const h = w.people.find((p) => p.id === HAIM)!;
   Object.assign(h, { first: "חיים", last: "כ", g: "m", age: 78, level: 1, lang: "עברית", mobility: "walk", alone: true, morning: true, goals: ["people", "move", "family"], barriers: [], channel: "app", joined: -44, lastContact: -44, share: true, family: { name: "מיכל", rel: "הבת", on: true }, meas: [{ day: -44, by: "רונית", a: [0, 0, 0, 3, 1, 1] }] } satisfies Partial<Person>);
+  // בנתוני ההדגמה כולם שויכו ביום ההצטרפות
+  if (w.rules.policy.stepShare !== null) for (const p of w.people) { w.day = p.joined; assignRoute(w, p); }
+  w.day = START;
   while (w.day < 0) step(w);
   seedHaim(w, h);
   // מגוון פניות בתיק של רונית
   const mine = w.people.filter((p) => p.comp === RONIT && p.id !== HAIM && p.hospital === undefined);
   const calm = mine.filter((p) => !flag(w, p));
   if (calm[1]) calm[1].callback = -1;
-  if (calm[3]) Object.assign(calm[3], { joined: -181, handled: undefined });
+  if (calm[3]) Object.assign(calm[3], { joined: -181, handled: undefined, ...(w.rules.policy.stepShare !== null ? { route: { id: "full", day: -181 } } : {}) });
   if (calm[5]) Object.assign(calm[5], { joined: -15, meas: [], enr: [], led: [], handled: undefined, lastContact: -15 });
   if (calm[7]) calm[7].hospital = -1;
   // בקשות לשירות שאין בשכונה
@@ -381,6 +393,7 @@ export function create(policy?: Partial<Policy>): World {
   seedOps(w);
   seedIntake(w);
   seedPolicy(w);
+  seedCare(w);
   return w;
 }
 
@@ -403,6 +416,49 @@ function seedPolicy(w: World) {
   go(-8, { t: "comm", nb: "pz", sum: 640, what: "מפגש שכונתי, 32 משתתפים" });
   w.day = day;
   w.log = w.log.filter((l) => l.pid === undefined || l.pid === HAIM || w.people.find((p) => p.id === l.pid)?.comp === RONIT);
+}
+
+/** שלושה אנשים ותיקים אצל רונית: ירידה בליווי מצומצם, מועד מעבר לפי המסלול, וסימן לנסיגה */
+function seedCare(w: World) {
+  const day = w.day;
+  const free = w.people.filter((p) => p.comp === RONIT && p.id !== HAIM && !flag(w, p) && p.level < 3 && p.joined < -90 && p.meas.length > 0 && p.enr.some((e) => e.status === "active" && e.att.length > 9));
+  const at = (d: number, f: () => void) => { w.day = d; f(); };
+  const older = (p: Person, n: number) => {
+    // הרבעון הראשון משוכפל אחורה באותם ימים בשבוע, כדי שהרצף על ציר הזמן יהיה מלא
+    for (let i = 0; i < n; i++) {
+      for (const e of p.enr) if (e.att.length && tpl(svcOf(w, e.svc)).kind !== "product") { const x = e.att.filter((a) => a[0] < e.att[0]![0] + 91); e.att = [...x.map((a): (typeof x)[number] => [a[0] - 91, a[1]]), ...e.att]; e.start -= 91; p.led.push(...p.led.filter((l) => l[2] === e.id && l[0] < x[0]![0] + 91 && l[0] >= x[0]![0]).map((l): typeof l => [l[0] - 91, l[1], l[2]])); }
+      p.joined -= 91;
+    }
+    p.led.sort((x, y) => x[0] - y[0]);
+    p.meas[0]!.day = p.joined + 3;
+    p.stages = [];
+    p.calls = [p.joined + 2, ...(p.calls ?? [])];
+    for (const [k, s] of [[30, 2], [118, 3], [206, 4]] as const) if (p.joined + k < -20) p.stages.push({ day: p.joined + k, n: s, sug: s, by: "רונית" });
+  };
+  const [a, b] = free;
+  const c = free.slice(2).filter((p) => suggestStage(w, p).n >= 3).sort((x, y) => util30(w, y) - util30(w, x))[0];
+  const drop = (p: Person, from: number, r: number) => { for (const e of p.enr) e.att = e.att.map((x) => (x[0] >= from && x[1] === "came" && hash("dr", p.id, x[0]) < r ? [x[0], "cancelled"] : x)); const ok = new Set(p.enr.flatMap((e) => e.att.filter((x) => x[1] === "came").map((x) => `${x[0]}|${e.id}`))); p.led = p.led.filter((l) => l[0] < from || ok.has(`${l[0]}|${l[2]}`)); };
+  if (a) {
+    older(a, 2);
+    at(-74, () => setCare(w, a, "light", "לבקשת האדם. שגרה קבועה כבר שלושה חודשים", "רונית"));
+    drop(a, -31, 0.72);
+    Object.assign(a, { handled: -50, lastContact: -50, rev: -74 });
+  }
+  if (b) {
+    older(b, 1);
+    Object.assign(b, { joined: -181, handled: -20, lastContact: -20 });
+    b.meas[0]!.day = -178;
+    if (w.rules.policy.stepShare !== null) b.route = { id: "step", day: -181 };
+  }
+  if (c) {
+    older(c, 2);
+    if (c.route) c.route.id = "full";
+    c.stages = [{ day: c.joined + 30, n: 2, sug: 2, by: "רונית" }, { day: -60, n: 4, sug: 3, by: "רונית", note: "שגרה קבועה, בלי עזרה" }];
+    c.barriers = [...c.barriers.map((x) => ({ ...x, solved: x.solved ?? -90 })), { id: "mood", since: -12 }];
+    c.meas.push({ ...structuredClone(c.meas[0]!), day: c.joined + 95, sat: 2 });
+    Object.assign(c, { handled: -30, lastContact: -30 });
+  }
+  w.day = day;
 }
 
 /** ששה אנשים שנקלטו אתמול ועוד לא שובצו, ושכונה אחת באמצע הקמה */
@@ -740,6 +796,7 @@ export function apply(w: World, a: Action): void {
       p.handled = w.day;
       p.lastContact = w.day;
       p.calls = [w.day];
+      assignRoute(w, p);
       log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `שיחת היכרות והסכמה להצטרף. חשוב ${say(p, "לו", "לה")}: ${a.goals.map((g) => GOALS[g].about).join(", ")}${a.barriers.length ? `. מה מקשה: ${a.barriers.map((b) => BARRIERS[b].about).join(", ")}` : ""}. מולאה מדידת כניסה.` });
       return;
     }

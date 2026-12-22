@@ -175,7 +175,7 @@ describe("ארוחות חמות", () => {
 });
 
 describe("מסלולי ליווי ויציאה", () => {
-  it("ניהול עצמאי רק אחרי חצי שנה, עם קשר רבעוני", () => {
+  it("ליווי מצומצם רק אחרי חצי שנה, עם שיחה כל 90 יום", () => {
     const w = fresh();
     const p = calm(w);
     act(w, { t: "track", pid: p.id, k: "light" });
@@ -183,7 +183,7 @@ describe("מסלולי ליווי ויציאה", () => {
     p.joined = -180;
     act(w, { t: "track", pid: p.id, k: "light" });
     expect(p.track?.k).toBe("light");
-    p.led = []; p.enr = [{ id: "e", svc: svc(w, "club").id, start: 0, end: 80, status: "ended", by: "citizen", att: [[79, "came"]] }];
+    p.stages = undefined; p.led = [[79, 300, "e"]]; p.enr = [{ id: "e", svc: svc(w, "club").id, start: 0, end: 80, status: "ended", by: "citizen", att: [[79, "came"]] }];
     w.day = 80;
     expect(flag(w, p)).toBeNull();
     w.day = 90;

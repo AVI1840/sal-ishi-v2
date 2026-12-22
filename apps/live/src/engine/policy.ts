@@ -2,6 +2,7 @@
 // מה שהוכרע פועל תמיד. מה שעוד לא הוכרע הוא null, ואז כל בקשה עולה לרמה הארצית או שהכלל כבוי.
 import { COST, OUTLIER, REF_MIN, T, TPL, BASE, FLOOR, CAT_IDS, WALLET } from "./data";
 import { active, costNow, live, perMonth, person, wallet, priceOf, svcOf, tpl, util30, lastCame } from "./core";
+import { CARE, CONTACT, setCare, STAGE, suggestStage } from "./care";
 import type { Action, Cat, ContribId, Enrollment, ExitId, Person, Req, Service, Sug, World } from "./types";
 import { dm, monthStart, num, sum } from "./util";
 
@@ -125,6 +126,7 @@ function ask(w: World, p: Person, x: Pick<Req, "k" | "why" | "at"> & Partial<Req
   return true;
 }
 const touch = (w: World, p: Person) => { p.handled = w.day; p.lastContact = w.day; (p.calls ??= []).push(w.day); };
+const nameOf = (w: World, p: Person) => w.comps.find((c) => c.id === p.comp)?.name ?? "מלווה";
 
 /** מחזיר טקסט ליומן. null: לא פעולה מהסוג הזה. ריק: הפעולה לא מותרת במצב הנוכחי */
 export function applyPolicy(w: World, a: Action, add: Add, end: End): { text: string; pid?: string; state?: boolean } | null {
@@ -135,14 +137,35 @@ export function applyPolicy(w: World, a: Action, add: Add, end: End): { text: st
       touch(w, p);
       p.rev = w.day;
       if (a.res !== "adapt") ask(w, p, { k: "track", to: a.res, why: a.why, at: "mgr" });
-      return { pid: p.id, text: `בחינה משותפת: ${a.res === "adapt" ? "ממשיכים בליווי מותאם" : a.res === "light" ? "הוצע ליווי שימור, מחכה לאישור הרכז" : "הוצעה השהיה של שלושה חודשים, מחכה לאישור הרכז"}. ${a.why}` };
+      return { pid: p.id, text: `בחינה משותפת: ${a.res === "adapt" ? "ממשיכים בליווי מותאם" : a.res === "light" ? "הוצע ליווי מצומצם, מחכה לאישור הרכז" : "הוצעה השהיה של שלושה חודשים, מחכה לאישור הרכז"}. ${a.why}` };
     }
     case "track": {
       const p = person(w, a.pid);
-      if (a.k === "light" && !canLight(w, p)) return no;
-      p.track = a.k === "light" ? { k: "light", from: w.day } : undefined;
+      const was = p.track?.k ?? "full";
+      if (a.k === "light" && was !== "light" && !canLight(w, p)) return no;
+      const why = a.why?.trim() || "לבקשת האדם";
+      setCare(w, p, a.k, why, nameOf(w, p));
       touch(w, p);
-      return { pid: p.id, text: a.k === "light" ? "מעבר לניהול עצמאי, לבקשת האדם. שיחה אחת לשלושה חודשים, ומעקב רמזור." : "חזרה לליווי רגיל" };
+      return { pid: p.id, text: `${was === a.k ? `נבחן, ונשארים ב${CARE[a.k].name}` : a.k === "light" ? `מעבר ל${CARE.light.name}` : `חזרה ל${CARE.full.name}`}. ${why}` };
+    }
+    case "stage": {
+      const p = person(w, a.pid);
+      if (!STAGE[a.n]) return no;
+      const last = p.stages?.at(-1);
+      const x = { day: w.day, n: a.n, sug: suggestStage(w, p).n, by: nameOf(w, p), ...(a.lead ? { lead: true } : {}), ...(a.note?.trim() ? { note: a.note.trim() } : {}) };
+      // תיקון באותו יום מחליף, כדי שטעות לא תיראה כמו שינוי
+      if (last?.day === w.day) p.stages!.pop();
+      (p.stages ??= []).push(x);
+      return { pid: p.id, text: `שלב ${a.n}, ${STAGE[a.n].name}${a.lead ? ", עם תגית מוביל" : ""}${x.sug !== a.n ? `. ההצעה הייתה שלב ${x.sug}` : ""}${x.note ? `. ${x.note}` : ""}` };
+    }
+    case "spent": {
+      const p = person(w, a.pid);
+      if (!CONTACT[a.k] || !(a.min > 0 && a.min <= 480)) return no;
+      // אותו סוג קשר באותו יום: המספר החדש מחליף
+      p.work = (p.work ?? []).filter((x) => !(x[0] === w.day && x[1] === a.k));
+      p.work.push([w.day, a.k, Math.round(a.min)]);
+      if (a.k !== "coord") { p.lastContact = w.day; if (!p.calls?.includes(w.day)) (p.calls ??= []).push(w.day); }
+      return no;
     }
     case "exit": {
       const p = person(w, a.pid);
@@ -187,8 +210,8 @@ export function applyPolicy(w: World, a: Action, add: Add, end: End): { text: st
       r.st = a.ok ? "ok" : "no";
       r.done = w.day;
       if (a.ok && r.k === "disc") p.disc = { pct: r.pct!, by: r.at === "mgr" ? "רכז" : "רמה ארצית", day: w.day };
-      if (a.ok && r.k === "track") p.track = r.to === "pause" ? { k: "pause", from: w.day, until: w.day + 90 } : { k: "light", from: w.day };
-      return { pid: p.id, text: `${r.k === "disc" ? `הנחה של ${r.pct}%` : r.k === "appeal" ? "ערר" : r.to === "pause" ? "השהיה של שלושה חודשים" : "ליווי שימור"}: ${a.ok ? "אושר" : "לא אושר"}` };
+      if (a.ok && r.k === "track") setCare(w, p, r.to!, r.why, "רכז השכונה", r.to === "pause" ? w.day + 90 : undefined);
+      return { pid: p.id, text: `${r.k === "disc" ? `הנחה של ${r.pct}%` : r.k === "appeal" ? "ערר" : r.to === "pause" ? "השהיה של שלושה חודשים" : CARE.light.name}: ${a.ok ? "אושר" : "לא אושר"}` };
     }
     case "sugset": {
       const x = (w.ops.sug ?? []).find((y) => y.id === a.id);
@@ -207,6 +230,6 @@ export function applyPolicy(w: World, a: Action, add: Add, end: End): { text: st
   return null;
 }
 /** ימים שבהם נפתח חלון החלטה, למסך */
-export const reqText = (r: Req) => (r.k === "disc" ? `הנחה של ${r.pct}% בהשתתפות העצמית` : r.k === "appeal" ? "ערר לוועדת הסל" : r.to === "pause" ? "השהיה של שלושה חודשים" : "ליווי שימור");
+export const reqText = (r: Req) => (r.k === "disc" ? `הנחה של ${r.pct}% בהשתתפות העצמית` : r.k === "appeal" ? "ערר לוועדת הסל" : r.to === "pause" ? "השהיה של שלושה חודשים" : CARE.light.name);
 export const sugType = (s: Sug) => (s.tpl === "new" ? "סוג שירות חדש" : T[s.tpl]!.name);
 

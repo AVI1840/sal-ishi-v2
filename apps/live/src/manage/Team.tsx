@@ -31,7 +31,7 @@ export function Team({ w, nb }: { w: World; nb?: string }) {
               <td><div className="row wrap" style={{ gap: 6 }}><Btn v="quiet" onClick={() => setMv(t)} disabled={!t.n}>להעביר</Btn>{t.c.away ? <Btn v="quiet" onClick={() => act({ t: "back", comp: t.c.id })}>חזרה</Btn> : <Btn v="quiet" onClick={() => setAw(t)}>היעדרות</Btn>}<Btn v="quiet" onClick={() => setEnd(t)}>סיום עבודה</Btn></div></td></tr>))}
         </tbody></table></div>
       ) : <Empty icon="Users" title="עוד אין מלוות בשכונה הזאת" />}
-      <p className="sm mut">משוקלל: אדם ברמה 1 נספר 0.85, ברמה 2 אחד, וברמה 3 {w3 ?? 1.45}.{lightW !== null ? ` מי שמנהל לבד: כפול ${lightW}.` : ""} זו הנחת עבודה שצריך לכייל בפיילוט.</p>
+      <p className="sm mut">משוקלל: אדם ברמה 1 נספר 0.85, ברמה 2 אחד, וברמה 3 {w3 ?? 1.45}.{lightW !== null ? ` ליווי מצומצם: כפול ${lightW}.` : ""} זו הנחת עבודה שצריך לכייל בפיילוט.</p>
       {mv && <Move w={w} t={mv} close={() => setMv(null)} />}
       {aw && <Away w={w} t={aw} close={() => setAw(null)} />}
       {add && <Add w={w} nb={nb} close={() => setAdd(false)} />}

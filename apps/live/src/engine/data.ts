@@ -32,7 +32,7 @@ export const DEFAULT_RULES: Rules = {
   },
   learn: false,
   // null: עוד לא הוכרע. הערכים נקבעים במסך הכללים, ועד אז הכלל לא פעיל וכל בקשה עולה לרמה הארצית
-  policy: { lightAfter: 180, reviewL3: 90, reviewAfter: null, discComp: null, discMgr: null, discShare: null, meal12: null, meal3: null, mealWeeks: null, contrib: null, contribCap: null, rollover: null, w3: null, lightW: null, realize: null, retain: null, gate: null, sugDays: null },
+  policy: { lightAfter: 180, lightEvery: 90, halfTo: null, backUse: null, stepShare: null, stageEvery: null, stageReg: 1, stageWeeks: 12, reviewL3: 90, reviewAfter: null, discComp: null, discMgr: null, discShare: null, meal12: null, meal3: null, mealWeeks: null, contrib: null, contribCap: null, rollover: null, w3: null, lightW: null, realize: null, retain: null, gate: null, sugDays: null },
   version: 1,
 };
 

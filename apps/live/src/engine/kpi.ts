@@ -2,6 +2,7 @@
 import { FIRST_DAYS, FLOOR, CATS, SMALL } from "./data";
 import { came, counts, everyone, live, svcOf, tpl } from "./core";
 import { agg, byNb, change } from "./metrics";
+import { routeRows, stageRows } from "./care";
 import { breadth, rag } from "./policy";
 import { flag } from "./triage";
 import type { Person, World } from "./types";
@@ -102,3 +103,5 @@ export const levels = agg("levels", (w: World): LevelRow[] => {
   });
 });
 export const breadthOf = agg("breadth", breadth);
+export const routes = agg("routes", (w: World) => routeRows(w));
+export const stages = agg("stages", stageRows);

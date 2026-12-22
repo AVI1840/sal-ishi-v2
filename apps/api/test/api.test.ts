@@ -266,8 +266,10 @@ describe("טקסט חופשי, הודעות והרשאות", () => {
   });
   it("מה שנאמר בשיחה לא קריא במסד, וחוזר שלם אחרי טעינה מחדש ואחרי החלפת מפתח", async () => {
     await x.act(U.ronit!, { t: "talk", pid: "pz-000", note: "פחדתי ליפול במדרגות", barriers: ["fall"], fixes: [], consent: "voice" });
+    await x.act(U.ronit!, { t: "stage", pid: "pz-000", n: 2, note: "מתקשה מאז הנפילה" });
+    await x.act(U.ronit!, { t: "track", pid: "pz-000", k: "full", why: "עבר ניתוח" });
     const raw = JSON.stringify((await db.query("select action from events")).rows);
-    expect(raw).not.toContain("פחדתי");
+    for (const t of ["פחדתי", "מתקשה מאז", "עבר ניתוח"]) expect(raw).not.toContain(t);
     expect(raw).toContain("enc:");
     const y = new Service(db, { demo: true, secret: "k", notes: "newer,new-key" });
     await y.load("events");

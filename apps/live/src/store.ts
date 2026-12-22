@@ -6,7 +6,7 @@ import { empty, apply } from "./engine/sim";
 import type { Action, World } from "./engine/types";
 import { net, REMOTE, sendRemote, share, type Shared } from "./link";
 
-const KEY = "sal-live-3";
+const KEY = "sal-live-4";
 const blank = empty(0);
 const fresh = (): World => (day0 ? (JSON.parse(day0) as World) : blank);
 let world: World = fresh();

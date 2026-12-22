@@ -1,6 +1,7 @@
 // קבצים שיוצאים מהמערכת. כל דוח נבנה מאותם נתונים שעל המסך, ולכן אפשר לבדוק אחד מול השני.
 import { ASK, CATS, SAT } from "./data";
 import { capOf, came, everyone, tpl } from "./core";
+import { careAt, CARE, minutes, ROUTE, routeRows } from "./care";
 import { gaps, groups, payments } from "./ops";
 import type { World } from "./types";
 import { date, DOW, hash, pct } from "./util";
@@ -48,7 +49,11 @@ export const REPORTS: Report[] = [
   },
   {
     id: "research", name: "מדידה לחוקר", about: "שורה לכל מדידה, עם מזהה מחקר במקום שם. גיל בקבוצות של חמש שנים", who: "חוקר מאושר", names: false,
-    rows: (w, { anon = demoId }) => [["מזהה מחקר", "שכונה", "קבוצת גיל", "רמת סיעוד", "ימים מההצטרפות", "מדידה מספר", ...ASK.map((q) => q.name), SAT.name, "הגעות עד המדידה", "סיבת יציאה"], ...everyone(w).flatMap((p) => p.meas.map((m, i): Row => [anon(p.id), nm(w, p.nb), `${Math.floor(p.age / 5) * 5}-${Math.floor(p.age / 5) * 5 + 4}`, p.level, m.day - p.joined, i + 1, ...m.a, m.sat ?? "", came(p, p.joined, m.day), p.exit?.why ?? ""])).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || Number(a[5]) - Number(b[5]))],
+    rows: (w, { anon = demoId }) => [["מזהה מחקר", "שכונה", "קבוצת גיל", "רמת סיעוד", "ימים מההצטרפות", "מדידה מספר", ...ASK.map((q) => q.name), SAT.name, "הגעות עד המדידה", "סיבת יציאה", "מסלול ניסוי", "רמת ליווי במדידה", "דקות ליווי עד המדידה", "שלב שאושר"], ...everyone(w).flatMap((p) => p.meas.map((m, i): Row => [anon(p.id), nm(w, p.nb), `${Math.floor(p.age / 5) * 5}-${Math.floor(p.age / 5) * 5 + 4}`, p.level, m.day - p.joined, i + 1, ...m.a, m.sat ?? "", came(p, p.joined, m.day), p.exit?.why ?? "", p.route?.id ?? "", careAt(p, m.day), minutes(p, p.joined, m.day + 1), (p.stages ?? []).filter((s) => s.day <= m.day).at(-1)?.n ?? ""])).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || Number(a[5]) - Number(b[5]))],
+  },
+  {
+    id: "care", name: "זמן ליווי לפי מסלול", about: "שורה לכל שכונה ומסלול: אנשים, דקות לאדם, ובכמה מימי הקשר נרשם זמן. בלי פילוח לפי מלווה", who: "רכז שכונה, מטה, בקרה כספית", names: false,
+    rows: (w, { month }) => { const to = Math.min(month + 31, w.day + 1); const x = (n: number | null, f: (y: number) => string | number) => (n === null ? "מעט אנשים" : f(n)); return [["חודש", "שכונה", "מסלול", "אנשים", "דקות לאדם ב-30 ימים", "כיסוי הרישום", "מימוש הסל", "בליווי מצומצם", "חזרו לליווי מלא"], ...w.nbs.filter((n) => !n.setup).flatMap((n) => routeRows(w, n.id, month, to).map((r) => [iso(month).slice(0, 7), n.name, r.id === "none" ? "לא בניסוי" : ROUTE[r.id].name, r.n || "מעט אנשים", x(r.min, Math.round), x(r.cover, pct), x(r.util, pct), x(r.light, (y) => y), x(r.back, (y) => y)]))]; },
   },
   {
     id: "log", name: "יומן פעולות", about: "מי עשה מה ומתי: החלטות, שיבוצים, אישורים, תזכורות וצפיות", who: "ביקורת, אבטחת מידע", names: false,
@@ -56,4 +61,4 @@ export const REPORTS: Report[] = [
   },
 ];
 /** תיאור העמודות של דוח המחקר, כדי שהקובץ יובן בלי לשאול */
-export const CODEBOOK: Row[] = [["עמודה", "משמעות"], ...ASK.map((q): Row => [q.name, `${q.q} ${q.o.map((o, i) => `${i}=${o}`).join(", ")}`]), [SAT.name, `${SAT.q} ${SAT.o.map((o, i) => `${i}=${o}`).join(", ")}. נשאלת רק במדידה חוזרת`], ["סיבת יציאה", "level=מעבר לרמה 4 ומעלה, moved=מעבר דירה, died=פטירה, asked=לבקשת האדם. ריק: בתוכנית"], ["ימים מההצטרפות", "0 הוא יום ההצטרפות"], ["הגעות עד המדידה", "מספר מפגשים שדווחה בהם הגעה"]];
+export const CODEBOOK: Row[] = [["עמודה", "משמעות"], ...ASK.map((q): Row => [q.name, `${q.q} ${q.o.map((o, i) => `${i}=${o}`).join(", ")}`]), [SAT.name, `${SAT.q} ${SAT.o.map((o, i) => `${i}=${o}`).join(", ")}. נשאלת רק במדידה חוזרת`], ["סיבת יציאה", "level=מעבר לרמה 4 ומעלה, moved=מעבר דירה, died=פטירה, asked=לבקשת האדם. ריק: בתוכנית"], ["ימים מההצטרפות", "0 הוא יום ההצטרפות"], ["הגעות עד המדידה", "מספר מפגשים שדווחה בהם הגעה"], ["מסלול ניסוי", `full=${ROUTE.full.name}, step=${ROUTE.step.name}. ריק: לא בניסוי`], ["רמת ליווי במדידה", `full=${CARE.full.name}, light=${CARE.light.name}, pause=${CARE.pause.name}`], ["דקות ליווי עד המדידה", "סכום הזמן שנרשם. לא כל קשר נרשם"], ["שלב שאושר", "1 עד 4, הערכת המלווה. לא מדד תוצאה"]];

@@ -113,7 +113,7 @@ export async function share(got: (xs: { id: string; a: Action }[]) => void): Pro
   if (!host?.use) return null;
   const db = (await host.use("db").catch(() => null)) as { collection(p: string): Col } | null;
   if (!db) return null;
-  const c = db.collection("log4");
+  const c = db.collection("log5");
   let line: Promise<unknown> = Promise.resolve();
   let mine = 0;
   let last: { id: string; a: Action }[] | null = null;

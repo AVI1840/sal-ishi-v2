@@ -122,8 +122,16 @@ export interface Person {
   lost?: { tpl: string; day: number };
   /** ימי הקשר של המלווה עם האדם */
   calls?: number[];
-  /** מסלול הליווי. אין ערך: ליווי רגיל */
+  /** רמת הליווי עכשיו. אין ערך: ליווי מלא */
   track?: Track;
+  /** כל שינוי ברמת הליווי, וכל החלטה להישאר בה */
+  care?: Care[];
+  /** שלבי התפתחות שהמלווה אישרה */
+  stages?: Stage[];
+  /** שיוך למסלול הניסוי */
+  route?: { id: RouteId; day: number };
+  /** זמן ליווי: יום, סוג קשר, דקות */
+  work?: [number, ContactK, number][];
   /** מתי נבחנה התוכנית במשותף */
   rev?: number;
   /** הנחה בהשתתפות העצמית, באחוזים מהמחיר */
@@ -139,6 +147,26 @@ export interface Track {
   from: number;
   until?: number;
 }
+export type CareK = "full" | Track["k"];
+export interface Care {
+  day: number;
+  k: CareK;
+  why: string;
+  by: string;
+}
+export type StageN = 1 | 2 | 3 | 4;
+export interface Stage {
+  day: number;
+  n: StageN;
+  /** מה המערכת הציעה באותו יום */
+  sug: StageN;
+  by: string;
+  /** מוביל או מתנדב. תגית, לא שלב */
+  lead?: boolean;
+  note?: string;
+}
+export type RouteId = "full" | "step";
+export type ContactK = "call" | "visit" | "meet" | "coord";
 export type ExitId = "level" | "moved" | "died" | "asked";
 export type ContribId = "led" | "org" | "cook" | "vol";
 /** בקשה שעולה במדרג הסמכויות */
@@ -171,8 +199,21 @@ export interface Sug {
 }
 /** פרמטרים של מדיניות. ערך null: עוד לא הוכרע, והכלל לא פעיל עד שנקבע */
 export interface Policy {
-  /** מעבר לניהול עצמאי לבקשת האדם, אחרי כמה ימים */
+  /** מתי אפשר לעבור לליווי מצומצם, בימים מההצטרפות */
   lightAfter: number;
+  /** כל כמה ימים מתקשרים בליווי מצומצם */
+  lightEvery: number;
+  /** מה ברירת המחדל אחרי חצי שנה. null: עוד לא הוכרע, ובוחרים יחד */
+  halfTo: "full" | "light" | null;
+  /** שימוש שמתחתיו חוזרים לליווי מלא. null: הדגל האדום */
+  backUse: number | null;
+  /** איזה חלק מהמצטרפים משויך למסלול המדורג. null: אין ניסוי */
+  stepShare: number | null;
+  /** כל כמה ימים מעדכנים שלב. null: בלי תזכורת */
+  stageEvery: number | null;
+  /** הגעות בשבוע שנחשבות שגרה, וכמה שבועות עד שלב 4. משמשים רק להצעה */
+  stageReg: number;
+  stageWeeks: number;
   /** הערכת מצב יזומה ברמה 3, אחרי כמה ימים */
   reviewL3: number;
   /** בחינה משותפת למי שכמעט לא משתתף, אחרי כמה ימים */
@@ -352,7 +393,9 @@ export type Action =
   | { t: "propose"; pid: string; svc: string }
   | { t: "measure"; pid: string; a: number[]; sat?: number }
   | { t: "review"; pid: string; res: "adapt" | "light" | "pause"; why: string }
-  | { t: "track"; pid: string; k: "full" | "light" }
+  | { t: "track"; pid: string; k: "full" | "light"; why?: string }
+  | { t: "stage"; pid: string; n: StageN; lead?: boolean; note?: string }
+  | { t: "spent"; pid: string; k: ContactK; min: number }
   | { t: "exit"; pid: string; why: ExitId }
   | { t: "disc"; pid: string; pct: number; why: string }
   | { t: "appeal"; pid: string; why: string; role: Role }

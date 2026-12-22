@@ -1,11 +1,12 @@
 // למי לפנות היום ולמה. כלל אחד לכל סיבה, לפי סדר חומרה קבוע וגלוי.
 import { MEASURE_EVERY, T, WALLET } from "./data";
 import { active, compNow, hits, lastCame, svcOf, tpl, trailing, util30 } from "./core";
+import { backAt, regress, slipping, stageDue, stageOf, stepDue, suggestStage, STAGE } from "./care";
 import { idle } from "./policy";
 import type { Person, World } from "./types";
 import { ago, monthEnd, pct, rel, wd } from "./util";
 
-export type Reason = "hospital" | "callback" | "closed" | "new" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "level3" | "review" | "meal" | "back" | "measure" | "routine";
+export type Reason = "hospital" | "callback" | "closed" | "new" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "level3" | "review" | "meal" | "back" | "wake" | "regress" | "stage" | "measure" | "routine";
 export interface Item {
   p: Person;
   r: Reason;
@@ -33,6 +34,9 @@ export const REASON: Record<Reason, { name: string; tone: "red" | "amber" | "blu
   review: { name: "בחינה משותפת", tone: "amber", rule: "כמעט לא משתתף: בחינה עם הרכז" },
   meal: { name: "ארוחות מסתיימות", tone: "amber", rule: "שבוע לפני סוף התקופה בוחנים מחדש" },
   back: { name: "סוף השהיה", tone: "amber", rule: "שבוע לפני סוף ההשהיה מתקשרים" },
+  wake: { name: "שימוש יורד בליווי מצומצם", tone: "amber", rule: "מתחת לסף שנקבע: לבחון חזרה לליווי מלא" },
+  regress: { name: "סימן לנסיגה", tone: "amber", rule: "הסימנים מתאימים לשלב נמוך מזה שאושר" },
+  stage: { name: "עדכון שלב", tone: "blue", rule: "הגיע מועד העדכון של שלב ההתפתחות" },
   measure: { name: "מועד מדידה", tone: "blue", rule: "מדידה בכניסה, אחרי שלושה חודשים, ובסוף כל שנה" },
   routine: { name: "שיחת שגרה", tone: "blue", rule: "45 ימים בלי שיחה" },
 };
@@ -79,25 +83,30 @@ export function flag(w: World, p: Person): Item | null {
   if (!seen && w.day - Math.max(p.joined, h) >= 14) return mk("first", 60, p.joined + 14, `${w.day - p.joined} ימים בתוכנית ועוד אין שירות`, act.length ? "יש הרשמה, אבל עוד לא הייתה הגעה." : "עוד לא נבחר שירות.", "לבחור יחד שירות ראשון");
   const risky = act.find((e) => e.by === "citizen" && e.start > w.day - 6 && e.start > h && !e.att.length && hits(p, svcOf(w, e.svc), e).some((b) => b !== "digital"));
   if (risky) return mk("risk", 56, risky.start, `${he ? "נרשם" : "נרשמה"} לבד ל${tpl(svcOf(w, risky.svc)).short}`, "יש קושי פתוח שפוגש את השירות הזה. שיחה קצרה לפני המפגש הראשון עוזרת.", "לסגור את הקושי לפני המפגש הראשון", risky.id);
-  if (p.track) {
-    // ניהול עצמאי: שיחה אחת לשלושה חודשים. סימן אדום תמיד מחזיר את האדם לרשימה
-    return w.day - p.lastContact >= 90 ? mk("routine", 12, p.lastContact + 90, `שיחה אחרונה ${ago(w.day - p.lastContact)}`, "מנהלים לבד, עם קשר רבעוני.", "שיחת שלום קצרה") : null;
-  }
-  if (p.level === 3 && m >= w.rules.policy.reviewL3 && m < w.rules.policy.reviewL3 + 45 && (p.rev ?? -1e9) < p.joined + w.rules.policy.reviewL3 - 7) return mk("level3", 28, p.joined + w.rules.policy.reviewL3, "הערכת מצב ברמה 3", "מה עובד, מה קשה, ואם צריך מסלול אחר.", "לבחור יחד איך ממשיכים");
-  if ((p.rev ?? -1e9) < w.day - 60 && idle(w, p)) return mk("review", 50, w.day - 3, "כמעט לא משתתפים בתוכנית", "סירוב הוא סימן שההצעה לא מתאימה, לא סיבה לסיים.", "לבחון עם הרכז: התאמה, ליווי שימור או השהיה");
-  if (w.day - p.joined >= 35 && w.day - h >= 14) {
+  // בליווי מצומצם: ירידה בשימוש מחזירה את האדם לרשימה. שאר הבדיקות של ליווי מלא לא חלות, והמדידה חלה על כולם
+  const light = p.track?.k === "light";
+  if (light && w.day - h >= 14 && slipping(w, p)) return mk("wake", 54, w.day - 3, `${pct(util30(w, p))} מהסל בליווי מצומצם`, `מתחת ל-${pct(backAt(w))} בודקים אם לחזור לליווי מלא.`, "לברר מה השתנה, ולהחליט יחד על רמת הליווי");
+  if (!light && p.level === 3 && m >= w.rules.policy.reviewL3 && m < w.rules.policy.reviewL3 + 45 && (p.rev ?? -1e9) < p.joined + w.rules.policy.reviewL3 - 7) return mk("level3", 28, p.joined + w.rules.policy.reviewL3, "הערכת מצב ברמה 3", "מה עובד, מה קשה, ואם צריך מסלול אחר.", "לבחור יחד איך ממשיכים");
+  if (!light && (p.care?.at(-1)?.day ?? -1e9) < w.day - 14 && (p.rev ?? -1e9) < w.day - 60 && idle(w, p)) return mk("review", 50, w.day - 3, "כמעט לא משתתפים בתוכנית", "סירוב הוא סימן שההצעה לא מתאימה, לא סיבה לסיים.", "לבחון עם הרכז: התאמה, ליווי שימור או השהיה");
+  if (!light && w.day - p.joined >= 35 && w.day - h >= 14) {
     const u = util30(w, p);
     if (u < w.rules.redFlag) {
       const left = monthEnd(w.day) - w.day;
       return mk("low", 40 + (w.rules.redFlag - u) * 20, w.day - 3, `מימוש ${pct(u)} מהסל`, `${Math.round(u * WALLET)} מתוך ${WALLET} נקודות ב-30 הימים האחרונים. ${left} ימים לסוף החודש.`, "להוסיף שירות שמתאים");
     }
   }
-  if (m >= w.rules.policy.lightAfter && m < w.rules.policy.lightAfter + 20 && h < p.joined + w.rules.policy.lightAfter - 2) return mk("half", 26, p.joined + w.rules.policy.lightAfter, "חצי שנה בתוכנית", "ברירת המחדל היא המשך ליווי. מי שמבקש יכול לעבור לניהול עצמאי.", "לבחור יחד איך ממשיכים");
+  const { lightAfter, lightEvery, halfTo } = w.rules.policy;
+  if (stepDue(w, p)) return mk("half", 30, p.joined + lightAfter, "מועד המעבר לליווי מצומצם", util30(w, p) < backAt(w) ? "לפי המסלול הגיע הזמן, אבל השימוש נמוך. ההצעה: להישאר בליווי מלא ולבדוק שוב בעוד רבעון." : "לפי המסלול עוברים לשיחה תקופתית ולמענה להתרעות. השימוש יציב.", "להחליט יחד, ולרשום גם אם נשארים");
+  if (!light && p.route?.id !== "step" && m >= lightAfter && m < lightAfter + 20 && h < p.joined + lightAfter - 2) return mk("half", 26, p.joined + lightAfter, "חצי שנה בתוכנית", p.route?.id === "full" ? "במסלול הזה הליווי המלא נמשך. מעבר לליווי מצומצם רק לבקשת האדם." : halfTo === "light" ? "ברירת המחדל היא מעבר לליווי מצומצם, למי שמתאים לו." : halfTo === "full" ? "ברירת המחדל היא המשך ליווי מלא. מי שמבקש יכול לעבור לליווי מצומצם." : "ברירת המחדל עוד לא נקבעה. אפשר להמשיך, או לעבור לליווי מצומצם.", "לבחור יחד איך ממשיכים");
   const ms = p.meas[p.meas.length - 1];
   if (!ms && m >= 7) return mk("measure", 24, p.joined + 7, "חסרה מדידת כניסה", "בלי מדידה בהתחלה אי אפשר לדעת מה השתנה.", "למלא שש שאלות בשיחה");
   const next = nextMeasure(p);
   if (next !== null && w.day >= next + 10) return mk("measure", 20, next, "הגיע הזמן למדידה חוזרת", `המדידה האחרונה ${ago(w.day - ms.day)}.`, "למלא שש שאלות בשיחה");
-  if (w.day - p.lastContact >= 45) return mk("routine", 12, p.lastContact + 45, `שיחה אחרונה ${ago(w.day - p.lastContact)}`, "אין סימן לבעיה.", "שיחת שלום קצרה");
+  if (w.day - h >= 14 && regress(w, p)) { const s = stageOf(p)!; const g = suggestStage(w, p); return mk("regress", 38, w.day - 3, `אושר שלב ${s.n}, ${STAGE[s.n].name}. הסימנים מתאימים לשלב ${g.n}`, `${g.why.join(". ")}.`, "לברר מה קרה, ולעדכן שלב אם צריך"); }
+  const sd = stageDue(w, p);
+  if (sd !== null && w.day >= sd) { const s = stageOf(p); return mk("stage", 18, sd, s ? `השלב עודכן לאחרונה ${ago(w.day - s.day)}` : "עוד לא נקבע שלב", "המערכת מציעה שלב לפי ההגעות, ואת מאשרת או משנה.", "לאשר שלב, לחיצה אחת"); }
+  const every = light ? lightEvery : 45;
+  if (w.day - p.lastContact >= every) return mk("routine", 12, p.lastContact + every, `שיחה אחרונה ${ago(w.day - p.lastContact)}`, light ? "ליווי מצומצם, עם שיחה תקופתית." : "אין סימן לבעיה.", "שיחת שלום קצרה");
   return null;
 }
 /** מתי המדידה הבאה: שלושה חודשים אחרי הכניסה, ואז בסוף כל שנה בתוכנית */

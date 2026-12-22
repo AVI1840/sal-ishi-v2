@@ -12,6 +12,8 @@ import { act, useCalc } from "../store";
 import { myComp } from "../me";
 import { go } from "../nav";
 import { Avatar, Btn, CatTag, Icon, Meter, Sheet, Tag } from "../ui/kit";
+import { CareSheet, Journey, Time } from "./Journey";
+import { stageOf, suggestStage } from "../engine/care";
 import { Track } from "./Track";
 
 const LEVEL = { 1: "רמה 1", 2: "רמה 2", 3: "רמה 3" };
@@ -40,8 +42,9 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
       {!p.goals.length ? <Welcome w={w} p={p} it={it} /> : <>
       {fin || (talked && !call) ? (
         <section className="done" role="status">
-          <h2 className="row"><Icon n="CircleCheck" s={24} />{fin ?? "השיחה נרשמה היום"}</h2>
+          <h2 className="row"><Icon n="CircleCheck" s={24} />{fin ?? "הקשר של היום נרשם"}</h2>
           <p>{p.enr.some((e) => e.status === "proposed") ? `ההצעה מחכה ל${p.first} באפליקציה. אם אין תשובה תוך יומיים, הפנייה חוזרת אלייך.` : "אם יופיע סימן חדש, הפנייה תיפתח שוב לבד."}</p>
+          <div className="col" style={{ gap: 6 }}><b>כמה זמן זה לקח?</b><Time w={w} p={p} /></div>
           <div className="row wrap">
             {next && <Btn v="main" onClick={() => go(`companion-today_${next.p.id}`)}>לפנייה הבאה: {full(next.p)}</Btn>}
             <Btn onClick={() => { setFin(null); setCall(true); }}>לתעד שיחה נוספת</Btn>
@@ -52,6 +55,7 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
       )}
       {call && <Call w={w} p={p} it={it} close={() => setCall(false)} done={(t) => { setCall(false); setFin(t); document.querySelector(".case")?.scrollTo(0, 0); }} />}
       <Basket w={w} p={p} />
+      <Journey w={w} p={p} />
       <Track w={w} p={p} />
       <Recs w={w} p={p} />
       <Measures w={w} p={p} />
@@ -112,22 +116,28 @@ function opener(p: Person, it: Item | null, w: World): string {
   if (!it) return `${n} רציתי לשמוע מה שלומך.`;
   const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
   const t = e ? tpl(svcOf(w, e.svc)).short : "";
-  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, new: `${n} אני המלווה שלך בסל האישי. יש לך כמה דקות להכיר?`, closed: `${n} ${p.lost ? T[p.lost.tpl]!.short : "השירות"} נסגר, ואני רוצה למצוא לך משהו טוב במקום. מה הכי חסר לך?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי שש שאלות קצרות, כדי לראות יחד מה השתנה.`, level3: `${n} שלושה חודשים אנחנו יחד. מה עבד, ומה כדאי לשנות?`, review: `${n} רציתי לחשוב יחד מה יתאים לך יותר. מה היה חסר עד עכשיו?`, meal: `${n} הארוחות החמות מסתיימות בקרוב. איך הולך עם הבישול והאוכל בבית?`, back: `${n} עברו שלושה חודשים מאז שעצרנו. מתאים לך לחזור?`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
+  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, new: `${n} אני המלווה שלך בסל האישי. יש לך כמה דקות להכיר?`, closed: `${n} ${p.lost ? T[p.lost.tpl]!.short : "השירות"} נסגר, ואני רוצה למצוא לך משהו טוב במקום. מה הכי חסר לך?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי שש שאלות קצרות, כדי לראות יחד מה השתנה.`, level3: `${n} שלושה חודשים אנחנו יחד. מה עבד, ומה כדאי לשנות?`, review: `${n} רציתי לחשוב יחד מה יתאים לך יותר. מה היה חסר עד עכשיו?`, meal: `${n} הארוחות החמות מסתיימות בקרוב. איך הולך עם הבישול והאוכל בבית?`, back: `${n} עברו שלושה חודשים מאז שעצרנו. מתאים לך לחזור?`, wake: `${n} שמתי לב שהגעת פחות בזמן האחרון. מה שלומך?`, regress: `${n} איך הולך בזמן האחרון? ראיתי שהקצב השתנה.`, stage: `${n} איך מרגיש לך השבוע שבנית?`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
 }
 
 function Brief({ w, p, it, answered }: { w: World; p: Person; it: Item | null; answered: () => void }) {
-  return (
+  const [care, setCare] = useState(false);
+  const sug = useCalc((x) => suggestStage(x, person(x, p.id)), [p.id]);
+  const decide = it?.r === "wake" || it?.r === "half";
+  return (<>
+    {care && <CareSheet w={w} p={p} close={() => setCare(false)} />}
     <section className="brief" aria-label="לפני השיחה">
       <div className="row sp wrap"><h2>{it ? it.title : "אין פנייה פתוחה"}</h2>{it && <Tag tone={REASON[it.r].tone}>{REASON[it.r].rule}</Tag>}</div>
       <ul>{facts(w, p, it).map(([ic, t]) => <li key={t}><Icon n={ic} s={18} /><span>{t}</span></li>)}</ul>
       <p className="open">אפשר לפתוח כך: "{opener(p, it, w)}"</p>
       <div className="row wrap">
-        <Btn v="main" big icon="PhoneCall" onClick={answered}>{say(p, "ענה", "ענתה")}, לתעד שיחה</Btn>
+        {it?.r === "stage" && <Btn v="main" big icon="Check" onClick={() => act({ t: "stage", pid: p.id, n: sug.n, lead: stageOf(p)?.lead })}>לאשר שלב {sug.n}</Btn>}
+        {decide && <Btn v="main" big icon="Check" onClick={() => setCare(true)}>להחליט על הליווי</Btn>}
+        <Btn v={decide || it?.r === "stage" ? "line" : "main"} big icon="PhoneCall" onClick={answered}>{say(p, "ענה", "ענתה")}, לתעד שיחה</Btn>
         <Btn big icon="PhoneMissed" onClick={() => act({ t: "noanswer", pid: p.id })}>{say(p, "לא ענה", "לא ענתה")}</Btn>
       </div>
       {p.tries > 0 && <p className="sm">{p.tries} ניסיונות בלי מענה. {p.tries >= 3 ? "הצעד הבא הוא ביקור בית." : ""}</p>}
     </section>
-  );
+  </>);
 }
 
 function Call({ w, p, it, close, done }: { w: World; p: Person; it: Item | null; close: () => void; done: (t: string) => void }) {

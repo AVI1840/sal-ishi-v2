@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { live, person, say, wallet } from "../engine/core";
 import { TPL, BASE, CATS, CAT_IDS, WALLET } from "../engine/data";
-import { canLight, CONTRIB, contribLeft, discLevel, EXITS, fund, mealBlock, rag, reqText } from "../engine/policy";
+import { CONTRIB, contribLeft, discLevel, EXITS, fund, mealBlock, rag, reqText } from "../engine/policy";
 import type { ContribId, ExitId, Person, World } from "../engine/types";
 import { dm, num } from "../engine/util";
 import { go } from "../nav";
@@ -11,7 +11,7 @@ import { Btn, Icon, Sheet, Tag } from "../ui/kit";
 type Open = "" | "review" | "disc" | "meal" | "contrib" | "exit" | "appeal";
 const RAG = { green: ["green", "ירוק: פעילות קבועה"], amber: ["amber", "צהוב: פעילות נמוכה"], red: ["red", "אדום: לפנות"] } as const;
 
-/** איך מלווים את האדם, ומה אפשר לאשר לו מעבר לסל הרגיל */
+/** מה אפשר לאשר לאדם מעבר לסל הרגיל */
 export function Track({ w, p }: { w: World; p: Person }) {
   const [o, setO] = useState<Open>("");
   const c = useCalc((x) => { const q = person(x, p.id); return q ? { rag: rag(x, q), meal: mealBlock(x, q), left: contribLeft(x, q), fund: fund(x, q.nb).free } : null; }, [p.id]);
@@ -21,11 +21,10 @@ export function Track({ w, p }: { w: World; p: Person }) {
   const bonus = wallet(w, p).total - WALLET;
   return (
     <section className="card pad col">
-      <div className="row sp wrap"><h2>מסלול הליווי</h2><Tag tone={RAG[c.rag][0]}>{RAG[c.rag][1]}</Tag></div>
-      <p>{p.track?.k === "pause" ? `בהשהיה עד ${dm(p.track.until!)}. אפשר לחזור בכל רגע.` : p.track ? `${say(p, "מנהל", "מנהלת")} לבד מאז ${dm(p.track.from)}. שיחה אחת לשלושה חודשים.` : `ליווי רגיל. ניהול עצמאי, לבקשת האדם, אפשרי מ-${dm(p.joined + w.rules.policy.lightAfter)}.`}{p.disc ? ` הנחה של ${p.disc.pct}% בהשתתפות העצמית.` : ""}{bonus > 0 ? ` ${bonus} נקודות נוספו החודש.` : ""}</p>
+      <div className="row sp wrap"><h2>אישורים ובקשות</h2><Tag tone={RAG[c.rag][0]}>{RAG[c.rag][1]}</Tag></div>
+      {(p.disc || bonus > 0) && <p>{p.disc ? `הנחה של ${p.disc.pct}% בהשתתפות העצמית. ` : ""}{bonus > 0 ? `${bonus} נקודות נוספו החודש.` : ""}</p>}
       {wait.map((r) => <p key={r.id} className="sm"><Icon n="Hourglass" s={15} /> {reqText(r)}: מחכה {r.at === "mgr" ? "לרכז" : "לרמה הארצית"} מאז {dm(r.day)}</p>)}
       <div className="row wrap">
-        {p.track ? <Btn onClick={() => act({ t: "track", pid: p.id, k: "full" })}>לחזור לליווי רגיל</Btn> : canLight(w, p) && <Btn onClick={() => act({ t: "track", pid: p.id, k: "light" })}>{say(p, "ביקש", "ביקשה")} לנהל לבד</Btn>}
         <Btn onClick={() => setO("review")}>בחינה משותפת</Btn>
         <Btn onClick={() => setO("disc")}>הנחה</Btn>
         <Btn onClick={() => setO("contrib")}>תרומה לקהילה</Btn>
@@ -59,7 +58,7 @@ export function Track({ w, p }: { w: World; p: Person }) {
 function Review({ p, close }: { p: Person; close: () => void }) {
   const [r, setR] = useState<"adapt" | "light" | "pause">("adapt");
   const [why, setWhy] = useState("");
-  const xs = [["adapt", "ממשיכים, עם התאמה", "צעד קטן יותר: הליכה עם מתנדב, תרגילים בבית, מוצר מניעה"], ["light", "ליווי שימור", "שיחה אחת לשלושה חודשים ומעקב. דורש אישור רכז"], ["pause", "השהיה של שלושה חודשים", "לבקשת האדם, עם חזרה בכל עת. דורש אישור רכז"]] as const;
+  const xs = [["adapt", "ממשיכים, עם התאמה", "צעד קטן יותר: הליכה עם מתנדב, תרגילים בבית, מוצר מניעה"], ["light", "ליווי מצומצם", "שיחה תקופתית ומענה להתרעות. דורש אישור רכז"], ["pause", "השהיה של שלושה חודשים", "לבקשת האדם, עם חזרה בכל עת. דורש אישור רכז"]] as const;
   return (
     <Sheet title="בחינה משותפת" onClose={close} foot={<Btn v="main" big wide disabled={!why.trim()} onClick={() => { act({ t: "review", pid: p.id, res: r, why: why.trim() }); close(); }}>לשמור</Btn>}>
       <div className="col">
