@@ -109,30 +109,3 @@ export async function leave(changed: () => void) {
   keep();
   changed();
 }
-
-// יומן משותף: כשהעמוד נפתח במקום שיש בו אחסון משותף, כל המכשירים רואים אותן פעולות
-interface Snap { docs: { id: string; data(): Record<string, unknown> | undefined }[]; metadata: { fromCache: boolean } }
-interface Col { doc(id: string): { set(d: Record<string, unknown>): Promise<void>; delete(): Promise<void> }; limit(n: number): { onSnapshot(f: (s: Snap) => void, e: () => void): () => void } }
-export interface Shared {
-  add(i: number, a: Action): void;
-  drop(ids: string[]): void;
-}
-export async function share(got: (xs: { id: string; a: Action }[]) => void): Promise<Shared | null> {
-  const host = (globalThis as { claude?: { use(n: string): Promise<unknown> } }).claude;
-  if (!host?.use) return null;
-  const db = (await host.use("db").catch(() => null)) as { collection(p: string): Col } | null;
-  if (!db) return null;
-  const c = db.collection("log5");
-  let line: Promise<unknown> = Promise.resolve();
-  let mine = 0;
-  let last: { id: string; a: Action }[] | null = null;
-  const tell = () => { if (last && !mine) got(last); };
-  c.limit(1000).onSnapshot((s) => { if (!s.metadata.fromCache) { last = s.docs.map((d) => ({ id: d.id, a: JSON.parse(String(d.data()!.a)) as Action })); tell(); } }, () => {});
-  return {
-    add: (i, a) => {
-      mine++;
-      line = line.then(() => c.doc(`${String(i).padStart(5, "0")}-${crypto.randomUUID().slice(0, 6)}`).set({ a: JSON.stringify(a) })).catch(() => {}).then(() => { mine--; tell(); });
-    },
-    drop: (ids) => ids.forEach((id) => void c.doc(id).delete().catch(() => {})),
-  };
-}

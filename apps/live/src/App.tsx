@@ -3,7 +3,7 @@ import { active, person, svcOf, tpl, trailing } from "./engine/core";
 import type { Action, Person, World } from "./engine/types";
 import { date, DOW, DOWS, dm, MONTHS, num, wd } from "./engine/util";
 import { go, useHash } from "./nav";
-import { act, emit, history, isShared, reset, undo, useCalc, useWorld } from "./store";
+import { act, emit, history, reset, undo, useCalc, useWorld } from "./store";
 import { enter, leave, net, REMOTE, toAuth, users, ways } from "./link";
 import { myPid } from "./me";
 import { Citizen } from "./citizen/Citizen";
@@ -60,7 +60,7 @@ export function App() {
         <button type="button" className="brand" aria-label="הסל האישי, למסך הפתיחה" onClick={() => go("")}><Mark s={28} /><span>הסל האישי</span></button>
         <nav className="roles" aria-label="תפקיד">{ROLES.map(([id, t, ic]) => <button type="button" key={id} aria-current={role === id ? "page" : undefined} onClick={() => go(id)}><Icon n={ic} s={17} />{t}</button>)}</nav>
         <label className="rsel"><span className="sr">תפקיד</span><select value={role} onChange={(e) => go(e.target.value)}>{ROLES.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select></label>
-        <span className="demo">{n ? (isShared() ? "מסונכרן בין מכשירים" : "") : "כל האנשים בדויים"}</span>
+        <span className="demo"><span className="lg">מערכת לדוגמה, האנשים בדויים</span><span className="st">לדוגמה</span></span>
         <span className="sr" role="status">{n ? said(last) : ""}</span>
         <div className="day">
           {n > 0 && <button type="button" className="undo" onClick={undo} aria-label={`לבטל: ${said(last)}`}><span>{said(last)}</span><Icon n="Undo2" s={17} /></button>}
@@ -217,7 +217,7 @@ function Gate({ w, n }: { w: World; n: number }) {
           <ul className="enter">{xs.map(([id, t, s, ic, k]) => <li key={id}><button type="button" onClick={() => go(id)}><span className="ji"><Icon n={ic} s={24} /></span><span className="t"><b>{t}</b><span>{s}</span></span>{k && <span className="k num">{k}</span>}<Icon n="ChevronLeft" /></button></li>)}</ul>
           <div className="more"><button type="button" onClick={() => go("trial")}>ניסיון עם משתתפים</button>{n > 0 && <button type="button" onClick={reset}>לאפס את הנתונים</button>}</div>
         </section>
-        <p className="foot-g">כל האנשים, המפעילים והנתונים במערכת בדויים, נכון ליום {DOW[wd(w.day)]}, {date(w.day).getUTCDate()} ב{MONTHS[date(w.day).getUTCMonth()]}.{evidence?.partners ? ` התוכנית נבנית יחד עם ${evidence.partners}.` : ""}</p>
+        <p className="foot-g"><b>זו מערכת לדוגמה, ולא מערכת פעילה. האנשים, המפעילים והנתונים בדויים,</b> נכון ליום {DOW[wd(w.day)]}, {date(w.day).getUTCDate()} ב{MONTHS[date(w.day).getUTCMonth()]}.{evidence?.partners ? ` התוכנית נבנית יחד עם ${evidence.partners}.` : ""}</p>
       </div>
     </main>
   );

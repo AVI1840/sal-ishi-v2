@@ -375,7 +375,7 @@ function End({ w, restart }: { w: World; restart: () => void }) {
           <section className="card pad col evs">
             <div className="row sp wrap"><h2><i className="num">2</i>מה כבר נמדד בירושלים</h2><Tag tone="green">פיילוט, אנשים אמיתיים</Tag></div>
             {evidence.lead && <p>{evidence.lead}</p>}
-            <ul>{evidence.items.map((x) => <li key={x.big}><b className="num">{x.from && <s>{x.from}<Icon n="ArrowLeft" s={22} /></s>}{x.big}</b><span>{x.text}</span><small>{x.n}. {x.when}. {x.kind}.</small></li>)}</ul>
+            <ul>{evidence.items.map((x) => <li key={x.big}><b className="num">{x.from && <s>{x.from}<Icon n="ArrowLeft" s={22} /></s>}{x.big}</b><span>{x.text}</span></li>)}</ul>
             <small className="mut">{evidence.source}</small>
           </section>
         )}

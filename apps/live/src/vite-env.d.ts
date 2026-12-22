@@ -5,8 +5,8 @@ declare module "virtual:day0" {
   export default json;
 }
 declare module "virtual:evidence" {
-  /** תוצאה אחת: על מי, מתי ואיך נמדדה. check: נתון שעוד צריך לאמת */
-  interface Fact { big: string; from?: string; text: string; n: string; when: string; kind: string; check?: boolean }
+  /** תוצאה אחת. שורת המקור אחת לכולן */
+  interface Fact { big: string; from?: string; text: string }
   const data: { items: Fact[]; companion: { big: string; text: string; note: string }; source: string; lead?: string; partners?: string } | null;
   export default data;
 }

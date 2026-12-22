@@ -1,10 +1,10 @@
 // מצב אחד לכל התפקידים. בלי שרת נשמרת רק רשימת הפעולות: טעינה מחדש מריצה אותן שוב,
-// ולכן ביטול פעולה, איפוס וסנכרון בין חלונות ומכשירים הם אותו מנגנון. עם שרת, התמונה מגיעה ממנו.
+// ולכן ביטול פעולה, איפוס וסנכרון בין חלונות באותו מכשיר הם אותו מנגנון. עם שרת, התמונה מגיעה ממנו.
 import { useMemo, useSyncExternalStore } from "react";
 import day0 from "virtual:day0";
 import { empty, apply } from "./engine/sim";
 import type { Action, World } from "./engine/types";
-import { net, REMOTE, sendRemote, share, type Shared } from "./link";
+import { net, REMOTE, sendRemote } from "./link";
 
 const KEY = "sal-live-4";
 const blank = empty(0);
@@ -45,38 +45,20 @@ export const emit = () => {
   subs.forEach((f) => f());
 };
 
-let shared: Shared | null = null;
-let ids: string[] = [];
+// כל מכשיר הוא עולם נפרד: מה שאורח אחד עושה לא מגיע לאורח אחר
 if (!REMOTE) {
   replay(read());
   addEventListener("storage", (e) => {
-    if (e.key === KEY && !shared) {
+    if (e.key === KEY) {
       replay(read());
       emit();
     }
   });
-  let first = true;
-  void share((xs) => {
-    // מה שנעשה במכשיר הזה לפני שהיומן המשותף נפתח, עולה אליו רק אם הוא ריק
-    if (first && !xs.length && done.length && shared) { first = false; done.forEach((a, i) => shared!.add(i, a)); return; }
-    first = false;
-    ids = xs.map((x) => x.id);
-    const all = xs.map((x) => x.a);
-    const same = (n: number) => all.length >= n && JSON.stringify(all.slice(0, n)) === JSON.stringify(done.slice(0, n));
-    if (all.length === done.length && same(done.length)) return;
-    // רק נוספו פעולות: ממשיכים מאותה נקודה. אחרת בונים מחדש
-    if (all.length > done.length && same(done.length)) for (const a of all.slice(done.length)) { try { apply(world, a); done.push(a); } catch { /* פעולה שכבר לא רלוונטית */ } }
-    else replay(all);
-    write();
-    emit();
-  }).then((x) => { shared = x; emit(); });
 }
-export const isShared = () => !!shared;
 
 export function act(a: Action) {
   if (REMOTE) return sendRemote(a, emit);
   apply(world, a);
-  shared?.add(done.length, a);
   done.push(a);
   write();
   emit();
@@ -84,13 +66,11 @@ export function act(a: Action) {
 export function undo() {
   let i = done.length - 1;
   while (i >= 0 && done[i]!.t === "view") i--;
-  shared?.drop(ids.slice(Math.max(0, i)));
   replay(done.slice(0, Math.max(0, i)));
   write();
   emit();
 }
 export function reset() {
-  shared?.drop(ids);
   replay([]);
   write();
   emit();
