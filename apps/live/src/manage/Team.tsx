@@ -12,6 +12,7 @@ export function Team({ w, nb }: { w: World; nb?: string }) {
   const ts = useCalc((x) => team(x, nb).sort((a, b) => b.late - a.late || b.weight - a.weight), [nb]);
   const [mv, setMv] = useState<Load | null>(null);
   const [aw, setAw] = useState<Load | null>(null);
+  const [menu, setMenu] = useState<Load | null>(null);
   const [add, setAdd] = useState(false);
   const [end, setEnd] = useState<Load | null>(null);
   const { w3, lightW } = w.rules.policy;
@@ -28,10 +29,11 @@ export function Team({ w, nb }: { w: World; nb?: string }) {
             <tr key={t.c.id}><td><b>{t.c.name}</b><div className="sm mut">{w.nbs.find((n) => n.id === t.c.nb)!.name}{t.c.away ? `. נעדרת עד ${dm(t.c.away.until)}, מחליפה ${w.comps.find((c) => c.id === t.c.away!.cover)?.name}` : ""}</div></td>
               <td><div className="ub"><div className="bar"><i style={{ width: pct(t.n / max), background: t.n > w.rules.caseload ? "var(--bad)" : undefined }} /><u style={{ insetInlineStart: pct(w.rules.caseload / max) }} /></div><span className="num">{t.n}</span></div></td>
               <td className="num hide-m">{num(t.weight)}</td><td className="num">{t.open}</td><td className="num">{t.late ? <Tag tone={t.late >= 5 ? "red" : "amber"}>{t.late}</Tag> : 0}</td>
-              <td><div className="row wrap" style={{ gap: 6 }}><Btn v="quiet" onClick={() => setMv(t)} disabled={!t.n}>להעביר</Btn>{t.c.away ? <Btn v="quiet" onClick={() => act({ t: "back", comp: t.c.id })}>חזרה</Btn> : <Btn v="quiet" onClick={() => setAw(t)}>היעדרות</Btn>}<Btn v="quiet" onClick={() => setEnd(t)}>סיום עבודה</Btn></div></td></tr>))}
+              <td><div className="row wrap" style={{ gap: 6 }}><Btn v="quiet" onClick={() => setMv(t)} disabled={!t.n}>להעביר</Btn>{t.c.away ? <Btn v="quiet" onClick={() => act({ t: "back", comp: t.c.id })}>חזרה</Btn> : <Btn v="quiet" onClick={() => setMenu(t)} aria-label={`עוד פעולות: ${t.c.name}`}><Icon n="Ellipsis" /></Btn>}</div></td></tr>))}
         </tbody></table></div>
       ) : <Empty icon="Users" title="עוד אין מלוות בשכונה הזאת" />}
       <p className="sm mut">משוקלל: אדם ברמה 1 נספר 0.85, ברמה 2 אחד, וברמה 3 {w3 ?? 1.45}.{lightW !== null ? ` ליווי מצומצם: כפול ${lightW}.` : ""} זו הנחת עבודה שצריך לכייל בפיילוט.</p>
+      {menu && <Sheet title={menu.c.name} onClose={() => setMenu(null)}><div className="col"><Btn big wide icon="CalendarOff" onClick={() => { setAw(menu); setMenu(null); }}>היעדרות ומחליפה</Btn><Btn big wide icon="LogOut" onClick={() => { setEnd(menu); setMenu(null); }}>סיום עבודה</Btn></div></Sheet>}
       {mv && <Move w={w} t={mv} close={() => setMv(null)} />}
       {aw && <Away w={w} t={aw} close={() => setAw(null)} />}
       {add && <Add w={w} nb={nb} close={() => setAdd(false)} />}

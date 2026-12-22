@@ -1,19 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { active, came, full, hits, nextOf, open, perMonth, person, ptsOf, say, svcOf, tpl, trailing, wallet } from "../engine/core";
 import { BARRIERS, BARRIER_IDS, ASK, GOALS, GOAL_IDS, SAT, T, WALLET } from "../engine/data";
 import { detect } from "../engine/core";
 import { helpers, options } from "../engine/fixes";
+import { CASE, CASE_IDS, NOPE, others, OVER, OVERS, swaps } from "../engine/fit";
+import { whyFor } from "../engine/reason";
 import { missingIn, recommend, type Match } from "../engine/match";
 import { HAIM, when } from "../engine/sim";
 import { flag, nextMeasure, REASON, type Item } from "../engine/triage";
-import type { BarrierId, Enrollment, GoalId, Fix, Person, World } from "../engine/types";
-import { ago, dm, MONTHS, date, monthStart, rel } from "../engine/util";
+import type { BarrierId, CaseId, Enrollment, GoalId, Fix, OverId, Person, World } from "../engine/types";
+import { ago, dm, DOW, MONTHS, date, monthStart, rel, wd } from "../engine/util";
 import { act, useCalc } from "../store";
 import { myComp } from "../me";
 import { go } from "../nav";
 import { Avatar, Btn, CatTag, Icon, Meter, Sheet, Tag } from "../ui/kit";
 import { CareSheet, Journey, Time } from "./Journey";
-import { stageOf, suggestStage } from "../engine/care";
+import { CARE, careNow, STAGE, stageOf, suggestStage } from "../engine/care";
 import { Track } from "./Track";
 
 const LEVEL = { 1: "רמה 1", 2: "רמה 2", 3: "רמה 3" };
@@ -23,6 +25,9 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
   const p = person(w, pid);
   const [call, setCall] = useState(false);
   const [fin, setFin] = useState<string | null>(null);
+  const [rep, setRep] = useState(false);
+  // בטלפון הרשימה נעלמת כשהתיק נפתח, ולכן המיקוד עובר לתיק במקום ללכת לאיבוד
+  useEffect(() => { if (matchMedia("(max-width:1000px)").matches) document.querySelector<HTMLElement>(".case")?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     if (!w.log.some((l) => l.day === w.day && l.kind === "view" && l.pid === pid)) act({ t: "view", pid });
   }, [pid, w.day]);
@@ -37,8 +42,9 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
           <h1>{full(p)}</h1>
           <p className="mut">גיל {p.age}, {LEVEL[p.level]}{p.alone ? `, ${say(p, "גר", "גרה")} לבד` : ""}{p.mobility === "walker" ? ", הליכון" : p.mobility === "home" ? ", בבית" : ""}. {p.lang}. {p.channel === "app" ? "באפליקציה" : "בטלפון בלבד"}. בתוכנית {ago(w.day - p.joined).replace("לפני ", "")}.</p>
         </div>
-        {p.goals.length > 0 && <Btn v={p.hospital === undefined ? "quiet" : "line"} onClick={() => act({ t: "hospital", pid: p.id, on: p.hospital === undefined })}>{p.hospital === undefined ? "לדווח אשפוז" : say(p, "חזר הביתה", "חזרה הביתה")}</Btn>}
+        {p.goals.length > 0 && (p.hospital === undefined ? <Btn v="quiet" icon="TriangleAlert" onClick={() => setRep(true)}>לדווח</Btn> : <Btn onClick={() => act({ t: "hospital", pid: p.id, on: false })}>{say(p, "חזר הביתה", "חזרה הביתה")}</Btn>)}
       </div>
+      {rep && <Report p={p} close={() => setRep(false)} />}
       {!p.goals.length ? <Welcome w={w} p={p} it={it} /> : <>
       {fin || (talked && !call) ? (
         <section className="done" role="status">
@@ -55,14 +61,31 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
       )}
       {call && <Call w={w} p={p} it={it} close={() => setCall(false)} done={(t) => { setCall(false); setFin(t); document.querySelector(".case")?.scrollTo(0, 0); }} />}
       <Basket w={w} p={p} />
-      <Journey w={w} p={p} />
-      <Track w={w} p={p} />
       <Recs w={w} p={p} />
-      <Measures w={w} p={p} />
-      <Life w={w} p={p} /></>}
+      <Fold title="הליווי וההתקדמות" sum={`${CARE[careNow(p)].name}${stageOf(p) ? `, שלב ${stageOf(p)!.n}: ${STAGE[stageOf(p)!.n].name}` : ""}`} open={it?.r === "wake" || it?.r === "half" || it?.r === "regress" || it?.r === "stage"}><Journey w={w} p={p} /></Fold>
+      <Fold title="מה השתנה" sum={p.meas.length > 1 ? `${p.meas.length} מדידות` : p.meas.length ? "נמדד בכניסה" : "עוד לא נמדד"} open={it?.r === "measure"}><Measures w={w} p={p} /></Fold>
+      <Fold title="אישורים ובקשות" sum={(w.ops.req ?? []).some((r) => r.pid === p.id && r.st === "open") ? "יש בקשה פתוחה" : p.disc ? `הנחה של ${p.disc.pct}%` : "הנחה, ארוחות, תרומה, ערר"}><Track w={w} p={p} /></Fold>
+      <Fold title="מה קרה עד היום" sum={`${came(p, monthStart(w.day), w.day + 1)} הגעות החודש`}><Life w={w} p={p} /></Fold></>}
     </div>
   );
 }
+/** חלק של התיק שנפתח לפי צורך. נפתח לבד כשהפנייה של היום עוסקת בו */
+function Fold({ title, sum, open: o = false, children }: { title: string; sum: string; open?: boolean; children: ReactNode }) {
+  return <details className="card fold" open={o}><summary><h2>{title}</h2><span className="mut">{sum}</span><Icon n="ChevronDown" /></summary>{children}</details>;
+}
+/** דיווח על אשפוז או על אירוע. בחירה אחת, בלי טקסט חופשי */
+function Report({ p, close }: { p: Person; close: () => void }) {
+  const [k, setK] = useState<CaseId | "hospital" | null>(null);
+  return (
+    <Sheet title="מה קרה?" onClose={close} foot={<Btn v="main" big wide disabled={!k} onClick={() => { act(k === "hospital" ? { t: "hospital", pid: p.id, on: true } : { t: "case", nb: p.nb, pid: p.id, k: k!, role: "companion" }); close(); }}>{k === "hospital" ? "לדווח אשפוז" : "לדווח לרכז"}</Btn>}>
+      <div className="col">
+        <div className="col" role="radiogroup" aria-label="מה קרה" style={{ gap: 8 }}>{(["hospital", ...CASE_IDS] as const).map((x) => <button type="button" role="radio" key={x} aria-checked={k === x} className="opt" onClick={() => setK(x)}><i className="k">{k === x && <Icon n="Check" s={14} />}</i><b>{x === "hospital" ? "אשפוז" : CASE[x].name}</b><span>{x === "hospital" ? "המפגשים מוקפאים, והנקודות חוזרות" : CASE[x].urgent ? "מגיע לרכז עכשיו, ונשאר פתוח עד שטופל" : "הרכז בודק מול המפעיל"}</span></button>)}</div>
+        <p className="sm mut">בסכנה מיידית מתקשרים קודם למוקד החירום. פרטים רפואיים לא נרשמים כאן.</p>
+      </div>
+    </Sheet>
+  );
+}
+const AVOID = [["no", "לא"], ["yes", "כן"], ["maybe", "לא בטוח"]] as const;
 
 /** שיחת היכרות: מה חשוב, מה מקשה, איך נוח לדבר, ושש שאלות המדידה. בלי מדידת כניסה לא פותחים סל */
 function Welcome({ w, p, it }: { w: World; p: Person; it: Item | null }) {
@@ -71,17 +94,21 @@ function Welcome({ w, p, it }: { w: World; p: Person; it: Item | null }) {
   const [ch, setCh] = useState<"app" | "phone">("phone");
   const [a, setA] = useState<(number | null)[]>(ASK.map(() => null));
   const [ok, setOk] = useState(false);
-  const left = [g.length < 1 && "מה חשוב", a.some((x) => x === null) && `${a.filter((x) => x === null).length} שאלות`, !ok && "הסכמה"].filter(Boolean);
+  const [av, setAv] = useState<(typeof AVOID)[number][0] | null>(null);
+  const [when_, setWhen] = useState<"am" | "pm" | null>(null);
+  const left = [g.length < 1 && "מה חשוב", av === null && "שאלת הבטיחות", a.some((x) => x === null) && `${a.filter((x) => x === null).length} שאלות`, !ok && "הסכמה"].filter(Boolean);
   const flip = <X,>(xs: X[], x: X, max = 9) => (xs.includes(x) ? xs.filter((y) => y !== x) : xs.length < max ? [...xs, x] : xs);
   return (
     <section className="card" aria-label="שיחת היכרות">
-      <div className="step"><h2>שיחת היכרות</h2><p className="mut">{p.phone ? `טלפון: ${p.phone}. ` : ""}אפשר לפתוח כך: "{opener(p, it, w)}"</p><div><Btn icon="PhoneMissed" onClick={() => act({ t: "noanswer", pid: p.id })}>{say(p, "לא ענה", "לא ענתה")}</Btn>{p.tries > 0 && <span className="sm mut"> {p.tries} ניסיונות</span>}</div></div>
+      <div className="step"><h2>שיחת היכרות</h2><p className="mut">{p.phone ? `טלפון: ${p.phone}. ` : ""}אפשר לפתוח כך: "{opener(p, it, w)}"</p><div className="row wrap"><Btn icon="PhoneMissed" onClick={() => act({ t: "noanswer", pid: p.id })}>{say(p, "לא ענה", "לא ענתה")}</Btn><Book w={w} p={p} />{p.tries > 0 && <span className="sm mut"> {p.tries === 1 ? "ניסיון אחד" : `${p.tries} ניסיונות`}</span>}</div></div>
       <div className="step"><h2>מה חשוב {say(p, "לו", "לה")}</h2><p className="sm mut">עד שלושה, לפי הסדר</p><div className="chips" role="group" aria-label="מה חשוב">{GOAL_IDS.map((x) => <button type="button" className="chip" key={x} aria-pressed={g.includes(x)} onClick={() => setG(flip(g, x, 3))}>{g.includes(x) && <b className="num">{g.indexOf(x) + 1}</b>}{GOALS[x].about}</button>)}</div></div>
       <div className="step"><h2>מה מקשה</h2><div className="chips" role="group" aria-label="מה מקשה">{BARRIER_IDS.map((x) => <button type="button" className="chip" key={x} aria-pressed={bs.includes(x)} onClick={() => setBs(flip(bs, x))}>{BARRIERS[x].about}</button>)}</div></div>
+      <div className="step"><h2>האם אמרו {say(p, "לו", "לה")} להימנע מפעילות גופנית כלשהי?</h2><div className="chips" role="radiogroup" aria-label="הנחיה להימנע מפעילות גופנית">{AVOID.map(([k, t]) => <button type="button" role="radio" className="chip" key={k} aria-checked={av === k} onClick={() => setAv(k)}>{t}</button>)}</div><p className="sm mut">{av && av !== "no" ? "פעילות גופנית לא תוצע עד שתבררי מה מתאים. הפנייה כבר מחכה לך ברשימה. " : ""}לא רושמים אבחנה. הנוסח מחכה לאישור של גורם מקצועי.</p></div>
       <div className="step"><h2>נקודת ההתחלה</h2><p className="sm mut">אותן שאלות יחזרו בעוד שלושה חודשים, כדי לדעת מה השתנה.</p>{ASK.map((q, i) => <div key={q.id} className="col" style={{ gap: 8 }} role="radiogroup" aria-label={q.q}><b>{q.q}</b><div className="chips">{q.o.map((o, k) => <button type="button" key={o} role="radio" aria-checked={a[i] === k} className="chip" onClick={() => setA(a.map((x, j) => (j === i ? k : x)))}>{o}</button>)}</div></div>)}</div>
-      <div className="step"><h2>איך נוח לדבר</h2><div className="chips" role="group" aria-label="ערוץ">{([["phone", "שיחת טלפון"], ["app", "אפליקציה"]] as const).map(([k, t]) => <button type="button" className="chip" key={k} aria-pressed={ch === k} onClick={() => setCh(k)}>{t}</button>)}</div>
+      <div className="step"><h2>איך ומתי נוח</h2><div className="chips" role="group" aria-label="ערוץ">{([["phone", "שיחת טלפון"], ["app", "אפליקציה"]] as const).map(([k, t]) => <button type="button" className="chip" key={k} aria-pressed={ch === k} onClick={() => setCh(k)}>{t}</button>)}</div>
+        <div className="chips" role="group" aria-label="מתי נוח">{([["am", "בבוקר"], ["pm", "אחר הצהריים"]] as const).map(([k, t]) => <button type="button" className="chip" key={k} aria-pressed={when_ === k} onClick={() => setWhen(when_ === k ? null : k)}>{t}</button>)}</div>
         <button type="button" role="checkbox" aria-checked={ok} className="opt sq" onClick={() => setOk(!ok)}><i className="k">{ok && <Icon n="Check" s={14} />}</i><b>{say(p, "הסכים", "הסכימה")} להצטרף ושהמידע יישמר</b><span>הוסבר מי רואה מה, ושאפשר לצאת בכל רגע.</span></button>
-        <div className="row wrap"><Btn v="main" big disabled={left.length > 0} onClick={() => act({ t: "welcome", pid: p.id, goals: g, barriers: bs, a: a as number[], channel: ch })}>לשמור ולבחור שירות ראשון</Btn>{left.length > 0 && <span className="sm mut" role="status">חסר: {left.join(", ")}</span>}</div>
+        <div className="row wrap"><Btn v="main" big disabled={left.length > 0} onClick={() => act({ t: "welcome", pid: p.id, goals: g, barriers: bs, a: a as number[], channel: ch, avoid: av !== "no", ...(when_ ? { prefs: { when: when_ } } : {}) })}>לשמור ולבחור שירות ראשון</Btn>{left.length > 0 && <span className="sm mut" role="status">חסר: {left.join(", ")}</span>}</div>
       </div>
     </section>
   );
@@ -103,6 +130,8 @@ function facts(w: World, p: Person, it: Item | null) {
     if (b.length && !out.some((o) => o[0] === "MessageCircle")) out.push(["CircleAlert", `קושי ידוע שפוגש את השירות: ${b.map((x) => BARRIERS[x].about).join(", ")}`]);
     if (n >= 3) out.push(["Clock", `אחרי ${5} מפגשים בלי הגעה המקום בקבוצה משתחרר`]);
   }
+  for (const x of active(p)) { const f = x.fb?.at(-1); if (f && f[1] === 0 && f[0] >= w.day - 14) out.push(["Frown", `אחרי ${tpl(svcOf(w, x.svc)).short} ${say(p, "אמר", "אמרה")} שלא היה טוב`]); }
+  if (p.limit?.st === "no") out.push(["ShieldCheck", "סוכם לא להציע פעילות גופנית"]);
   const wt = p.enr.find((x) => x.status === "wait");
   if (wt) out.push(["Hourglass", `${say(p, "מחכה", "מחכה")} ${w.day - wt.start} ימים ל${tpl(svcOf(w, wt.svc)).short}`]);
   if (!out.length && it) out.push(["Info", it.why]);
@@ -116,13 +145,14 @@ function opener(p: Person, it: Item | null, w: World): string {
   if (!it) return `${n} רציתי לשמוע מה שלומך.`;
   const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
   const t = e ? tpl(svcOf(w, e.svc)).short : "";
-  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, new: `${n} אני המלווה שלך בסל האישי. יש לך כמה דקות להכיר?`, closed: `${n} ${p.lost ? T[p.lost.tpl]!.short : "השירות"} נסגר, ואני רוצה למצוא לך משהו טוב במקום. מה הכי חסר לך?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי שש שאלות קצרות, כדי לראות יחד מה השתנה.`, level3: `${n} שלושה חודשים אנחנו יחד. מה עבד, ומה כדאי לשנות?`, review: `${n} רציתי לחשוב יחד מה יתאים לך יותר. מה היה חסר עד עכשיו?`, meal: `${n} הארוחות החמות מסתיימות בקרוב. איך הולך עם הבישול והאוכל בבית?`, back: `${n} עברו שלושה חודשים מאז שעצרנו. מתאים לך לחזור?`, wake: `${n} שמתי לב שהגעת פחות בזמן האחרון. מה שלומך?`, regress: `${n} איך הולך בזמן האחרון? ראיתי שהקצב השתנה.`, stage: `${n} איך מרגיש לך השבוע שבנית?`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
+  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, new: `${n} אני המלווה שלך בסל האישי. יש לך כמה דקות להכיר?`, booked: `${n} קבענו לדבר היום. מתאים לך עכשיו?`, safe: `${n} אמרת לי שביקשו ממך להימנע מפעילות מסוימת. אפשר שנברר יחד מה כן מתאים?`, closed: `${n} ${p.lost ? T[p.lost.tpl]!.short : "השירות"} נסגר, ואני רוצה למצוא לך משהו טוב במקום. מה הכי חסר לך?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי שש שאלות קצרות, כדי לראות יחד מה השתנה.`, level3: `${n} שלושה חודשים אנחנו יחד. מה עבד, ומה כדאי לשנות?`, review: `${n} רציתי לחשוב יחד מה יתאים לך יותר. מה היה חסר עד עכשיו?`, meal: `${n} הארוחות החמות מסתיימות בקרוב. איך הולך עם הבישול והאוכל בבית?`, back: `${n} עברו שלושה חודשים מאז שעצרנו. מתאים לך לחזור?`, wake: `${n} שמתי לב שהגעת פחות בזמן האחרון. מה שלומך?`, regress: `${n} איך הולך בזמן האחרון? ראיתי שהקצב השתנה.`, stage: `${n} איך מרגיש לך השבוע שבנית?`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
 }
 
 function Brief({ w, p, it, answered }: { w: World; p: Person; it: Item | null; answered: () => void }) {
   const [care, setCare] = useState(false);
   const sug = useCalc((x) => suggestStage(x, person(x, p.id)), [p.id]);
   const decide = it?.r === "wake" || it?.r === "half";
+  const safe = it?.r === "safe";
   return (<>
     {care && <CareSheet w={w} p={p} close={() => setCare(false)} />}
     <section className="brief" aria-label="לפני השיחה">
@@ -132,12 +162,32 @@ function Brief({ w, p, it, answered }: { w: World; p: Person; it: Item | null; a
       <div className="row wrap">
         {it?.r === "stage" && <Btn v="main" big icon="Check" onClick={() => act({ t: "stage", pid: p.id, n: sug.n, lead: stageOf(p)?.lead })}>לאשר שלב {sug.n}</Btn>}
         {decide && <Btn v="main" big icon="Check" onClick={() => setCare(true)}>להחליט על הליווי</Btn>}
-        <Btn v={decide || it?.r === "stage" ? "line" : "main"} big icon="PhoneCall" onClick={answered}>{say(p, "ענה", "ענתה")}, לתעד שיחה</Btn>
+        {safe && <><Btn v="main" big icon="Check" onClick={() => act({ t: "limit", pid: p.id, st: "ok" })}>בורר, אפשר להציע</Btn><Btn big onClick={() => act({ t: "limit", pid: p.id, st: "no" })}>בורר, לא להציע</Btn></>}
+        <Btn v={decide || safe || it?.r === "stage" ? "line" : "main"} big icon="PhoneCall" onClick={answered}>{say(p, "ענה", "ענתה")}, לתעד שיחה</Btn>
         <Btn big icon="PhoneMissed" onClick={() => act({ t: "noanswer", pid: p.id })}>{say(p, "לא ענה", "לא ענתה")}</Btn>
+        <Book w={w} p={p} big />
       </div>
-      {p.tries > 0 && <p className="sm">{p.tries} ניסיונות בלי מענה. {p.tries >= 3 ? "הצעד הבא הוא ביקור בית." : ""}</p>}
+      {p.tries > 0 && <p className="sm">{p.tries === 1 ? "ניסיון אחד" : `${p.tries} ניסיונות`} בלי מענה. {p.tries >= 3 ? "הצעד הבא הוא ביקור בית." : ""}</p>}
     </section>
   </>);
+}
+
+/** לקבוע שיחה או ביקור. ביום שנקבע האדם חוזר לראש הרשימה */
+function Book({ w, p, big }: { w: World; p: Person; big?: boolean }) {
+  const [o, setO] = useState(false);
+  const [k, setK] = useState<"call" | "visit">("call");
+  const days: number[] = [];
+  for (let d = w.day + 1; days.length < 6; d++) if (wd(d) < 5) days.push(d);
+  return (
+    <>
+      <Btn big={big} icon="CalendarPlus" onClick={() => setO(true)}>{p.visit && p.visit.day > w.day ? `נקבע ל-${dm(p.visit.day)}` : "לקבוע מועד"}</Btn>
+      {o && <Sheet title="מתי?" onClose={() => setO(false)}><div className="col" style={{ gap: 16 }}>
+        <div className="chips" role="radiogroup" aria-label="סוג הקשר">{([["call", "שיחה"], ["visit", "ביקור בית"]] as const).map(([v, t]) => <button type="button" role="radio" className="chip" key={v} aria-checked={k === v} onClick={() => setK(v)}>{t}</button>)}</div>
+        <div className="big-chips">{days.map((d) => <Btn key={d} big onClick={() => { act({ t: "book", pid: p.id, day: d, k }); setO(false); }}>{DOW[wd(d)]}, {dm(d)}</Btn>)}</div>
+        <p className="sm mut">{p.first} {say(p, "יחזור", "תחזור")} לראש הרשימה שלך ביום הזה. אשפוז או בקשת עזרה יופיעו גם קודם.</p>
+      </div></Sheet>}
+    </>
+  );
 }
 
 function Call({ w, p, it, close, done }: { w: World; p: Person; it: Item | null; close: () => void; done: (t: string) => void }) {
@@ -234,7 +284,7 @@ function Basket({ w, p }: { w: World; p: Person }) {
             const s = svcOf(w, e.svc); const t = tpl(s); const n = e.status === "active" && t.kind !== "product" ? nextOf(w, e) : undefined;
             return (
               <li key={e.id}>
-                <span><b>{t.name}</b> <span className="sm mut">{e.status === "active" ? (t.kind === "product" ? "הותקן" : `${when(s)}${n !== undefined ? `. הבא ${rel(n, w.day)}` : ""}`) : e.status === "wait" ? `בהמתנה ${w.day - e.start} ימים` : "מחכה לאישור"}</span>{(e.buddy || e.reminder) && <span className="sm mut" style={{ display: "block" }}>{[e.buddy && `ביחד עם: ${e.buddy}`, e.reminder && "תזכורת קולית"].filter(Boolean).join(". ")}</span>}</span>
+                <span><b>{t.name}</b> <span className="sm mut">{e.status === "active" ? (e.order !== undefined ? `הוזמן ${rel(e.order, w.day)}, עוד לא סופק` : t.kind === "product" ? "סופק" : `${when(s)}${n !== undefined ? `. הבא ${rel(n, w.day)}` : ""}`) : e.status === "wait" ? `בהמתנה ${w.day - e.start} ימים` : "מחכה לאישור"}</span>{(e.buddy || e.reminder) && <span className="sm mut" style={{ display: "block" }}>{[e.buddy && `ביחד עם: ${e.buddy}`, e.reminder && "תזכורת קולית"].filter(Boolean).join(". ")}</span>}{e.sel && <span className="whyl">{whyFor(p, e.sel, e.status)}</span>}</span>
                 {e.status === "active" && t.kind !== "product" ? <span className="dots" role="img" aria-label={`מפגשים אחרונים: ${e.att.slice(-8).map((a) => KIND[a[1]]).join(", ") || "עוד לא היו"}`}>{e.att.slice(-8).map((a) => <i key={a[0]} className={a[1]} title={`${dm(a[0])}: ${KIND[a[1]]}`} />)}</span> : <span />}
                 <span className="num sm">{t.kind === "product" ? "" : `${perMonth(s)} בחודש`}</span>
               </li>
@@ -247,14 +297,15 @@ function Basket({ w, p }: { w: World; p: Person }) {
   );
 }
 
-const NO = ["לא מעניין", "כבר ניסיתי", "לא מתאים בריאותית", "השעה לא נוחה"];
+const NO = [...Object.values(NOPE).map((x) => x.about), "כבר ניסינו"];
 function Recs({ w, p }: { w: World; p: Person }) {
   const ms = useCalc((x) => recommend(x, person(x, p.id), 3), [p.id]);
   const miss = missingIn(w, p.nb);
   return (
     <section className="card pad col">
-      <div><h2>מתאים ל{p.first}</h2><p className="sm mut">גרסת כללים {w.rules.version}. ההחלטה שלך ושל {p.first}, לא של המערכת.</p></div>
+      <div><h2>מתאים ל{p.first}</h2><p className="sm mut">{[p.prefs?.when && (p.prefs.when === "am" ? "מעדיפים בוקר" : "מעדיפים אחר הצהריים"), p.prefs?.small && "קבוצה קטנה", p.lang !== "עברית" && p.lang].filter(Boolean).map((x) => `${x}. `).join("")}ההחלטה שלך ושל {p.first}, לא של המערכת.</p></div>
       {ms.length ? <ul className="bk">{ms.map((m) => <Rec key={m.s.id} w={w} p={p} m={m} />)}</ul> : <p className="mut">אין כרגע שירות נוסף שמתאים ונכנס לסל.</p>}
+      <Other w={w} p={p} not={ms.map((m) => m.s.id)} />
       {miss.length > 0 && (
         <details>
           <summary className="lnk" style={{ cursor: "pointer" }}>{say(p, "ביקש", "ביקשה")} משהו שאין בשכונה?</summary>
@@ -263,6 +314,39 @@ function Recs({ w, p }: { w: World; p: Person }) {
         </details>
       )}
     </section>
+  );
+}
+/** המלווה בוחרת משהו שלא הומלץ. הסיבה חובה ונשמרת, וגבולות הבטיחות והסל לא נעקפים */
+function Other({ w, p, not }: { w: World; p: Person; not: string[] }) {
+  const [o, setO] = useState(false);
+  const [id, setId] = useState("");
+  const [why, setWhy] = useState<OverId | null>(null);
+  const xs = useCalc((x) => (o ? others(x, person(x, p.id), not).map((m) => ({ m, k: !m.block ? 0 : swaps(x, person(x, p.id), m.s).length ? 1 : m.block.code === "full" ? 2 : 3 })).sort((a, b) => a.k - b.k).map((v) => v.m) : []), [o, p.id, not.join()]);
+  const m = xs.find((x) => x.s.id === id);
+  const full_ = m?.block?.code === "full";
+  const outs = useCalc((x) => { const q = person(x, p.id); return m && m.block && !full_ ? swaps(x, q, svcOf(x, m.s.id)) : []; }, [id, p.id, o]);
+  const [out, setOut] = useState("");
+  const rid = outs.find((e) => e.id === out)?.id ?? (outs.length === 1 ? outs[0]!.id : undefined);
+  const stop = m?.block && !full_ && !outs.length ? m.block.text : "";
+  const send = () => {
+    if (p.channel === "app" && !full_) act({ t: "propose", pid: p.id, svc: id, over: why!, ...(rid ? { eid: rid } : {}) });
+    else if (rid) act({ t: "swap", pid: p.id, eid: rid, svc: id, role: "companion", over: why! });
+    else act({ t: "enroll", pid: p.id, svc: id, role: "companion", over: why! });
+    setO(false); setId(""); setWhy(null); setOut("");
+  };
+  return (
+    <>
+      <div><Btn icon="Search" onClick={() => setO(true)}>לבחור שירות אחר</Btn></div>
+      {o && (
+        <Sheet title="לבחור שירות אחר" onClose={() => setO(false)} foot={<><Btn v="main" big wide disabled={!m || !why || !!stop || (outs.length > 0 && !rid)} onClick={send}>{full_ ? "להכניס להמתנה" : p.channel === "app" ? `להציע ל${p.first}` : `${say(p, "אישר", "אישרה")} בטלפון`}</Btn>{stop && <span role="status" className="sm mut">אי אפשר: {stop}</span>}</>}>
+          <div className="col">
+            {m && <div className="col" style={{ gap: 8 }}><b>למה דווקא זה?</b><div className="chips" role="radiogroup" aria-label="למה דווקא זה">{OVERS.map((k) => <button type="button" role="radio" key={k} className="chip" aria-checked={why === k} onClick={() => setWhy(k)}>{OVER[k]}</button>)}</div><p className="sm mut">הסיבה נשמרת בתיק. במטה רואים רק כמה פעמים זה קרה, ואם זה החזיק.</p></div>}
+            {outs.length > 0 && <div className="col" style={{ gap: 8 }}><b>במקום מה? הסל מלא</b><div className="chips" role="radiogroup" aria-label="במקום מה">{outs.map((e) => <button type="button" role="radio" key={e.id} className="chip" aria-checked={rid === e.id} onClick={() => setOut(e.id)}>{tpl(svcOf(w, e.svc)).short}</button>)}</div></div>}
+            <div className="col" role="radiogroup" aria-label="שירותים בשכונה" style={{ gap: 8 }}>{xs.filter((x) => !m || x === m).map((x) => <button type="button" role="radio" key={x.s.id} aria-checked={id === x.s.id} className="opt" onClick={() => setId(id === x.s.id ? "" : x.s.id)}><i className="k">{id === x.s.id && <Icon n="Check" s={14} />}</i><b>{tpl(x.s).name}</b><span>{x.s.hour ? when(x.s) : "ביקור אחד"}. {x.block ? x.block.text : x.layers[2]!.text}.</span></button>)}</div>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 function Rec({ w, p, m }: { w: World; p: Person; m: Match }) {

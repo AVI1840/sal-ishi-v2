@@ -7,7 +7,9 @@ import { flag, workdays } from "./triage";
 import { applyOps, gaps, seedOps, spread } from "./ops";
 import { assignRoute, MINUTES, setCare, slipping, suggestStage } from "./care";
 import { applyPolicy, leaveProgram } from "./policy";
-import type { Action, BarrierId, Enrollment, Fix, DocId, GoalId, Intake, LogRow, Person, Policy, Role, Service, World } from "./types";
+import { reasonOf } from "./reason";
+import { applyFit, NOPE, OVER, refuse } from "./fit";
+import type { Action, BarrierId, Enrollment, Fix, DocId, GoalId, Intake, LogRow, Person, Policy, Role, Service, World, Pick } from "./types";
 import { dm, DOW, hash, rel, rng, wd } from "./util";
 
 export const START = -140;
@@ -22,21 +24,30 @@ export function log(w: World, x: Omit<LogRow, "day">) {
 const actor = (w: World, role: Role, p?: Person): string =>
   role === "citizen" ? (p ? full(p) : "אזרח") : role === "companion" ? (w.comps.find((c) => c.id === (p?.comp ?? RONIT))?.name ?? "מלווה") : role === "state" ? "מטה התוכנית" : role === "ops" ? "ניהול" : "מפעיל";
 
-function newEnr(w: World, p: Person, s: Service, status: Enrollment["status"], by: Role, start = w.day): Enrollment {
+function newEnr(w: World, p: Person, s: Service, status: Enrollment["status"], by: Role, start = w.day, sel?: Pick): Enrollment {
   const t = tpl(s);
-  const e: Enrollment = { id: `${t.tier === "qol" ? "q" : "e"}${++w.seq}`, svc: s.id, start, status, by, att: [] };
+  const e: Enrollment = { id: `${t.tier === "qol" ? "q" : "e"}${++w.seq}`, svc: s.id, start, status, by, sel: sel ?? reasonOf(w, p, s, by === "citizen" ? "self" : by === "state" ? "sys" : "comp"), att: [] };
   p.enr.push(e);
   if (status === "active") {
     s.taken++;
     if (t.kind === "product") {
-      p.led.push([w.day, ptsOf(s), e.id]);
-      help(p, s, w.day, e.id);
-      e.att.push([w.day, "came"]);
-      if (t.every) end(w, e, "מומש");
-      for (const b of p.barriers) if (t.helps.includes(b.id) && b.solved === undefined && t.key === "bars") b.solved = w.day;
+      e.order = w.day;
+      // עד תחילת ההדגמה הכול כבר סופק. מכאן והלאה המפעיל מאשר
+      if (w.day < 0 && !w.real) deliver(w, p, e);
     }
   }
   return e;
+}
+/** המפעיל אישר אספקה: רק עכשיו יורדות נקודות, ורק עכשיו יש על מה לשלם */
+export function deliver(w: World, p: Person, e: Enrollment) {
+  const s = svcOf(w, e.svc);
+  const t = tpl(s);
+  e.order = undefined;
+  p.led.push([w.day, ptsOf(s), e.id]);
+  help(p, s, w.day, e.id);
+  e.att.push([w.day, "came"]);
+  if (t.every) end(w, e, "מומש");
+  for (const b of p.barriers) if (t.helps.includes(b.id) && b.solved === undefined && t.key === "bars") b.solved = w.day;
 }
 /** ההנחה שאושרה לאדם נרשמת על תקציב הקהילה, כדי שהמפעיל יקבל את המחיר המלא */
 function help(p: Person, s: Service, day: number, id: string) {
@@ -193,7 +204,7 @@ function step(w: World) {
   const off = new Set<string>();
   const today = new Set<string>();
   for (const s of w.services)
-    if (sim && !s.status && s.opened <= d && s.days.includes(wd(d))) {
+    if (sim && !s.status && s.opened <= d && s.days.includes(wd(d)) && !s.off?.includes(d)) {
       // חלק קטן מהמפעילים לא מדווחים בזמן. זה מה שמסך הניהול תופס
       if (d >= -6 && s.nb !== "pz" && hash("quiet", s.id, d) < 0.045) continue;
       today.add(s.id);
@@ -217,7 +228,7 @@ function step(w: World) {
       if (k === "came") cameN++;
       if (pay) points += ptsOf(s);
       if (mine) {
-        const txt = k === "came" ? `${say(p, "הגיע", "הגיעה")} ל${t.short}` : k === "missed" ? `${say(p, "לא הגיע", "לא הגיעה")} ל${t.short}` : k === "provider" ? `המפעיל ביטל את ${t.short}. הנקודות חזרו.` : "";
+        const txt = k === "came" ? `${say(p, "הגיע", "הגיעה")} ל${t.short}` : k === "missed" ? `${say(p, "לא הגיע", "לא הגיעה")} ל${t.short}` : k === "provider" ? `${t.short}: המפעיל ביטל. הנקודות חזרו.` : "";
         if (txt) {
           log(w, { role: "provider", who: s.provider, pid: p.id, kind: "event", text: txt });
           if (p.id === HAIM) notes.push(`${p.first} ${txt}`);
@@ -237,6 +248,8 @@ function step(w: World) {
     if (p.track?.until !== undefined && p.track.until <= d) setCare(w, p, "full", "סוף ההשהיה", "מערכת");
   }
   if (sim) {
+    // הזמנות מסופקות אחרי שלושה ימים, אם המפעיל לא אישר קודם
+    for (const p of w.people) for (const e of p.enr) if (e.status === "active" && e.order !== undefined && d - e.order >= 3) deliver(w, p, e);
     // מפעיל שקיבל תזכורת מדווח למחרת
     for (const g of gaps(w, d - 7, d + 1)) if (w.ops.nag[g.key] !== undefined) {
       for (const p of w.people) for (const e of p.enr) if (e.svc === g.s.id && e.status === "active" && e.start <= g.day && p.hospital === undefined && !recorded(e, g.day)) mark(w, p, e, g.day, hash("att3", p.id, e.svc, g.day) < chance(p, g.s, e));
@@ -322,10 +335,10 @@ function step(w: World) {
         if (c && c.code !== "same") continue;
         end(w, e, "נפתחה קבוצה חדשה");
         if (p.id === HAIM) {
-          const x = newEnr(w, p, s, "proposed", "state", n);
+          const x = newEnr(w, p, s, "proposed", "state", n, e.sel);
           x.note = "חיכית לשירות הזה, ונפתחה קבוצה נוספת.";
           log(w, { role: "system", who: "מערכת", pid: p.id, kind: "event", text: `נפתחה קבוצה נוספת של ${tpl(s).short}. נשלחה הצעה.` });
-        } else newEnr(w, p, s, "active", "state", n);
+        } else newEnr(w, p, s, "active", "state", n, e.sel);
         got++;
       }
       // בקשות שנרשמו כ"ביקשו ואין"
@@ -367,7 +380,7 @@ export function create(policy?: Partial<Policy>): World {
     });
   makePeople(w);
   const h = w.people.find((p) => p.id === HAIM)!;
-  Object.assign(h, { first: "חיים", last: "כ", g: "m", age: 78, level: 1, lang: "עברית", mobility: "walk", alone: true, morning: true, goals: ["people", "move", "family"], barriers: [], channel: "app", joined: -44, lastContact: -44, share: true, family: { name: "מיכל", rel: "הבת", on: true }, meas: [{ day: -44, by: "רונית", a: [0, 0, 0, 3, 1, 1] }] } satisfies Partial<Person>);
+  Object.assign(h, { first: "חיים", last: "כ", g: "m", age: 78, level: 1, lang: "עברית", mobility: "walk", alone: true, morning: true, goals: ["people", "move", "family"], barriers: [], channel: "app", joined: -44, lastContact: -44, limit: { st: "none", day: -44, by: "רונית" }, share: true, family: { name: "מיכל", rel: "הבת", on: true }, meas: [{ day: -44, by: "רונית", a: [0, 0, 0, 3, 1, 1] }] } satisfies Partial<Person>);
   // בנתוני ההדגמה כולם שויכו ביום ההצטרפות
   if (w.rules.policy.stepShare !== null) for (const p of w.people) { w.day = p.joined; assignRoute(w, p); }
   w.day = START;
@@ -488,7 +501,7 @@ function seedHaim(w: World, h: Person) {
   h.barriers = [{ id: "digital", since: -44 }];
   const put = (s: Service, start: number, miss: number[]) => {
     s.taken++;
-    const e: Enrollment = { id: `e${++w.seq}`, svc: s.id, start, status: "active", by: "companion", att: [] };
+    const e: Enrollment = { id: `e${++w.seq}`, svc: s.id, start, status: "active", by: "companion", sel: { ...reasonOf(w, h, s, "comp"), day: start }, att: [] };
     for (let d = start; d < 0; d++)
       if (s.days.includes(wd(d))) {
         const k = miss.includes(d) ? "missed" : "came";
@@ -512,7 +525,7 @@ function seedHaim(w: World, h: Person) {
   const chair = find(w, "chair");
   for (const p of w.people) for (const e of p.enr) if (chair.taken > tpl(chair).cap - 3 && e.svc === chair.id && e.status === "active" && p.comp !== RONIT) { end(w, e, "בחר להפסיק"); e.end = -1; }
   h.led.sort((a, b) => a[0] - b[0]);
-  h.enr.push({ id: `e${++w.seq}`, svc: bal.id, start: -16, status: "wait", by: "citizen", att: [] });
+  h.enr.push({ id: `e${++w.seq}`, svc: bal.id, start: -16, status: "wait", by: "citizen", sel: { ...reasonOf(w, h, bal, "self"), day: -16 }, att: [] });
 }
 
 function haimLog(w: World, h: Person) {
@@ -583,7 +596,7 @@ export function pals(w: World, s: Service) {
 export const lateFee = (kind: string, days: number) => (kind === "single" || kind === "home") && days < 2;
 export const when = (s: Service) => `${s.days.map((x) => DOW[x]).join(" ו")} ב-${s.hour}`;
 
-function applyFix(w: World, p: Person, fix: Fix, consent: "app" | "voice"): string {
+function applyFix(w: World, p: Person, fix: Fix, consent: "app" | "voice", bs: BarrierId[] = []): string {
   if (fix.k === "refer") return `הפניה ל${fix.to}, בהסכמה`;
   const s = svcOf(w, fix.svc);
   const t = tpl(s);
@@ -606,20 +619,23 @@ function applyFix(w: World, p: Person, fix: Fix, consent: "app" | "voice"): stri
     return `ליווי למפגש הראשון של ${t.short}, ${rel(d, w.day)}`;
   }
   const old = fix.k === "swap" ? p.enr.find((x) => x.id === fix.eid) : undefined;
+  // הקושי שעלה בשיחה, אם השירות החדש באמת עונה עליו
+  const cause = bs.find((b) => t.helps.includes(b)) ?? bs.find((b) => (b === "hours" || b === "far") && !hits(p, s).includes(b));
+  const sel = reasonOf(w, p, s, "comp", cause);
   if (consent === "app") {
-    const e = newEnr(w, p, s, "proposed", "companion");
+    const e = newEnr(w, p, s, "proposed", "companion", w.day, sel);
     e.replaces = old?.id;
     e.note = old ? `במקום ${tpl(svcOf(w, old.svc)).name}` : "תוספת לסל";
     return `נשלחה הצעה: ${t.name}${s.hour ? `, ${when(s)}` : ""}`;
   }
-  accept(w, p, s, old);
+  accept(w, p, s, old, sel);
   return `${say(p, "אישר", "אישרה")} בשיחה: ${t.name}${s.hour ? `, ${when(s)}` : ""}`;
 }
-function accept(w: World, p: Person, s: Service, old?: Enrollment) {
+function accept(w: World, p: Person, s: Service, old?: Enrollment, sel?: Pick) {
   if (old && old.status === "active") end(w, old, "הוחלף");
   const wasWait = p.enr.find((e) => e.status === "wait" && tpl(svcOf(w, e.svc)).key === s.tpl);
   if (wasWait) end(w, wasWait, "נמצא מקום");
-  return newEnr(w, p, s, "active", "companion", w.day + 1);
+  return newEnr(w, p, s, "active", "companion", w.day + 1, sel);
 }
 
 export function apply(w: World, a: Action): void {
@@ -646,16 +662,16 @@ export function apply(w: World, a: Action): void {
       const b = check(w, p, s);
       if (b && b.code !== "full") return;
       const st = b ? "wait" : "active";
-      const e = newEnr(w, p, s, st, a.role, w.day + (tpl(s).kind === "product" ? 0 : 1));
+      const e = newEnr(w, p, s, st, a.role, w.day + (tpl(s).kind === "product" ? 0 : 1), a.role === "citizen" && a.rec ? reasonOf(w, p, s, "sys") : a.over && a.role === "companion" ? { ...reasonOf(w, p, s, "comp"), over: a.over } : undefined);
       if (st === "wait") e.start = w.day;
-      log(w, { role: a.role, who: actor(w, a.role, p), pid: p.id, kind: "act", text: st === "wait" ? `המתנה ל${tpl(s).name}` : `הרשמה ל${tpl(s).name}${s.hour ? `, ${when(s)}` : ""}` });
+      log(w, { role: a.role, who: actor(w, a.role, p), pid: p.id, kind: "act", text: `${st === "wait" ? `המתנה ל${tpl(s).name}` : `${tpl(s).kind === "product" ? "הזמנה" : "הרשמה"} ל${tpl(s).name}${s.hour ? `, ${when(s)}` : ""}`}${a.over && a.role === "companion" ? `. בחירה של המלווה: ${OVER[a.over]}` : ""}` });
       return;
     }
     case "leave": {
       const p = person(w, a.pid);
       const e = p.enr.find((x) => x.id === a.eid)!;
       const t = tpl(svcOf(w, e.svc));
-      end(w, e, "לבקשת האזרח");
+      end(w, e, a.why ? `לבקשת האזרח: ${NOPE[a.why].about}` : "לבקשת האזרח");
       log(w, { role: a.role, who: actor(w, a.role, p), pid: p.id, kind: "act", text: `יציאה מ${t.name}. הנקודות השמורות חזרו.` });
       return;
     }
@@ -679,13 +695,13 @@ export function apply(w: World, a: Action): void {
       const old = p.enr.find((x) => x.id === e.replaces);
       p.enr = p.enr.filter((x) => x !== e);
       if (a.yes) {
-        const n = accept(w, p, s, old);
+        const n = accept(w, p, s, old, e.sel);
         n.buddy = e.buddy;
         // מי שיש לו עם מי ללכת, כבר לא יוצא לבד
         if (n.buddy) solve(p, "alone", w.day);
         n.reminder = e.reminder;
-      } else p.dismissed[s.tpl] = say(p, "אמר לא", "אמרה לא");
-      log(w, { role: "citizen", who: full(p), pid: p.id, kind: "act", text: `${a.yes ? say(p, "אישר", "אישרה") : say(p, "דחה", "דחתה")} את ההצעה: ${tpl(s).name}` });
+      } else refuse(p, s, a.why);
+      log(w, { role: "citizen", who: full(p), pid: p.id, kind: "act", text: `${a.yes ? say(p, "אישר", "אישרה") : say(p, "דחה", "דחתה")} את ההצעה: ${tpl(s).name}${!a.yes && a.why ? `. ${NOPE[a.why].about}` : ""}` });
       return;
     }
     case "callback": {
@@ -720,7 +736,7 @@ export function apply(w: World, a: Action): void {
     case "talk": {
       const p = person(w, a.pid);
       for (const b of a.barriers) if (!open(p).includes(b)) p.barriers.push({ id: b, since: w.day });
-      const res = a.fixes.length ? a.fixes.map((f) => applyFix(w, p, f, a.consent)).filter(Boolean).join(". ") : "אין צורך בשינוי";
+      const res = a.fixes.length ? a.fixes.map((f) => applyFix(w, p, f, a.consent, a.barriers)).filter(Boolean).join(". ") : "אין צורך בשינוי";
       p.handled = w.day;
       (p.calls ??= []).push(w.day);
       p.lost = undefined;
@@ -728,6 +744,7 @@ export function apply(w: World, a: Action): void {
       p.callback = undefined;
       p.tries = 0;
       p.snooze = undefined;
+      p.visit = undefined;
       const why = a.barriers.length ? `מה מקשה: ${a.barriers.map((b) => BARRIERS[b].about).join(", ")}. ` : "";
       log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `שיחה. ${why}${res}.${a.note ? ` "${a.note}"` : ""}` });
       return;
@@ -735,11 +752,13 @@ export function apply(w: World, a: Action): void {
     case "propose": {
       const p = person(w, a.pid);
       const s = svcOf(w, a.svc);
-      if (check(w, p, s)) return;
-      const e = newEnr(w, p, s, "proposed", "companion");
-      e.note = "תוספת לסל";
+      if (check(w, p, s, a.eid)) return;
+      const old = a.eid ? p.enr.find((x) => x.id === a.eid && x.status === "active") : undefined;
+      const e = newEnr(w, p, s, "proposed", "companion", w.day, a.over ? { ...reasonOf(w, p, s, "comp"), over: a.over } : undefined);
+      if (old) e.replaces = old.id;
+      e.note = old ? `במקום ${tpl(svcOf(w, old.svc)).name}` : "תוספת לסל";
       p.lastContact = w.day;
-      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `נשלחה הצעה: ${tpl(s).name}${s.hour ? `, ${when(s)}` : ""}` });
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `נשלחה הצעה: ${tpl(s).name}${s.hour ? `, ${when(s)}` : ""}${a.over ? `. בחירה של המלווה: ${OVER[a.over]}` : ""}` });
       return;
     }
     case "measure": {
@@ -796,8 +815,22 @@ export function apply(w: World, a: Action): void {
       p.handled = w.day;
       p.lastContact = w.day;
       p.calls = [w.day];
+      if (a.avoid !== undefined) p.limit = { st: a.avoid ? "ask" : "none", day: w.day, by: actor(w, "companion", p) };
+      p.visit = undefined;
+      if (a.prefs && Object.keys(a.prefs).length) p.prefs = a.prefs;
       assignRoute(w, p);
       log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `שיחת היכרות והסכמה להצטרף. חשוב ${say(p, "לו", "לה")}: ${a.goals.map((g) => GOALS[g].about).join(", ")}${a.barriers.length ? `. מה מקשה: ${a.barriers.map((b) => BARRIERS[b].about).join(", ")}` : ""}. מולאה מדידת כניסה.` });
+      return;
+    }
+    case "limit": {
+      const p = person(w, a.pid);
+      p.limit = { st: a.st, day: w.day, by: actor(w, "companion", p) };
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: a.st === "ask" ? "פעילות גופנית מחכה לבירור. עד אז היא לא מוצעת." : a.st === "no" ? "בורר: לא מציעים פעילות גופנית." : a.st === "ok" ? "בורר: אפשר להציע פעילות גופנית." : "אין הנחיה להימנע מפעילות גופנית." });
+      return;
+    }
+    case "swap": case "prefs": case "felt": case "book": case "case": case "caseset": case "deliver": case "svcoff": {
+      const x = applyFit(w, a, { add: (p, s, by, over) => newEnr(w, p, s, "active", by, w.day + (tpl(s).kind === "product" ? 0 : 1), over ? { ...reasonOf(w, p, s, "comp"), over } : undefined), end: (e, why) => end(w, e, why), deliver: (p, e) => deliver(w, p, e) });
+      if (x.text) log(w, { role: x.role, who: x.who ?? actor(w, x.role, x.p), ...(x.p ? { pid: x.p.id } : {}), kind: "act", text: x.text });
       return;
     }
     case "view": {

@@ -1,5 +1,5 @@
 // חישובים על אדם ושירות: ארנק, מפגשים, אפשרות הרשמה, סיכוי הגעה. בלי מצב פנימי.
-import { BARRIERS, COPAY, PRODUCT_CAP, QOL_CAP, T, WALLET } from "./data";
+import { BODY, BARRIERS, COPAY, PRODUCT_CAP, QOL_CAP, T, WALLET } from "./data";
 import type { BarrierId, Enrollment, Person, Service, Template, World } from "./types";
 import { clamp, monthEnd, monthStart, sum, wd } from "./util";
 
@@ -29,7 +29,7 @@ export const active = (p: Person) => p.enr.filter((e) => e.status === "active");
 export function sessions(s: Service, from: number, to: number): number[] {
   const out: number[] = [];
   if (s.status) return out;
-  for (let d = Math.max(from, s.opened); d < to; d++) if (s.days.includes(wd(d))) out.push(d);
+  for (let d = Math.max(from, s.opened); d < to; d++) if (s.days.includes(wd(d)) && !s.off?.includes(d)) out.push(d);
   return out;
 }
 export const recorded = (e: Enrollment, d: number) => e.att.some((a) => a[0] === d);
@@ -61,7 +61,11 @@ export function wallet(w: World, p: Person): Wallet {
   let held = 0;
   for (const e of p.hospital === undefined ? active(p) : []) {
     const s = svcOf(w, e.svc);
-    if (tpl(s).kind === "product") continue;
+    if (tpl(s).kind === "product") {
+      // הוזמן ועוד לא סופק: הנקודות שמורות, ועוד לא ירדו
+      if (e.order !== undefined) held += ptsOf(s);
+      continue;
+    }
     held += sessions(s, Math.max(w.day, e.start), b).filter((d) => !recorded(e, d)).length * ptsOf(s);
   }
   const total = grant(w, p);
@@ -95,19 +99,22 @@ export function clash(w: World, p: Person, s: Service, ignore?: string): Service
   return null;
 }
 
-export type Block = { code: "closed" | "gate" | "every" | "cap" | "same" | "move" | "clash" | "points" | "month" | "full"; text: string; other?: string };
+/** האם פעילות גופנית מחכה לבירור, או שבורר שלא מציעים */
+export const held = (p: Person) => p.limit?.st === "ask" || p.limit?.st === "no";
+export type Block = { code: "closed" | "gate" | "safe" | "every" | "cap" | "same" | "move" | "clash" | "points" | "month" | "full"; text: string; other?: string };
 /** מה מונע הרשמה, אם משהו מונע. "full" אינו חסימה: אפשר להיכנס להמתנה. */
 export function check(w: World, p: Person, s: Service, ignore?: string): Block | null {
   const t = tpl(s);
   if (s.status) return { code: "closed", text: s.status === "closed" ? "השירות נסגר" : "השירות לא פעיל כרגע" };
   if (t.gated) return { code: "gate", text: "נפתח דרך המלווה, לפי צורך" };
+  if (held(p) && BODY.has(t.key)) return { code: "safe", text: p.limit!.st === "no" ? "לא מציעים פעילות גופנית" : "מחכה לבירור של המלווה" };
   if (t.every) {
     const last = p.enr.filter((e) => T[svcOf(w, e.svc).tpl]!.key === t.key).reduce((a, e) => Math.max(a, e.start), -1e9);
     if (w.day - last < t.every) return { code: "every", text: `אפשר שוב בעוד ${t.every - (w.day - last)} ימים` };
   }
   if (t.tier === "qol") {
     const a = monthStart(w.day);
-    const left = QOL_CAP - sum(p.led.filter((l) => l[0] >= a && !counts(l)), (l) => l[1]);
+    const left = QOL_CAP - sum(p.led.filter((l) => l[0] >= a && !counts(l)), (l) => l[1]) - sum(p.enr.filter((e) => e.status === "active" && e.order !== undefined && tpl(svcOf(w, e.svc)).tier === "qol"), (e) => ptsOf(svcOf(w, e.svc)));
     if (ptsOf(s) > left) return { code: "cap", text: `נשארו ${left} נקודות החודש לאיכות חיים` };
   } else if (t.kind === "product") {
     const got = sum(p.enr.filter((e) => e.start > w.day - 90 && tpl(svcOf(w, e.svc)).kind === "product" && tpl(svcOf(w, e.svc)).tier !== "qol" && e.id !== ignore), (e) => ptsOf(svcOf(w, e.svc)));

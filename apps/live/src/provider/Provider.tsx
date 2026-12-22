@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { full, priceOf, recorded, runs, tpl } from "../engine/core";
+import { full, priceOf, recorded, runs, sessions, tpl } from "../engine/core";
+import { CASE, CASE_IDS, orders } from "../engine/fit";
 import { provPay } from "../engine/ops";
 import { myNb, myProv } from "../me";
-import type { Service, World } from "../engine/types";
+import type { CaseId, Service, World } from "../engine/types";
 import { DOW, date, dm, monthName, monthStart, MONTHS, num, rel, wd } from "../engine/util";
 import { act, useCalc, useWorld } from "../store";
-import { Btn, Empty, Icon, Tag } from "../ui/kit";
+import { Btn, Empty, Icon, Sheet, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 
 const inNb = (w: World) => w.services.filter((s) => myNb(s.nb) && runs(w, s) && s.hour);
@@ -14,7 +15,7 @@ const roll = (w: World, s: Service, d = w.day) => w.people.flatMap((p) => p.enr.
 export function Provider({ view }: { view: string }) {
   const w = useWorld();
   const names = [...new Set(w.services.filter((s) => myNb(s.nb)).map((s) => s.provider))];
-  const today = inNb(w).filter((s) => s.days.includes(wd(w.day))).sort((a, b) => a.hour.localeCompare(b.hour));
+  const today = inNb(w).filter((s) => s.days.includes(wd(w.day)) && !s.off?.includes(w.day)).sort((a, b) => a.hour.localeCompare(b.hour));
   const [pick, setMe] = useState(today[0]?.provider ?? names[0] ?? "");
   const me = myProv() ?? pick;
   return (
@@ -32,7 +33,42 @@ function Today({ w, xs, me }: { w: World; xs: Service[]; me: string }) {
     <>
       <h1>יום {DOW[wd(w.day)]}, {date(w.day).getUTCDate()} ב{MONTHS[date(w.day).getUTCMonth()]}</h1>
       {xs.length ? xs.map((s) => <Roll key={s.id + w.day} w={w} s={s} />) : <Empty icon="CalendarOff" title="אין מפגשים היום">{next ? `המפגש הבא ${rel(next, w.day)}.` : "אין מפגשים בשבוע הקרוב."}</Empty>}
+      <Orders w={w} me={me} />
+      <Ahead w={w} me={me} />
     </>
+  );
+}
+/** מוצרים וביקורי בית שהוזמנו. נקודות ותשלום רק אחרי אישור אספקה */
+function Orders({ w, me }: { w: World; me: string }) {
+  const xs = orders(w, (s) => s.provider === me && myNb(s.nb));
+  if (!xs.length) return null;
+  return (
+    <section className="col">
+      <h2>מחכים לאספקה <span className="mut num">{xs.length}</span></h2>
+      <ul className="card jobs">{xs.map(({ p, e, s }) => <li key={e.id}><span className="ji"><Icon n="PackageOpen" /></span><div><b>{tpl(s).name}, {full(p)}</b><p className="mut">הוזמן {rel(e.order!, w.day)}. התשלום נרשם רק אחרי האספקה.</p></div><div className="ja"><Btn v="main" onClick={() => act({ t: "deliver", pid: p.id, eid: e.id, role: "provider" })}>סופק</Btn></div></li>)}</ul>
+    </section>
+  );
+}
+/** השבוע הקרוב: לבטל מפגש מראש, או לדווח על אירוע בקבוצה */
+function Ahead({ w, me }: { w: World; me: string }) {
+  const [o, setO] = useState<{ s: Service; d: number } | null>(null);
+  const [rep, setRep] = useState<Service | null>(null);
+  const [k, setK] = useState<CaseId | null>(null);
+  const mine = inNb(w).filter((s) => s.provider === me);
+  const xs = mine.flatMap((s) => sessions(s, w.day + 1, w.day + 8).map((d) => ({ s, d }))).sort((a, b) => a.d - b.d || a.s.hour.localeCompare(b.s.hour));
+  return (
+    <details className="card fold"><summary><h2>השבוע הקרוב</h2><span className="mut">{xs.length} מפגשים. ביטול מראש ודיווח על אירוע</span><Icon n="ChevronDown" /></summary>
+      <div className="pad col">
+        <ul className="wk mine">{xs.map(({ s, d }) => <li key={s.id + d}><span><b>{tpl(s).name}</b><br /><span className="sm mut">{rel(d, w.day)} ב-{s.hour}. {s.taken} רשומים</span></span><Btn v="quiet" onClick={() => setO({ s, d })} aria-label={`לבטל ${tpl(s).name} ${rel(d, w.day)}`}>לבטל</Btn></li>)}</ul>
+        {mine[0] && <div><Btn icon="TriangleAlert" onClick={() => { setRep(mine[0]!); setK(null); }}>לדווח על אירוע</Btn></div>}
+      </div>
+      {o && <Sheet title={`לבטל את ${tpl(o.s).name}`} onClose={() => setO(null)} foot={<Btn v="main" big wide onClick={() => { act({ t: "svcoff", svc: o.s.id, day: o.d, role: "provider" }); setO(null); }}>לבטל ולהודיע ל-{o.s.taken} הרשומים</Btn>}><p>{rel(o.d, w.day)} ב-{o.s.hour}. הנקודות נשארות אצל האנשים, ועל המפגש לא משולם. ביטולים חוזרים מגיעים לרכז.</p></Sheet>}
+      {rep && <Sheet title="לדווח על אירוע" onClose={() => setRep(null)} foot={<Btn v="main" big wide disabled={!k} onClick={() => { act({ t: "case", nb: rep.nb, svc: rep.id, k: k!, role: "provider" }); setRep(null); }}>לשלוח לרכז</Btn>}>
+        <div className="col"><label className="col" style={{ gap: 6 }}><b>באיזו קבוצה</b><select value={rep.id} onChange={(e) => setRep(mine.find((s) => s.id === e.target.value)!)}>{mine.map((s) => <option key={s.id} value={s.id}>{tpl(s).name}, {s.hour}</option>)}</select></label>
+          <div className="col" role="radiogroup" aria-label="מה קרה" style={{ gap: 8 }}>{CASE_IDS.map((x) => <button type="button" role="radio" key={x} aria-checked={k === x} className="opt" onClick={() => setK(x)}><i className="k">{k === x && <Icon n="Check" s={14} />}</i><b>{CASE[x].name}</b></button>)}</div>
+          <p className="sm mut">בסכנה מיידית מתקשרים קודם למוקד החירום. הרכז יתקשר לפרטים, ושמות לא נרשמים כאן.</p></div>
+      </Sheet>}
+    </details>
   );
 }
 function Roll({ w, s }: { w: World; s: Service }) {

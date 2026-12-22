@@ -5,12 +5,12 @@ import { cancelRate, waiting } from "./sim";
 import { kept } from "./match";
 import { flag, REASON } from "./triage";
 import type { BarrierId, Cat, Decision, World } from "./types";
+import { agg } from "./agg";
 import { dm, num, pct } from "./util";
 
 export const cell = (n: number) => (n > 0 && n < SMALL ? `פחות מ-${SMALL}` : num(n));
 
-/** חישוב מצטבר: בדפדפן של המטה מגיע מוכן מהשרת, ובכל מקום אחר מחושב כאן */
-export const agg = <A extends unknown[], R>(name: string, f: (w: World, ...a: A) => R, key: (...a: A) => string = (...a) => a.map(String).join("|")) => (w: World, ...a: A): R => (w.agg?.[`${name}|${key(...a)}`] as R | undefined) ?? f(w, ...a);
+export { agg };
 
 export interface NbStat {
   id: string;

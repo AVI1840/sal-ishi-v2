@@ -5,6 +5,7 @@ import { agg, byNb, change } from "./metrics";
 import { routeRows, stageRows } from "./care";
 import { breadth, rag } from "./policy";
 import { flag } from "./triage";
+import { CASE } from "./fit";
 import type { Person, World } from "./types";
 import { num, pct } from "./util";
 
@@ -56,7 +57,7 @@ export const kpis = agg("kpis", (w: World): Kpi[] => {
   for (const p of ps) rec += Object.values(p.dismissed).filter((x) => x.startsWith("אמר")).length;
   const gone = (w.ops.left ?? []).filter((x) => x.day >= w.day - 365).length;
   const staff = w.comps.length + gone;
-  const stuck = ps.filter((p) => { const f = flag(w, p); return f && (f.r === "hospital" || f.r === "callback") && w.day - f.since > 7; }).length;
+  const stuck = ps.filter((p) => { const f = flag(w, p); return f && (f.r === "hospital" || f.r === "callback") && w.day - f.since > 7; }).length + (w.ops.cases ?? []).filter((x) => x.done === undefined && CASE[x.k].urgent && w.day - x.day > 7).length;
   const c = change(w);
   const ind = independence(w, ps);
   const r = ratio(did, rec), re = staff ? 1 - gone / staff : null;
@@ -70,7 +71,7 @@ export const kpis = agg("kpis", (w: World): Kpi[] => {
     { id: "real", name: "המלצות של מלווה שמומשו", now: show(r), target: o.realize === null ? "עוד לא נקבע" : `לפחות ${pct(o.realize)}`, ok: r === null || o.realize === null ? null : r >= o.realize, settled: false, about: "הוצע, והאדם הגיע לפחות פעם אחת" },
     { id: "retain", name: "מלוות שנשארו בשנה", now: show(re), target: o.retain === null ? "עוד לא נקבע" : `לפחות ${pct(o.retain)}`, ok: re === null || o.retain === null ? null : re >= o.retain, settled: false, about: `${staff} מלוות ב-12 חודשים` },
     { id: "ind", name: "מדד עצמאות", now: show(ratio(ind.up, ind.n)), target: "ההגדרה עוד לא הוכרעה", ok: null, settled: false, about: "פעילים כמו בהתחלה או יותר, עם אותו ליווי או פחות" },
-    { id: "safe", name: "אשפוז או בקשת עזרה בלי טיפול שבוע", now: stuck ? num(Math.max(stuck, 1)) : "0", target: "אפס", ok: stuck === 0, settled: false, about: "בטיחות. כל מקרה מגיע לרכז" },
+    { id: "safe", name: "אשפוז, בקשת עזרה או אירוע חריג בלי טיפול שבוע", now: stuck ? num(Math.max(stuck, 1)) : "0", target: "אפס", ok: stuck === 0, settled: false, about: "בטיחות. כל מקרה מגיע לרכז" },
     { id: "t0", name: "נמדדו בכניסה", now: pct(c.t0 / Math.max(1, c.people)), target: "כולם", ok: c.t0 / Math.max(1, c.people) >= 0.95, settled: true, about: "בלי מדידת כניסה אין תוצאה" },
   ];
 });

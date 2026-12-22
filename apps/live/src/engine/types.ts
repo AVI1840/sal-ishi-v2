@@ -53,11 +53,49 @@ export interface Service {
   cap?: number;
   /** draft: ממתין לפתיחת שכונה. paused: הוקפא זמנית. closed: נסגר */
   status?: "draft" | "paused" | "closed";
+  /** מפגשים שהמפעיל ביטל מראש */
+  off?: number[];
+  /** שפות שמדברים בשירות, אם שונה משפת השכונה */
+  langs?: string[];
 }
 
 export type EnrStatus = "active" | "wait" | "proposed" | "ended";
 export type AttKind = "came" | "missed" | "cancelled" | "provider";
 
+/** הבחירה בשירות: מי בחר, מה מהדברים שהאדם אמר הוביל לזה, ולפי איזו גרסת כללים */
+export interface Pick {
+  by: "self" | "comp" | "sys";
+  g?: GoalId;
+  b?: BarrierId;
+  v: number;
+  day: number;
+  /** המלווה בחרה שירות שהכללים לא המליצו עליו. נשמר למה */
+  over?: OverId;
+}
+export type OverId = "asked" | "knows" | "again" | "try";
+export type NopeId = "time" | "far" | "hard" | "people" | "dull";
+/** איך היה: 0 לא טוב, 1 בסדר, 2 טוב */
+export type Felt = 0 | 1 | 2;
+export type CaseId = "complaint" | "fall" | "harm" | "missing";
+export type CaseEnd = "prov" | "moved" | "care" | "up";
+/** תלונה או אירוע חריג. בלי טקסט חופשי, כדי שלא יישמר מידע רפואי */
+export interface Case {
+  id: string;
+  nb: string;
+  k: CaseId;
+  day: number;
+  by: Role;
+  pid?: string;
+  svc?: string;
+  done?: number;
+  res?: CaseEnd;
+  who?: string;
+}
+/** מה נוח לאדם. לא חוסם, רק משנה את הסדר */
+export interface Prefs {
+  when?: "am" | "pm";
+  small?: boolean;
+}
 export interface Enrollment {
   id: string;
   svc: string;
@@ -66,7 +104,13 @@ export interface Enrollment {
   by: Role;
   end?: number;
   why?: string;
+  /** למה זה בסל: נשמר ברגע הבחירה, ולא מחושב מחדש אחר כך */
+  sel?: Pick;
   att: [number, AttKind][];
+  /** איך היה, לפי האדם */
+  fb?: [number, Felt][];
+  /** הוזמן ועוד לא סופק. נקודות ותשלום רק אחרי שהמפעיל אישר אספקה */
+  order?: number;
   buddy?: string;
   escort?: number;
   reminder?: boolean;
@@ -83,6 +127,12 @@ export interface Barrier {
   solved?: number;
 }
 
+/** none: לא נאמר להימנע. ask: צריך לברר, ועד אז לא מציעים. ok: בורר, אפשר. no: בורר, לא מציעים */
+export interface Limit {
+  st: "none" | "ask" | "ok" | "no";
+  day: number;
+  by: string;
+}
 export interface Person {
   id: string;
   first: string;
@@ -107,6 +157,11 @@ export interface Person {
   led: [number, number, string][];
   dismissed: Record<string, string>;
   callback?: number;
+  /** פעילות גופנית: מה נענה בשאלת הבטיחות. בלי אבחנה ובלי טקסט חופשי */
+  limit?: Limit;
+  prefs?: Prefs;
+  /** שיחה או ביקור שהמלווה קבעה */
+  visit?: { day: number; k: "call" | "visit" };
   hospital?: number;
   snooze?: number;
   handled?: number;
@@ -293,6 +348,7 @@ export interface Ops {
   batches: Batch[];
   /** תזכורות שנשלחו: מפתח המשימה ויום השליחה */
   nag: Record<string, number>;
+  cases?: Case[];
   req?: Req[];
   sug?: Sug[];
   /** הוצאות מתקציב הקהילה */
@@ -379,10 +435,19 @@ export interface World {
 
 export type Action =
   | { t: "tick"; days: number }
-  | { t: "enroll"; pid: string; svc: string; role: Role }
-  | { t: "leave"; pid: string; eid: string; role: Role }
+  | { t: "enroll"; pid: string; svc: string; role: Role; rec?: boolean; over?: OverId }
+  | { t: "limit"; pid: string; st: "none" | "ask" | "ok" | "no" }
+  | { t: "leave"; pid: string; eid: string; role: Role; why?: NopeId }
   | { t: "cancel"; pid: string; eid: string; day: number; role: Role }
-  | { t: "answer"; pid: string; eid: string; yes: boolean }
+  | { t: "answer"; pid: string; eid: string; yes: boolean; why?: NopeId }
+  | { t: "swap"; pid: string; eid: string; svc: string; why?: NopeId; role: Role; over?: OverId }
+  | { t: "prefs"; pid: string; prefs: Prefs; role: Role }
+  | { t: "felt"; pid: string; eid: string; day: number; v: Felt; bad?: boolean; why?: NopeId }
+  | { t: "book"; pid: string; day: number; k: "call" | "visit" }
+  | { t: "case"; nb: string; k: CaseId; role: Role; pid?: string; svc?: string }
+  | { t: "caseset"; id: string; res: CaseEnd }
+  | { t: "deliver"; pid: string; eid: string; role: Role }
+  | { t: "svcoff"; svc: string; day: number; role: Role }
   | { t: "callback"; pid: string }
   | { t: "goals"; pid: string; goals: GoalId[]; barriers: BarrierId[]; role: Role; call?: boolean }
   | { t: "family"; pid: string; on: boolean }
@@ -390,7 +455,7 @@ export type Action =
   | { t: "talk"; pid: string; note: string; barriers: BarrierId[]; fixes: Fix[]; consent: "app" | "voice" }
   | { t: "dismiss"; pid: string; tpl: string; why: string }
   | { t: "asked"; pid: string; tpl: string }
-  | { t: "propose"; pid: string; svc: string }
+  | { t: "propose"; pid: string; svc: string; over?: OverId; eid?: string }
   | { t: "measure"; pid: string; a: number[]; sat?: number }
   | { t: "review"; pid: string; res: "adapt" | "light" | "pause"; why: string }
   | { t: "track"; pid: string; k: "full" | "light"; why?: string }
@@ -402,7 +467,7 @@ export type Action =
   | { t: "meal"; pid: string; why: string }
   | { t: "contrib"; pid: string; what: ContribId }
   | { t: "suggest"; nb: string; name: string; tpl: string; note: string }
-  | { t: "welcome"; pid: string; goals: GoalId[]; barriers: BarrierId[]; a: number[]; channel: "app" | "phone" }
+  | { t: "welcome"; pid: string; goals: GoalId[]; barriers: BarrierId[]; a: number[]; channel: "app" | "phone"; avoid?: boolean; prefs?: Prefs }
   | { t: "roll"; svc: string; came: string[]; day?: number }
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }

@@ -103,6 +103,8 @@ export const TPL: Template[] = [
 ];
 /** מה שמוצע לכולם ונספר ברצפה: בלי איכות חיים ובלי שירותים באישור */
 export const BASE = (t: Template) => t.cat !== "qol" && !t.gated;
+/** פעילות שמאמצת את הגוף. לא מוצעת כל עוד יש בירור פתוח */
+export const BODY = new Set(["gym", "chair", "balance", "walk"]);
 export const T: Record<string, Template> = Object.fromEntries(TPL.map((t) => [t.key, t]));
 
 /** לוח השירותים לכל שכונה: תבנית, ימים, שעה, דקות הליכה, מקום. מה שלא כתוב, חסר בשכונה. */

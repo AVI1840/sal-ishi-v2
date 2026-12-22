@@ -43,6 +43,10 @@ describe("הרכב הסל", () => {
     const u = util30(w, p);
     const go = (k: string) => act(w, { t: "enroll", pid: p.id, svc: svc(w, k).id, role: "citizen" });
     go("cafe"); go("groom"); go("flowers");
+    // המימוש נרשם רק אחרי שהמפעיל אישר, אבל התקרה כבר סופרת את ההזמנה
+    expect(p.led.some((l) => !counts(l) && l[0] === w.day)).toBe(false);
+    expect(check(w, p, svc(w, "flowers"))?.code).toBe("cap");
+    for (const e of [...p.enr]) if (e.order !== undefined) act(w, { t: "deliver", pid: p.id, eid: e.id, role: "provider" });
     const q = p.led.filter((l) => !counts(l) && l[0] >= monthStart(w.day)).reduce((a, l) => a + l[1], 0);
     expect(q).toBeGreaterThan(50);
     expect(q).toBeLessThanOrEqual(QOL_CAP);

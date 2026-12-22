@@ -17,8 +17,8 @@ export function Kpis() {
   return (
     <div className="page">
       <div><h1>{bad.length ? `${bad.length === 1 ? "מדד אחד לא ביעד" : `${bad.length} מדדים לא ביעד`}: ${bad.slice(0, 3).map((k) => k.name).join(", ")}` : "כל המדדים שיש להם יעד עומדים בו"}</h1><p className="mut">מחושב מהפעולות עד היום. יעד שמסומן "הצעה" עוד לא הוכרע.</p></div>
-      <div className="card xs"><table className="tb"><thead><tr><th>מדד</th><th>עכשיו</th><th>יעד</th><th className="hide-m">מצב ההחלטה</th></tr></thead><tbody>
-        {ks.map((k) => <tr key={k.id}><td><b>{k.name}</b><div className="sm mut">{k.about}</div></td><td className="num">{k.ok === null ? <b>{k.now}</b> : <Tag tone={k.ok ? "green" : "red"}>{k.now}</Tag>}</td><td className="num">{k.target}</td><td className="hide-m">{k.settled ? "הוכרע" : <span className="mut">הצעה</span>}</td></tr>)}
+      <div className="card xs"><table className="tb kpt"><thead><tr><th>מדד</th><th>עכשיו</th><th>יעד</th><th className="hide-m">מצב ההחלטה</th></tr></thead><tbody>
+        {ks.map((k) => <tr key={k.id}><td><b>{k.name}</b><div className="sm mut">{k.about}</div></td><td className="num">{k.ok === null ? <b>{k.now}</b> : <Tag tone={k.ok ? "green" : "red"}>{k.now}</Tag>}</td><td className="num"><span className="only-m mut">יעד: </span>{k.target}</td><td className="hide-m">{k.settled ? "הוכרע" : <span className="mut">הצעה</span>}</td></tr>)}
       </tbody></table></div>
       <div className="two">
         <section className="card pad col">

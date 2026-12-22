@@ -1,6 +1,7 @@
 // התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
 import { BASE, CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
 import { active, capOf, compNow, everyone, live, priceOf, recorded, runs, sessions, svcOf, tpl } from "./core";
+import { CASE, cases, orders } from "./fit";
 import { byNb, scale, supply } from "./metrics";
 import { fund, outliers, reqs, reqText, sugs, sugType } from "./policy";
 import { flag, REASON, workdays } from "./triage";
@@ -232,7 +233,7 @@ export function gates(w: World, nb: Neighborhood): Gate[] {
   ];
 }
 
-export type JobKind = "req" | "sug" | "price" | "fund" | "back" | "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure";
+export type JobKind = "req" | "sug" | "price" | "fund" | "back" | "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure" | "case" | "order";
 export interface Job {
   key: string;
   kind: JobKind;
@@ -248,6 +249,9 @@ export interface Job {
   goText?: string;
   svc?: string;
   day?: number;
+  case?: string;
+  /** האדם שהמשימה עליו, לאישור אספקה */
+  at?: { pid: string; eid: string };
 }
 /** סדר היום של מי שמנהל את השטח. משימה נעלמת כשהסיבה שלה נפתרת, לא כשמסמנים אותה */
 export function jobs(w: World, nb?: string): Job[] {
@@ -258,6 +262,13 @@ export function jobs(w: World, nb?: string): Job[] {
     const t = tpl(g.s);
     out.push({ key: g.key, kind: "gap", nb: g.s.nb, when: w.day - g.day >= 1 ? 0 : 1, size: 50 + g.n, title: `לא דווחה נוכחות: ${t.short}, ${nm(g.s.nb)}`, why: `${rel(g.day, w.day)} ב-${g.s.hour}, ${g.n} רשומים, ${g.s.provider}. עד הדיווח אין תשלום, ומלווה לא יודעת מי לא הגיע.`, nag: { who: g.s.provider, text: `חסר דיווח נוכחות ל${t.name}, ${dm(g.day)}` }, sent: w.ops.nag[g.key], svc: g.s.id, day: g.day });
   }
+  for (const c of cases(w, nb)) {
+    const p = c.pid ? w.people.find((x) => x.id === c.pid) : undefined;
+    const s = c.svc ? w.services.find((x) => x.id === c.svc) : undefined;
+    const u = CASE[c.k].urgent;
+    out.push({ key: `case|${c.id}`, case: c.id, kind: "case", nb: c.nb, when: 0, size: (u ? 200 : 72) + w.day - c.day, title: `${CASE[c.k].name}: ${[p && `${p.first} ${p.last[0] ?? ""}`, nm(c.nb)].filter(Boolean).join(", ")}`, why: `${s ? `${tpl(s).short}, ${s.provider}. ` : ""}דווח ${rel(c.day, w.day)} על ידי ${c.by === "citizen" ? "האדם" : c.by === "companion" ? "המלווה" : c.by === "provider" ? "המפעיל" : "הרכז"}. ${u ? "כל עוד זה פתוח, לא מרחיבים לשכונה הבאה." : "גם המלווה קיבלה בקשה להתקשר."}` });
+  }
+  for (const x of orders(w, (s) => inNb(s.nb))) if (w.day - x.e.order! >= 7) out.push({ key: `order|${x.e.id}`, kind: "order", nb: x.s.nb, when: w.day - x.e.order! >= 10 ? 0 : 1, size: 28 + w.day - x.e.order!, title: `לא סופק: ${tpl(x.s).short}, ${nm(x.s.nb)}`, why: `הוזמן ${rel(x.e.order!, w.day)} אצל ${x.s.provider}. לא ירדו נקודות ולא משלמים עד האספקה.`, at: { pid: x.p.id, eid: x.e.id }, nag: { who: x.s.provider, text: `הזמנה מחכה לאספקה: ${tpl(x.s).name}` }, sent: w.ops.nag[`order|${x.e.id}`] });
   for (const r of reqs(w, nb)) {
     const p = w.people.find((x) => x.id === r.pid);
     if (p) out.push({ key: `req|${r.id}`, kind: "req", nb: r.nb, when: 0, size: 70 + w.day - r.day, title: `${reqText(r)}: ${p.first} ${p.last[0] ?? ""}, ${nm(r.nb)}`, why: `${r.why}. נשלח ${rel(r.day, w.day)}. ${r.at === "hq" ? "בסמכות הרמה הארצית" : "בסמכות הרכז"}.`, go: `asks_${r.nb}`, goText: "להחליט" });

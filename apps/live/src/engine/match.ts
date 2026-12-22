@@ -1,4 +1,5 @@
 // מנוע ההתאמה: חמש שכבות עם משקלות גלויים, סינון קשיח לפני הדירוג, וסיבה לכל המלצה.
+import { prefs } from "./prefs";
 import { BARRIERS, BASE, GOALS, TPL } from "./data";
 import { check, hits, runs, say, svcOf, tpl, type Block } from "./core";
 import type { BarrierId, Person, Service, World } from "./types";
@@ -64,7 +65,9 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
   const gi = p.goals.findIndex((g) => t.goals.includes(g));
   const g = gi >= 0 ? p.goals[gi]! : null;
   const motivation = gi < 0 ? 0.15 : [1, 0.8, 0.65][gi] ?? 0.55;
-  const fit = Math.max(0, Math.min(1, 0.85 - bad.length * 0.4 + solves.length * 0.25));
+  const pf = prefs(w, p, s);
+  const sour = p.enr.some((e) => e.fb?.at(-1)?.[1] === 0 && svcOf(w, e.svc).tpl === s.tpl) ? 0.25 : 0;
+  const fit = Math.max(0, Math.min(1, 0.85 - bad.length * 0.4 + solves.length * 0.25 + pf.add - sour));
   const home = ["home", "remote", "product"].includes(t.kind);
   const near = home ? 1 : Math.max(0.15, 1.15 - s.walk * 0.07);
   let social = 0.6;
@@ -80,7 +83,7 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
   const layers: Layer[] = [
     { id: "prevention", name: "מניעת הידרדרות", score: t.prev, weight: r.prevention, text: t.prev >= 0.8 ? "תרומה גבוהה לשמירה על תפקוד" : t.prev >= 0.6 ? "תרומה בינונית לתפקוד" : "בעיקר איכות חיים וקשר" },
     { id: "motivation", name: "מה חשוב לאדם", score: motivation, weight: r.motivation, text: g ? `מתחבר ל"${GOALS[g].about}", עדיפות ${gi + 1}` : "לא קשור למטרות שנאמרו" },
-    { id: "fit", name: "התאמה לקשיים", score: fit, weight: r.fit, text: solves.length ? `עוזר עם: ${solves.map((b) => BARRIERS[b].about).join(", ")}` : bad.length ? `דורש פתרון: ${bad.map((b) => BARRIERS[b].about).join(", ")}` : "אין קושי ידוע" },
+    { id: "fit", name: "התאמה לקשיים", score: fit, weight: r.fit, text: [solves.length ? `עוזר עם: ${solves.map((b) => BARRIERS[b].about).join(", ")}` : bad.length ? `דורש פתרון: ${bad.map((b) => BARRIERS[b].about).join(", ")}` : pf.yes.length || pf.no.length || sour ? "" : "אין קושי ידוע", ...pf.yes.map((x) => x.replace(", כמו שביקשת", ", כמו שביקש")), ...pf.no, sour ? "בפעם הקודמת לא היה טוב" : ""].filter(Boolean).join(", ") },
     { id: "social", name: "ניסיון של אחרים", score: social, weight: r.social, text: st },
     { id: "proximity", name: "קרבה", score: near, weight: r.proximity, text: home ? "מגיע הביתה" : `${s.walk} דקות הליכה` },
   ];
@@ -93,6 +96,7 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
   else if (solves.includes("shy")) bits.push("קבוצה קטנה, קל להכיר");
   else if (solves.includes("digital")) bits.push("לומדים לאט, על הטלפון שלך");
   else if (solves.includes("mood")) bits.push("יש שם מי שמקשיב");
+  bits.push(...pf.yes.slice(0, 1).filter((x) => !bits.includes(x) && !(x === "קבוצה קטנה" && solves.includes("shy"))));
   if (home) bits.push("לא צריך לצאת מהבית");
   else if (s.walk <= 7) bits.push(`${s.walk} דקות הליכה מהבית`);
   return { s, score, layers, why: bits.slice(0, 2).join(". ") + (bits.length ? "." : "אפשרות נוספת בשכונה."), watch: bad, block: check(w, p, s) };
@@ -102,9 +106,9 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
 export function ranked(w: World, p: Person, light = false): Match[] {
   const have = new Set(p.enr.filter((e) => e.status !== "ended").map((e) => svcOf(w, e.svc).tpl));
   return w.services
-    .filter((s) => s.nb === p.nb && runs(w, s) && !have.has(s.tpl) && !p.dismissed[s.tpl])
+    .filter((s) => s.nb === p.nb && runs(w, s) && !have.has(s.tpl) && !p.dismissed[s.tpl] && !p.dismissed[s.id])
     .map((s) => match(w, p, s, light))
-    .filter((m) => m.block?.code !== "move" && m.block?.code !== "same" && m.block?.code !== "gate")
+    .filter((m) => m.block?.code !== "move" && m.block?.code !== "same" && m.block?.code !== "gate" && m.block?.code !== "safe")
     .sort((a, b) => b.score - a.score);
 }
 /** ההמלצות: הכי מתאים, אחד מכל תחום, ורק מה שאפשר להירשם אליו (או להמתין). */

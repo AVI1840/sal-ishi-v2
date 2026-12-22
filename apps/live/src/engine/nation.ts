@@ -16,7 +16,7 @@ export function nation(ws: World[]): World {
     log: once(ws.flatMap((w) => w.log.filter((l) => l.kind === "decision" && !l.pid)).sort((a, b) => a.day - b.day), (l) => (l.role === "state" ? `${l.day}|${l.text}` : null)),
     decisions: once(ws.flatMap((w) => w.decisions).sort((a, b) => a.day - b.day), (d) => (d.nb ? null : `${d.day}|${d.key}`)),
     asked: Object.assign({}, ...ws.map((w) => w.asked)) as World["asked"],
-    ops: { ...top.ops, prov: ws.flatMap((w) => w.ops.prov), pay: {}, nag: {}, batches: ws.flatMap((w) => w.ops.batches), req: ws.flatMap((w) => w.ops.req ?? []), sug: ws.flatMap((w) => w.ops.sug ?? []), comm: ws.flatMap((w) => w.ops.comm ?? []), left: ws.flatMap((w) => w.ops.left ?? []) },
+    ops: { ...top.ops, prov: ws.flatMap((w) => w.ops.prov), pay: {}, nag: {}, batches: ws.flatMap((w) => w.ops.batches), req: ws.flatMap((w) => w.ops.req ?? []), sug: ws.flatMap((w) => w.ops.sug ?? []), comm: ws.flatMap((w) => w.ops.comm ?? []), left: ws.flatMap((w) => w.ops.left ?? []), cases: ws.flatMap((w) => w.ops.cases ?? []) },
     last: null, agg: undefined, pals: undefined,
   };
 }

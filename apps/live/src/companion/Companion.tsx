@@ -24,7 +24,7 @@ export function Companion({ view }: { view: string }) {
   return (
     <Shell
       base="companion" cur={v || "today"} who={{ name: me.name, role: `מלווה, ${w.nbs.find((n) => n.id === me.nb)?.name ?? ""}`, first: me.name, last: "" }}
-      items={[["today", "היום", "ListChecks", q.filter((i) => i.due <= w.day).length || undefined], ["people", "האנשים שלי", "Users"], ["services", "שירותים בשכונה", "Store"]]}
+      items={[["today", "היום", "ListChecks", Math.min(DAILY, q.length) || undefined], ["people", "האנשים שלי", "Users"], ["services", "שירותים בשכונה", "Store"]]}
       foot={`${mine.length} אנשים בליווי. התקן: עד ${w.rules.caseload}.`}
     >
       {v === "people" ? <People w={w} id={id} /> : v === "services" ? <Services w={w} /> : <Today w={w} q={q} id={id} />}

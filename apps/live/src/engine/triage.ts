@@ -1,12 +1,12 @@
 // למי לפנות היום ולמה. כלל אחד לכל סיבה, לפי סדר חומרה קבוע וגלוי.
-import { MEASURE_EVERY, T, WALLET } from "./data";
+import { BODY, MEASURE_EVERY, T, WALLET } from "./data";
 import { active, compNow, hits, lastCame, svcOf, tpl, trailing, util30 } from "./core";
 import { backAt, regress, slipping, stageDue, stageOf, stepDue, suggestStage, STAGE } from "./care";
 import { idle } from "./policy";
 import type { Person, World } from "./types";
 import { ago, monthEnd, pct, rel, wd } from "./util";
 
-export type Reason = "hospital" | "callback" | "closed" | "new" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "level3" | "review" | "meal" | "back" | "wake" | "regress" | "stage" | "measure" | "routine";
+export type Reason = "hospital" | "callback" | "closed" | "new" | "missed" | "offer" | "inactive" | "first" | "risk" | "low" | "half" | "level3" | "review" | "meal" | "back" | "wake" | "regress" | "stage" | "measure" | "routine" | "safe" | "booked";
 export interface Item {
   p: Person;
   r: Reason;
@@ -21,6 +21,8 @@ export interface Item {
 export const REASON: Record<Reason, { name: string; tone: "red" | "amber" | "blue"; rule: string }> = {
   hospital: { name: "אשפוז", tone: "red", rule: "דווח אשפוז" },
   callback: { name: "ביקש שיחה", tone: "red", rule: "לחזור עד סוף יום העבודה הבא" },
+  safe: { name: "בירור בטיחות", tone: "red", rule: "נאמר להימנע מפעילות: לברר לפני שמציעים" },
+  booked: { name: "נקבע להיום", tone: "amber", rule: "המועד שקבעת" },
   closed: { name: "שירות נסגר", tone: "red", rule: "השירות נסגר וצריך חלופה" },
   new: { name: "חדש", tone: "red", rule: "שיחת היכרות תוך יומיים מהשיבוץ" },
   missed: { name: "לא הגיע", tone: "red", rule: "שני מפגשים רצופים בלי הגעה" },
@@ -55,7 +57,9 @@ export function flag(w: World, p: Person): Item | null {
   if (p.hospital !== undefined && h < p.hospital) return mk("hospital", 100, p.hospital, `${he ? "אושפז" : "אושפזה"} ${rel(p.hospital, w.day)}`, "המפגשים הוקפאו והנקודות חזרו לארנק. המפעילים עודכנו.", "לברר מה המצב ומתי השחרור");
   if (p.callback !== undefined) return mk("callback", 92, p.callback, `${he ? "ביקש" : "ביקשה"} שיחזרו ${he ? "אליו" : "אליה"} ${rel(p.callback, w.day)}`, "הבקשה נשלחה מהאפליקציה או מהמוקד.", "להתקשר עד סוף היום");
   if (p.snooze !== undefined && p.snooze > w.day) return null;
+  if (p.visit && p.visit.day <= w.day && h < p.visit.day) return mk("booked", 76, p.visit.day, `${p.visit.k === "visit" ? "ביקור בית" : "שיחה"} שקבעת ${rel(p.visit.day, w.day)}`, p.goals.length ? "המועד סוכם מראש." : "שיחת היכרות. עוד לא ידוע מה חשוב ומה מקשה.", p.visit.k === "visit" ? "לבקר, ולתעד כאן" : "להתקשר, ולתעד כאן");
   if (!p.goals.length) return p.comp ? mk("new", 78, Math.max(p.joined, p.assigned ?? p.joined), "שיחת היכרות", "הצטרפות חדשה. עוד לא ידוע מה חשוב ומה מקשה.", "להכיר, למדוד ולבחור יחד שירות ראשון") : null;
+  if (p.limit?.st === "ask" && h < w.day) return mk("safe", 82, p.limit.day, "לברר איזו פעילות מתאימה", active(p).some((e) => BODY.has(svcOf(w, e.svc).tpl)) ? "יש כבר פעילות גופנית בסל. לברר לפני המפגש הבא." : "עד הבירור לא מוצעת פעילות גופנית.", "לברר מול הגורם המטפל, ולסמן כאן מה הוחלט");
   if (p.lost && h < p.lost.day) return mk("closed", 80, p.lost.day, `${T[p.lost.tpl]!.name} נסגר`, "המפעיל הפסיק. הנקודות חזרו לארנק.", "להציע חלופה באותו תחום");
   const m = w.day - p.joined;
   const gone = p.track?.k === "pause";

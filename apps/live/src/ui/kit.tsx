@@ -44,6 +44,10 @@ export function Btn({ v = "line", big, icon, wide, className = "", children, ...
     </button>
   );
 }
+/** הסימן: סל שצומח ממנו עלה */
+export const Mark = ({ s = 30 }: { s?: number }) => (
+  <svg width={s} height={s} viewBox="0 0 40 40" aria-hidden className="mark"><rect width="40" height="40" rx="11" fill="#7EE2D3" /><path d="M8.5 20h23l-2.3 11a3 3 0 0 1-3 2.4H13.8a3 3 0 0 1-3-2.4z" fill="#12203B" /><path d="M20 20v-7" stroke="#12203B" strokeWidth="2.6" strokeLinecap="round" /><path d="M20 14c0-4.4 3-7.4 8-7.4 0 5-3.3 7.8-8 7.4z" fill="#11786A" /><path d="M20 16.4c0-3.2-2.2-5.6-6.6-5.6 0 3.9 2.7 6.1 6.6 5.6z" fill="#12203B" /></svg>
+);
 export const Tag = ({ tone = "", children }: { tone?: string; children: ReactNode }) => <span className={`tag ${tone}`}>{children}</span>;
 export function CatTag({ c }: { c: Cat }) {
   return (

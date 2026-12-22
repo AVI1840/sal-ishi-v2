@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { capOf, live, tpl } from "../engine/core";
 import { BARRIERS, BARRIER_IDS, BASE, CATS, CAT_IDS, COST, FIRST_DAYS, FLOOR, SMALL, TPL, WALLET } from "../engine/data";
+import { fair, OVER, overs, ready } from "../engine/fit";
 import { ranked } from "../engine/match";
 import { byNb, cell, change, needs, outcome, scale, supply, trend, works, type Need } from "../engine/metrics";
 import type { BarrierId, Rules, World } from "../engine/types";
@@ -143,7 +144,7 @@ function Supply({ w }: { w: World }) {
 function Change() {
   const c = useCalc((x) => change(x));
   const best = [...c.rows].sort((a, b) => b.up - a.up)[0]!;
-  const bars: [string, "up" | "same" | "down", string][] = [["השתפר", "up", "#1B6A45"], ["נשמר", "same", "#C3CAD4"], ["ירד", "down", "#B4543F"]];
+  const bars: [string, "up" | "same" | "down", string][] = [["השתפר", "up", "#11705F"], ["נשמר", "same", "#C3CAD4"], ["ירד", "down", "#B4543F"]];
   return (
     <>
       <div><h1>{c.two >= SMALL ? `${pct(best.up)} ${best.q.more} מאשר בכניסה לתוכנית` : "עוד אין מספיק מדידות חוזרות"}</h1><p className="mut">אותן שש שאלות בכניסה ואחרי שלושה חודשים. {num(c.two)} אנשים נמדדו פעמיים.</p></div>
@@ -152,7 +153,7 @@ function Change() {
           <div className="row sp wrap"><h2>מה השתנה אצל אנשים</h2><span className="row sm">{bars.map((b) => <span key={b[0]} className="row" style={{ gap: 5 }}><i style={{ width: 11, height: 11, borderRadius: 3, background: b[2] }} />{b[0]}</span>)}</span></div>
           {c.rows.map((r) => (
             <div key={r.q.id} className="chg"><span>{r.q.name}</span>
-              <div className="stack" role="img" aria-label={`${r.q.name}: השתפר ${pct(r.up)}, נשמר ${pct(r.same)}, ירד ${pct(r.down)}`}>{bars.map((b) => <i key={b[0]} style={{ width: pct(r[b[1]]), background: b[2] }}>{r[b[1]] > 0.09 && <em style={{ color: b[1] === "same" ? "#15233A" : "#fff" }}>{pct(r[b[1]])}</em>}</i>)}</div>
+              <div className="stack" role="img" aria-label={`${r.q.name}: השתפר ${pct(r.up)}, נשמר ${pct(r.same)}, ירד ${pct(r.down)}`}>{bars.map((b) => <i key={b[0]} style={{ width: pct(r[b[1]]), background: b[2] }}>{r[b[1]] > 0.09 && <em style={{ color: b[1] === "same" ? "#12203B" : "#fff" }}>{pct(r[b[1]])}</em>}</i>)}</div>
             </div>
           ))}
         </section>
@@ -201,7 +202,41 @@ function Works({ w }: { w: World }) {
         <div className="grow"><h2>{w.rules.learn ? "ההתאמה כבר משתמשת בזה" : "ההתאמה עוד לא משתמשת בזה"}</h2><p className="mut">{w.rules.learn ? "הדירוג מתחשב בהתמדה של אנשים עם אותו קושי." : "היום הדירוג מתחשב בהתמדה הכללית של השירות, בלי הבחנה לפי קושי."} זה קשר ולא סיבה. כדי לדעת מה גורם למה צריך השוואה מבוקרת.</p></div>
         {!w.rules.learn && <Btn onClick={() => go("state-now")}>להחלטה</Btn>}
       </section>
+      <Fair />
     </div>
+  );
+}
+const GAP = { fast: "שירות ראשון", kept: "התמדה", open: "היצע פנוי" } as const;
+/** האם ההתאמה עובדת לכולם. מוצג לפי קבוצה, בלי קבוצות קטנות, ובלי מלווה או אדם */
+function Fair() {
+  const xs = useCalc((x) => fair(x));
+  const os = useCalc((x) => overs(x));
+  const bad = xs.filter((x) => x.gap.length);
+  const n = os.reduce((a, x) => a + x.n, 0);
+  const c = (v: number | null, hot: boolean) => (v === null ? <span className="mut">מעט נתונים</span> : hot ? <Tag tone="amber">{pct(v)}</Tag> : pct(v));
+  return (
+    <section className="card pad col">
+      <div><h2>{bad.length ? `ההתאמה פחות טובה ל${bad.length === 1 ? "קבוצה אחת" : `-${bad.length} קבוצות`}: ${bad.map((x) => x.name).join(", ")}` : "ההתאמה עובדת באופן דומה לכל הקבוצות"}</h2><p className="mut">מסומן פער של יותר מ-10 נקודות אחוז מכל השאר. פער הוא סיבה לבדוק, לא הוכחה להפליה: לעיתים הסיבה היא מה שאין בשכונה.</p></div>
+      <div className="xs" tabIndex={0} role="region" aria-label="הוגנות ההתאמה"><table className="tb"><thead><tr><th>קבוצה</th><th>אנשים</th><th>שירות ראשון תוך 21 יום</th><th>התמידו שמונה שבועות</th><th>לפחות שתי אפשרויות פנויות</th></tr></thead><tbody>
+        {xs.map((x) => <tr key={x.dim + x.name}><th scope="row" style={{ color: "var(--ink)" }}>{x.name}<div className="sm mut">{x.dim}</div></th><td className="num">{x.n < SMALL ? `פחות מ-${SMALL}` : num(x.n)}</td>{(["fast", "kept", "open"] as const).map((k) => <td key={k} className="num"><span className="sr">{x.gap.includes(k) ? `פער ב${GAP[k]}: ` : ""}</span>{c(x[k], x.gap.includes(k))}</td>)}</tr>)}
+      </tbody></table></div>
+      <p className="sm mut">{n ? `מלוות בחרו שירות שלא הומלץ ${n < SMALL ? `פחות מ-${SMALL}` : num(n)} פעמים${n >= SMALL ? `: ${os.filter((x) => x.n >= SMALL).map((x) => `${OVER[x.k]} ${x.n}`).join(", ")}` : ""}.` : "עוד לא נבחר שירות בניגוד להמלצה. כשזה יקרה, כאן רואים כמה פעמים ואם זה החזיק."}</p>
+    </section>
+  );
+}
+/** מתי מרחיבים: אותם תנאים לכל שכונה, ומה חוסם */
+function Go() {
+  const xs = useCalc((x) => ready(x));
+  if (!xs.length) return null;
+  const go_ = xs.filter((x) => x.go).length;
+  return (
+    <section className="card pad col">
+      <div><h2>{go_ ? `${go_} מתוך ${xs.length} שכונות עומדות בתנאים להרחבה` : "עוד אין שכונה שעומדת בכל התנאים להרחבה"}</h2><p className="mut">שכונה חדשה נפתחת רק כשהקיימות עומדות בתנאים. תנאי שהסף שלו עוד לא נקבע מוצג, ולא חוסם.</p></div>
+      <ul className="rows only-m">{xs.map((x) => { const bad = x.cs.filter((c) => c.ok === false); return <li key={x.nb}><div className="grow"><b>{x.name}</b><div className="sm mut">{bad.length ? bad.map((c) => `${c.name}: ${c.now} במקום ${c.need}`).join(". ") : "כל התנאים שנקבע להם סף מתקיימים"}</div></div><Tag tone={bad.length ? "red" : "green"}>{bad.length ? "עוד לא" : "אפשר"}</Tag></li>; })}</ul>
+      <div className="xs hide-m" tabIndex={0} role="region" aria-label="תנאי מעבר"><table className="tb"><thead><tr><th>תנאי</th><th>נדרש</th>{xs.map((x) => <th key={x.nb}>{x.name}</th>)}</tr></thead><tbody>
+        {xs[0]!.cs.map((c, i) => <tr key={c.k}><th scope="row" style={{ color: "var(--ink)" }}>{c.name}</th><td className="num mut">{c.need}</td>{xs.map((x) => { const v = x.cs[i]!; return <td key={x.nb} className="num">{v.ok === null ? v.now : <Tag tone={v.ok ? "green" : "red"}><span className="sr">{v.ok ? "עומד: " : "לא עומד: "}</span>{v.now}</Tag>}</td>; })}</tr>)}
+      </tbody></table></div>
+    </section>
   );
 }
 
@@ -215,12 +250,13 @@ function Scale() {
   const [util, setU] = useState(0.7);
   const [hire, setH] = useState(20);
   const s = useCalc((x) => scale(x, { people, ratio, util, hire }), [people, ratio, util, hire]);
-  const parts: [string, number, string][] = [["שירותים שנצרכו", s.cost.used, "#1A385B"], ["ליווי", s.cost.companion, "#3F7CB8"], ["תשתית קהילתית", s.cost.community, "#8FB4D8"], ["ניהול", s.cost.overhead, "#C3CBD6"]];
+  const parts: [string, number, string][] = [["שירותים שנצרכו", s.cost.used, "#12203B"], ["ליווי", s.cost.companion, "#2C8C7E"], ["תשתית קהילתית", s.cost.community, "#8CCFC3"], ["ניהול", s.cost.overhead, "#CFCBC0"]];
   const tot = parts.reduce((a, x) => a + x[1], 0);
   const big = s.cats.slice().sort((a, b) => b.need - a.need)[0]!;
   return (
     <div className="page">
-      <div><h1>מה צריך כדי להרחיב</h1><p className="mut">מחושב מהצריכה שנמדדה בשכונות הפעילות. לא מודל נפרד.</p></div>
+      <div><h1>מתי מרחיבים, ומה צריך</h1><p className="mut">מחושב מהפעולות בשכונות הפעילות. לא מודל נפרד.</p></div>
+      <Go />
       <div className="two">
         <section className="card pad col" style={{ gap: 18 }}>
           <div className="chips" role="group" aria-label="היקף">{([[16000, "עיר גדולה"], [80000, "מחוז"], [410000, "כל זכאי הסיעוד"]] as const).map(([n, t]) => <button type="button" className="chip" key={n} aria-pressed={people === n} onClick={() => { setP(n); setH(n > 2e5 ? 200 : n > 5e4 ? 60 : 20); }}>{t}</button>)}</div>
@@ -304,7 +340,7 @@ function RulesView({ w }: { w: World }) {
           <section className="card pad col">
             <h2>מי רואה מה</h2>
             <div className="xs"><table className="tb"><thead><tr><th>מידע</th><th>אזרח</th><th>מלווה</th><th>מפעיל</th><th>מטה</th></tr></thead><tbody>
-              {([["שם ופרטים", "שלו", "אנשיה", "שם פרטי בלבד", "לא"], ["מטרות וקשיים", "שלו", "אנשיה", "לא", "מצטבר"], ["נוכחות", "שלו", "אנשיה", "בקבוצה שלו", "מצטבר"], ["מי צפה בתיק", "כן", "לא", "לא", "לא"], ["שינוי כללים", "לא", "לא", "לא", "כן, נרשם"]] as string[][]).map((x) => <tr key={x[0]}>{x.map((c, i) => i ? <td key={i} className={c === "לא" ? "mut" : ""}>{c}</td> : <th scope="row" key={i} style={{ color: "var(--ink)" }}>{c}</th>)}</tr>)}
+              {([["שם ופרטים", "שלו", "אנשיה", "שם פרטי בלבד", "לא"], ["מטרות וקשיים", "שלו", "אנשיה", "לא", "מצטבר"], ["הנחיה להימנע מפעילות", "שלו", "אנשיה", "לא", "לא"], ["נוכחות", "שלו", "אנשיה", "בקבוצה שלו", "מצטבר"], ["מי צפה בתיק", "כן", "לא", "לא", "לא"], ["שינוי כללים", "לא", "לא", "לא", "כן, נרשם"]] as string[][]).map((x) => <tr key={x[0]}>{x.map((c, i) => i ? <td key={i} className={c === "לא" ? "mut" : ""}>{c}</td> : <th scope="row" key={i} style={{ color: "var(--ink)" }}>{c}</th>)}</tr>)}
             </tbody></table></div>
           </section>
         </div>
