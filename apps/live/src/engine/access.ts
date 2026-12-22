@@ -1,9 +1,12 @@
 // מי רואה מה ומי יכול לעשות מה. קובץ אחד, בלי תלות בשרת או במסך, כדי שאפשר יהיה לבדוק את כולו.
 import { compNow, live, svcOf, trailing } from "./core";
 import { BARRIER_IDS, SMALL } from "./data";
+import { breadthOf, kpis, levels } from "./kpi";
 import { keptAll } from "./match";
 import { byNb, change, needs, outcome, supply, trend, usage, works } from "./metrics";
+import { provPay } from "./ops";
 import { pals } from "./sim";
+import { monthStart } from "./util";
 import type { Action, Person, Role, Service, World } from "./types";
 
 export interface User {
@@ -20,7 +23,15 @@ export interface User {
   hq?: boolean;
   /** חוקר מאושר: רק דוח המדידה */
   research?: boolean;
+  /** בקרה כספית: מאשר תשלומים ורושם אסמכתאות */
+  fin?: boolean;
+  /** הגורם המקצועי: כניסה של סוגי שירות לסל, ובקשות שעלו לרמה הארצית */
+  prof?: boolean;
+  /** מנהל משתמשים והרשאות בשרת */
+  admin?: boolean;
 }
+/** תפקיד ארצי צר: רואה רק מה שנדרש להחלטה שלו */
+const narrow = (u: User) => u.role === "ops" && !u.hq && !u.nbs?.length && (!!u.fin || !!u.prof || !!u.admin);
 
 const own = (u: User, nb: string | undefined) => !!nb && (!u.nbs?.length || u.nbs.includes(nb));
 /** הרשאה לפעולה. מה שלא כתוב כאן, אסור */
@@ -34,20 +45,25 @@ export function may(w: World, u: User, a: Action): boolean {
       if (!p || p.id !== u.pid) return false;
       if (a.t === "enroll") return nbOf(a.svc)?.nb === p.nb;
       if (a.t === "leave" || a.t === "cancel" || a.t === "answer") return p.enr.some((e) => e.id === a.eid);
-      return a.t === "callback" || a.t === "goals" || a.t === "family";
+      return a.t === "callback" || a.t === "goals" || a.t === "family" || a.t === "appeal";
     }
     case "companion": {
+      if (a.t === "suggest") return w.comps.find((c) => c.id === u.comp)?.nb === a.nb;
       if (!p || !u.comp || compNow(w, p) !== u.comp) return false;
       if (a.t === "enroll" || a.t === "propose") return nbOf(a.svc)?.nb === p.nb;
       if (a.t === "leave" || a.t === "cancel") return p.enr.some((e) => e.id === a.eid);
       if (a.t === "talk") return a.fixes.every((f) => !("svc" in f) || nbOf(f.svc)?.nb === p.nb);
-      return ["noanswer", "dismiss", "asked", "measure", "welcome", "view", "hospital"].includes(a.t);
+      return ["noanswer", "dismiss", "asked", "measure", "welcome", "view", "hospital", "review", "track", "exit", "disc", "appeal", "meal", "contrib"].includes(a.t);
     }
     case "provider":
       return a.t === "roll" && nbOf(a.svc)?.provider === u.prov && (a.day ?? w.day) <= w.day && (a.day ?? w.day) >= w.day - 2;
     case "ops":
+      if (narrow(u) && !(u.fin && (a.t === "pay" || a.t === "payref")) && !(u.prof && (a.t === "reqset" || a.t === "sugset"))) return false;
       switch (a.t) {
-        case "import": case "compadd": case "nbopen": return own(u, a.nb);
+        case "import": case "compadd": case "nbopen": case "suggest": case "comm": return own(u, a.nb);
+        case "compend": return own(u, w.comps.find((c) => c.id === a.comp)?.nb);
+        case "reqset": { const r = w.ops.req?.find((x) => x.id === a.id); return !!r && own(u, r.nb) && (r.at === "mgr" || !!u.hq || !!u.prof); }
+        case "sugset": { const x = w.ops.sug?.find((y) => y.id === a.id); return !!x && own(u, x.nb) && (x.st !== "committee" || !!u.hq || !!u.prof); }
         case "nbcheck": return own(u, a.nb) && (!["deal", "privacy"].includes(a.k) || !!u.hq);
         case "nbadd": case "prov": return a.t === "prov" || !!u.hq;
         case "assign": return a.moves.length > 0 && a.moves.every(([pid]) => own(u, w.people.find((x) => x.id === pid)?.nb));
@@ -56,7 +72,7 @@ export function may(w: World, u: User, a: Action): boolean {
         case "svcset": return own(u, nbOf(a.id)?.nb);
         case "roll": return own(u, nbOf(a.svc)?.nb) && (a.day ?? w.day) <= w.day;
         case "provdoc": case "nag": return true;
-        case "pay": return !!u.hq;
+        case "pay": case "payref": return !!u.hq || !!u.fin;
         default: return false;
       }
     case "state":
@@ -64,18 +80,25 @@ export function may(w: World, u: User, a: Action): boolean {
   }
 }
 
-const bare = (w: World): World => ({ ...w, people: [], log: [], decisions: [], asked: {}, last: null, ops: { prov: [], pay: {}, batches: [], nag: {} } });
+const bare = (w: World): World => ({ ...w, people: [], past: [], log: [], decisions: [], asked: {}, last: null, ops: { prov: [], pay: {}, batches: [], nag: {} } });
+/** תיק בלי פרטים אישיים: רק מה שצריך כדי לחשב תשלום */
+const slim = (p: Person, name = false): Person => ({
+  id: p.id, first: name ? p.first : "", last: name ? p.last.slice(0, 1) : "", g: p.g, age: 0, level: p.level, nb: p.nb, comp: "-", lang: "", mobility: "walk", alone: false, morning: false, goals: [], barriers: [], channel: "phone",
+  joined: p.joined, lastContact: 0, tries: 0, enr: p.enr.map((e) => ({ ...e, note: undefined, why: undefined, buddy: undefined })), led: p.led, sub: p.sub, dismissed: {}, share: false, meas: [],
+});
 const palsOf = (w: World, xs: Service[]) => Object.fromEntries(xs.map((s) => [s.id, pals(w, s)]));
 
+/** חישובים על כל התוכנית שזהים לכל מי שמבקש אותם. השרת שומר אותם לכמה שניות */
+export type Memo = <T>(key: string, f: () => T) => T;
 /** המידע שיוצא מהשרת לכל תפקיד. מה שלא נשלח, אי אפשר לראות גם בקריאה ישירה */
-export function view(w: World, u: User): World {
+export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
   const base = bare(w);
   switch (u.role) {
     case "citizen": {
       const p = w.people.find((x) => x.id === u.pid);
       if (!p) return { ...base, nbs: [], comps: [], services: [] };
       const ss = w.services.filter((s) => s.nb === p.nb || p.enr.some((e) => e.svc === s.id));
-      return { ...base, nbs: w.nbs.filter((n) => n.id === p.nb), comps: w.comps.filter((c) => c.id === p.comp), services: ss, people: [p], log: w.log.filter((l) => l.pid === p.id), agg: { kept: keptAll(w) }, pals: palsOf(w, ss) };
+      return { ...base, nbs: w.nbs.filter((n) => n.id === p.nb), comps: w.comps.filter((c) => c.id === p.comp), services: ss, people: [p], log: w.log.filter((l) => l.pid === p.id), agg: { kept: memo("kept", () => keptAll(w)) }, pals: memo(`pals|${ss[0]?.nb}|${ss.length}`, () => palsOf(w, ss)) };
     }
     case "companion": {
       const me = w.comps.find((c) => c.id === u.comp);
@@ -83,7 +106,7 @@ export function view(w: World, u: User): World {
       const ps = w.people.filter((p) => compNow(w, p) === me.id);
       const ids = new Set(ps.map((p) => p.id));
       const ss = w.services.filter((s) => s.nb === me.nb);
-      return { ...base, nbs: w.nbs.filter((n) => n.id === me.nb), comps: w.comps.filter((c) => c.nb === me.nb), services: ss, people: ps, log: w.log.filter((l) => l.pid && ids.has(l.pid)), agg: { kept: keptAll(w) }, pals: palsOf(w, ss) };
+      return { ...base, nbs: w.nbs.filter((n) => n.id === me.nb), comps: w.comps.filter((c) => c.nb === me.nb), services: ss, people: ps, ops: { ...base.ops, req: w.ops.req?.filter((x) => ids.has(x.pid)), sug: w.ops.sug?.filter((x) => x.nb === me.nb) }, log: w.log.filter((l) => l.pid && ids.has(l.pid)), agg: { kept: memo("kept", () => keptAll(w)) }, pals: memo(`pals|${ss[0]?.nb}|${ss.length}`, () => palsOf(w, ss)) };
     }
     case "provider": {
       const ss = w.services.filter((s) => s.provider === u.prov);
@@ -96,25 +119,49 @@ export function view(w: World, u: User): World {
         const eids = new Set(enr.map((e) => e.id));
         return [{ id: p.id, first: p.first, last: p.last.slice(0, 1), g: p.g, age: 0, level: 1, nb: p.nb, comp: "", lang: "", mobility: "walk", alone: false, morning: false, goals: [], barriers: [], channel: "phone", joined: p.joined, lastContact: 0, tries: 0, enr: cut.map((e) => ({ ...e, note: undefined, why: undefined })), led: p.led.filter((l) => eids.has(l[2])), dismissed: {}, share: false, meas: [] }];
       });
-      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov) } };
+      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov) }, agg: Object.fromEntries([monthStart(w.day), monthStart(monthStart(w.day) - 1)].map((m) => [`provpay|${u.prov}|${m}`, memo(`pay|${u.prov}|${m}`, () => provPay(w, u.prov ?? "", m))])) };
     }
     case "ops": {
+      if (narrow(u)) {
+        const req = u.prof ? (w.ops.req ?? []).filter((r) => r.at === "hq") : [];
+        const ask = new Set(req.filter((r) => r.st === "open").map((r) => r.pid));
+        const people = u.fin ? w.people.map((p) => slim(p, ask.has(p.id))) : w.people.filter((p) => ask.has(p.id)).map((p) => ({ ...slim(p, true), enr: [], led: [], sub: undefined }));
+        return {
+          ...base, nbs: u.fin || u.prof ? live(w) : [], services: u.fin || u.prof ? w.services : [], people, past: u.fin ? (w.past ?? []).map((p) => slim(p)) : [],
+          ops: { ...base.ops, prov: u.fin ? w.ops.prov : [], pay: u.fin ? w.ops.pay : {}, req, sug: u.prof ? w.ops.sug : [] },
+        };
+      }
       const nbs = w.nbs.filter((n) => own(u, n.id));
       const ok = new Set(nbs.map((n) => n.id));
       const ps = w.people.filter((p) => ok.has(p.nb)).map((p) => ({ ...p, dismissed: {}, family: undefined }));
-      return { ...base, nbs, comps: w.comps.filter((c) => ok.has(c.nb)), services: w.services.filter((s) => ok.has(s.nb)), people: ps, log: w.log.filter((l) => !l.pid), ops: u.hq ? w.ops : { ...w.ops, pay: {}, batches: w.ops.batches.filter((b) => ok.has(b.nb)) }, agg: { "usage|": usage(w) } };
+      const past = (w.past ?? []).filter((p) => ok.has(p.nb)).map((p) => ({ ...p, dismissed: {}, family: undefined }));
+      return { ...base, past, nbs, comps: w.comps.filter((c) => ok.has(c.nb)), services: w.services.filter((s) => ok.has(s.nb)), people: ps, log: w.log.filter((l) => !l.pid), ops: u.hq ? w.ops : { ...w.ops, pay: u.fin ? w.ops.pay : {}, batches: w.ops.batches.filter((b) => ok.has(b.nb)), req: w.ops.req?.filter((x) => ok.has(x.nb)), sug: w.ops.sug?.filter((x) => ok.has(x.nb)), comm: w.ops.comm?.filter((x) => ok.has(x.nb)), left: w.ops.left?.filter((x) => ok.has(x.nb)) }, agg: { "usage|": memo("usage", () => usage(w)) } };
     }
     case "state": {
       const mask = (n: number) => (n > 0 && n < SMALL ? 1 : n);
       const agg: Record<string, unknown> = {
         "byNb|": byNb(w).filter((b) => b.n >= SMALL || !b.n).map((b) => ({ ...b, low: mask(b.low), wait: mask(b.wait), late: mask(b.late) })),
         "supply|": supply(w).map((s) => ({ ...s, wait: mask(s.wait), asked: mask(s.asked) })),
-        "trend|": trend(w), "needs|": needs(w), "change|": change(w), "usage|": usage(w), kept: keptAll(w),
+        "trend|": trend(w), "needs|": needs(w), "change|": change(w), "usage|": usage(w), "kpis|": kpis(w), "levels|": levels(w), "breadth|": breadthOf(w), kept: keptAll(w),
       };
       for (const b of [null, ...BARRIER_IDS]) agg[`works|${b}`] = works(w, b).map((x) => (x.n < SMALL ? { ...x, n: 0, kept: 0, rate: 0, att: 0 } : x));
       for (const d of w.decisions) agg[`outcome|${d.id}`] = outcome(w, d);
       return { ...base, nbs: live(w), comps: [], services: w.services.filter((s) => s.status !== "draft"), decisions: w.decisions, asked: Object.fromEntries(Object.entries(w.asked).map(([k, n]) => [k, mask(n)])), log: w.log.filter((l) => l.kind === "decision" && !l.pid), agg };
     }
+  }
+}
+/** האם פעולה יכולה לשנות משהו שהמשתמש רואה. חוסך רענון למי שהיא לא נוגעת אליו */
+export function touches(w: World, u: User, a: Action): boolean {
+  const p = "pid" in a ? w.people.find((x) => x.id === a.pid) : undefined;
+  const s = "svc" in a ? w.services.find((x) => x.id === a.svc) : a.t === "svcset" ? w.services.find((x) => x.id === a.id) : undefined;
+  const nb = p?.nb ?? s?.nb ?? ("nb" in a ? a.nb : undefined);
+  if (!nb) return a.t === "nag" ? u.role === "ops" : a.t === "prov" || a.t === "provdoc" || a.t === "pay" || a.t === "payref" ? u.role === "ops" || u.role === "provider" : true;
+  switch (u.role) {
+    case "citizen": return p ? p.id === u.pid : !!s && !!w.people.find((x) => x.id === u.pid)?.enr.some((e) => e.svc === s.id);
+    case "companion": return w.comps.find((c) => c.id === u.comp)?.nb === nb;
+    case "provider": return s ? s.provider === u.prov : !p || p.enr.some((e) => svcOf(w, e.svc)?.provider === u.prov);
+    case "ops": return own(u, nb);
+    case "state": return true;
   }
 }
 /** פרטי זיהוי נשמרים בנפרד מהאירועים. כאן הם יורדים מפעולת קליטה לפני שהיא נרשמת */

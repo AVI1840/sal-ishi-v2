@@ -1,9 +1,10 @@
 // התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
-import { CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
-import { active, capOf, compNow, live, recorded, runs, sessions, svcOf, tpl } from "./core";
+import { BASE, CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
+import { active, capOf, compNow, everyone, live, priceOf, recorded, runs, sessions, svcOf, tpl } from "./core";
 import { byNb, scale, supply } from "./metrics";
+import { fund, outliers, reqs, reqText, sugs, sugType } from "./policy";
 import { flag, REASON, workdays } from "./triage";
-import type { Action, Cat, Companion, DocId, Enrollment, Neighborhood, Person, Provider, Service, World } from "./types";
+import type { Action, Cat, Companion, DocId, Enrollment, Neighborhood, Payment, Person, Provider, Service, World } from "./types";
 import { DOW, dm, hash, monthEnd, monthName, monthStart, num, pct, rel, wd } from "./util";
 
 export const DOCS: Record<DocId, { name: string; why: string }> = {
@@ -62,7 +63,8 @@ export interface Load {
   fresh: number;
   low: number;
 }
-const LEVEL_W = { 1: 0.85, 2: 1, 3: 1.45 };
+/** משקל האדם בעומס: לפי רמה, ופחות למי שבניהול עצמאי אם נקבע משקל כזה */
+export const weightOf = (w: World, p: Person) => (p.track?.k === "pause" ? 0 : ({ 1: 0.85, 2: 1, 3: w.rules.policy.w3 ?? 1.45 })[p.level] * (p.track ? (w.rules.policy.lightW ?? 1) : 1));
 export function team(w: World, nb?: string): Load[] {
   const m = new Map<string, Load>(w.comps.filter((c) => !nb || c.nb === nb).map((c) => [c.id, { c, n: 0, weight: 0, late: 0, open: 0, fresh: 0, low: 0 }]));
   for (const p of w.people) {
@@ -70,7 +72,7 @@ export function team(w: World, nb?: string): Load[] {
     const x = m.get(compNow(w, p));
     if (own) {
       own.n++;
-      own.weight += LEVEL_W[p.level];
+      own.weight += weightOf(w, p);
       if (!p.goals.length) own.fresh++;
     }
     const f = x && flag(w, p);
@@ -90,7 +92,7 @@ export function spread(w: World, people: Person[], only?: string[]): [string, st
     const xs = t.filter((x) => x.c.nb === p.nb);
     const x = xs.sort((a, b) => a.weight - b.weight)[0];
     if (!x) continue;
-    x.weight += LEVEL_W[p.level];
+    x.weight += weightOf(w, p);
     x.n++;
     out.push([p.id, x.c.id]);
   }
@@ -108,9 +110,11 @@ export interface PayRow {
   came: number;
   missed: number;
   sum: number;
+  /** מתוך הסכום: מה שמשלם תקציב הקהילה על הנחות */
+  relief: number;
   gaps: number;
   noDocs: boolean;
-  paid?: { sum: number; day: number; by: string };
+  paid?: Payment;
   lines: { s: Service; sessions: number; came: number; missed: number; sum: number; gaps: number }[];
 }
 /** תשלום לפי נוכחות. מפגש בלי דיווח לא משולם, ומופיע כחריג עד שמדווחים */
@@ -120,7 +124,8 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
   const xs = w.services.filter((s) => (!nb || s.nb === nb) && s.opened < to && s.status !== "draft");
   for (const s of xs) m.set(s.id, { s, sessions: 0, came: 0, missed: 0, sum: 0, gaps: 0 });
   const held = new Map<string, Set<number>>();
-  for (const p of w.people) {
+  const extra = new Map<string, number>();
+  for (const p of everyone(w)) {
     const own = new Map<string, string>();
     for (const e of p.enr) {
       own.set(e.id, e.svc);
@@ -133,21 +138,30 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
       }
     }
     for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= month; i--) { const l = p.led[i]!; const x = l[0] < to ? m.get(own.get(l[2]) ?? "") : undefined; if (x) x.sum += l[1]; }
+    for (const l of p.sub ?? []) if (l[0] >= month && l[0] < to) { const id = own.get(l[2]) ?? ""; const x = m.get(id); if (x) { x.sum += l[1]; extra.set(id, (extra.get(id) ?? 0) + l[1]); } }
   }
   for (const [id, d] of held) m.get(id)!.sessions = d.size;
   for (const g of gaps(w, month, to)) { const l = m.get(g.s.id); if (l) l.gaps++; }
   const out = new Map<string, PayRow>();
   for (const l of m.values()) {
     const prov = l.s.provider;
-    const r = out.get(prov) ?? { prov, month, sessions: 0, came: 0, missed: 0, sum: 0, gaps: 0, noDocs: false, lines: [], paid: w.ops.pay[`${month}|${prov}`] };
-    r.sessions += l.sessions; r.came += l.came; r.missed += l.missed; r.sum += l.sum; r.gaps += l.gaps;
+    const r = out.get(prov) ?? { prov, month, sessions: 0, came: 0, missed: 0, sum: 0, relief: 0, gaps: 0, noDocs: false, lines: [], paid: w.ops.pay[`${month}|${prov}`] };
+    r.sessions += l.sessions; r.came += l.came; r.missed += l.missed; r.sum += l.sum; r.relief += extra.get(l.s.id) ?? 0; r.gaps += l.gaps;
     if (l.came || l.gaps || l.sum) r.lines.push(l);
     out.set(prov, r);
   }
   for (const r of out.values()) { const p = provOf(w, r.prov); r.noDocs = !p || docState(w, p, "agreement") === "bad"; }
   return [...out.values()].filter((r) => r.lines.length).sort((a, b) => b.sum - a.sum);
 }
-export const payBlock = (r: PayRow, closed: boolean) => (r.paid ? "" : !closed ? "החודש עוד פתוח" : r.gaps ? `חסר דיווח על ${r.gaps === 1 ? "מפגש אחד" : `${r.gaps} מפגשים`}` : r.noDocs ? "ההסכם לא בתוקף" : "");
+/** מה שהמפעיל רואה על התשלום של החודש: סכומים בלבד, כולל מה ששילם תקציב הקהילה, בלי לומר על מי */
+export interface ProvPay { paid?: Payment; gaps: number; lines: { id: string; came: number; missed: number; sum: number }[] }
+export function provPay(w: World, prov: string, month: number): ProvPay {
+  const ready = w.agg?.[`provpay|${prov}|${month}`] as ProvPay | undefined;
+  if (ready) return ready;
+  const r = payments(w, month).find((x) => x.prov === prov);
+  return { paid: r?.paid, gaps: r?.gaps ?? 0, lines: (r?.lines ?? []).map((l) => ({ id: l.s.id, came: l.came, missed: l.missed, sum: l.sum })) };
+}
+export const payBlock = (r: PayRow, closed: boolean) => (r.paid && r.paid.st !== "failed" ? "" : !closed ? "החודש עוד פתוח" : r.gaps ? `חסר דיווח על ${r.gaps === 1 ? "מפגש אחד" : `${r.gaps} מפגשים`}` : r.noDocs ? "ההסכם לא בתוקף" : "");
 
 export interface Fill {
   s: Service;
@@ -198,8 +212,8 @@ export function gates(w: World, nb: Neighborhood): Gate[] {
   const pl = plan(w, nb.n, nb.setup?.opens ?? w.day);
   const comps = w.comps.filter((c) => c.nb === nb.id).length;
   const ss = w.services.filter((s) => s.nb === nb.id && s.status !== "closed");
-  const kinds = (c: Cat) => new Set(ss.filter((s) => tpl(s).cat === c).map((s) => s.tpl)).size;
-  const miss = CAT_IDS.filter((c) => kinds(c) < (c === "prevention_products" ? 1 : FLOOR));
+  const kinds = (c: Cat) => new Set(ss.filter((s) => tpl(s).cat === c && BASE(tpl(s))).map((s) => s.tpl)).size;
+  const miss = CAT_IDS.filter((c) => kinds(c) < FLOOR);
   const names = [...new Set(ss.map((s) => s.provider))];
   const bad = names.filter((x) => { const p = provOf(w, x); return !p || !ready(w, p); });
   const ps = w.people.filter((p) => p.nb === nb.id);
@@ -218,7 +232,7 @@ export function gates(w: World, nb: Neighborhood): Gate[] {
   ];
 }
 
-export type JobKind = "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure";
+export type JobKind = "req" | "sug" | "price" | "fund" | "back" | "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure";
 export interface Job {
   key: string;
   kind: JobKind;
@@ -244,10 +258,21 @@ export function jobs(w: World, nb?: string): Job[] {
     const t = tpl(g.s);
     out.push({ key: g.key, kind: "gap", nb: g.s.nb, when: w.day - g.day >= 1 ? 0 : 1, size: 50 + g.n, title: `לא דווחה נוכחות: ${t.short}, ${nm(g.s.nb)}`, why: `${rel(g.day, w.day)} ב-${g.s.hour}, ${g.n} רשומים, ${g.s.provider}. עד הדיווח אין תשלום, ומלווה לא יודעת מי לא הגיע.`, nag: { who: g.s.provider, text: `חסר דיווח נוכחות ל${t.name}, ${dm(g.day)}` }, sent: w.ops.nag[g.key], svc: g.s.id, day: g.day });
   }
+  for (const r of reqs(w, nb)) {
+    const p = w.people.find((x) => x.id === r.pid);
+    if (p) out.push({ key: `req|${r.id}`, kind: "req", nb: r.nb, when: 0, size: 70 + w.day - r.day, title: `${reqText(r)}: ${p.first} ${p.last[0] ?? ""}, ${nm(r.nb)}`, why: `${r.why}. נשלח ${rel(r.day, w.day)}. ${r.at === "hq" ? "בסמכות הרמה הארצית" : "בסמכות הרכז"}.`, go: `asks_${r.nb}`, goText: "להחליט" });
+  }
+  for (const x of sugs(w, nb)) {
+    const max = w.rules.policy.sugDays;
+    out.push({ key: `sug|${x.id}`, kind: "sug", nb: x.nb, when: max !== null && w.day - x.day >= max - 5 ? 0 : 1, size: 30 + w.day - x.day, title: `הצעה מהשטח: ${x.name}, ${nm(x.nb)}`, why: `${sugType(x)}. ${x.note}. נשלח ${rel(x.day, w.day)}${x.st === "committee" ? ", מחכה לוועדת הסל" : max !== null ? `, תשובה עד ${dm(x.day + max)}` : ""}.`, go: `asks_${x.nb}`, goText: "לבדוק" });
+  }
+  for (const x of outliers(w)) if (inNb(x.s.nb)) out.push({ key: `price|${x.s.id}`, kind: "price", nb: x.s.nb, when: 1, size: 22, title: `מחיר חריג: ${tpl(x.s).short}, ${nm(x.s.nb)}`, why: `${x.s.provider} גובים ${priceOf(x.s)} ₪, ${pct(x.over)} מעל המחיר המקובל ברשות (${x.ref} ₪).`, go: `services_${x.s.nb}`, goText: "לקבוצה" });
+  for (const n of live(w)) if (inNb(n.id)) { const f = fund(w, n.id); if (f.total && f.free < f.total * 0.1) out.push({ key: `fund|${n.id}`, kind: "fund", nb: n.id, when: 1, size: 24, title: `תקציב הקהילה של ${n.name} כמעט נגמר`, why: `נשארו ${num(f.free)} ₪ מתוך ${num(f.total)} ₪ החודש.`, go: `asks_${n.id}`, goText: "לתקציב" }); }
+  if (!nb) for (const [k, x] of Object.entries(w.ops.pay)) if (x.st === "failed") out.push({ key: `back|${k}`, kind: "back", when: 0, size: 65, title: `תשלום חזר: ${k.split("|")[1]}`, why: `${num(x.sum)} ₪. ${x.ref ?? ""}`.trim() + ". צריך לתקן ולאשר שוב.", go: "pay", goText: "לתשלומים" });
   for (const n of w.nbs) {
     if (!inNb(n.id) || n.setup) continue;
     const xs = unassigned(w, n.id);
-    if (xs.length) out.push({ key: `assign|${n.id}`, kind: "assign", nb: n.id, when: 0, size: 90 + xs.length, title: `${xs.length} אנשים חדשים ב${n.name} בלי מלווה`, why: `נקלטו ${rel(Math.min(...xs.map((p) => p.joined)), w.day)}. שיחת היכרות צריכה להתקיים תוך ${w.rules.sla} ימי עבודה.`, go: `intake_${n.id}`, goText: "לשבץ" });
+    if (xs.length) out.push({ key: `assign|${n.id}`, kind: "assign", nb: n.id, when: 0, size: 90 + xs.length, title: `${xs.length} אנשים ב${n.name} בלי מלווה`, why: `${xs.some((p) => p.goals.length) ? "המלווה שלהם סיימה" : `נקלטו ${rel(Math.min(...xs.map((p) => p.joined)), w.day)}`}. שיחה ראשונה צריכה להתקיים תוך ${w.rules.sla} ימי עבודה.`, go: `intake_${n.id}`, goText: "לשבץ" });
   }
   const ts = team(w).filter((x) => inNb(x.c.nb) && live(w).some((n) => n.id === x.c.nb));
   for (const x of ts) {
@@ -268,7 +293,7 @@ export function jobs(w: World, nb?: string): Job[] {
   for (const g of groups(w)) if (inNb(g.s.nb) && runs(w, g.s) && ["group", "small"].includes(tpl(g.s).kind) && g.fill < LOW_FILL && w.day - g.s.opened > 42)
     out.push({ key: `empty|${g.s.id}`, kind: "empty", nb: g.s.nb, when: 1, size: 12 + (LOW_FILL - g.fill) * 20, title: `${tpl(g.s).short}, ${nm(g.s.nb)}: ${pct(g.fill)} תפוסה`, why: `${g.s.taken} רשומים מתוך ${capOf(g.s)}. אפשר לשנות שעה, לצרף לקבוצה אחרת או לסגור.`, go: `services_${g.s.nb}`, goText: "לקבוצה" });
   const pm = monthStart(monthStart(w.day) - 1);
-  const pr = payments(w, pm, nb).filter((r) => !r.paid);
+  const pr = payments(w, pm, nb).filter((r) => !r.paid || r.paid.st === "failed");
   if (pr.length && !nb) { const stuck = pr.filter((r) => payBlock(r, true)).length; out.push({ key: `pay|${pm}`, kind: "pay", when: 0, size: 60, title: `תשלומי ${monthName(pm)}: ${pr.length === 1 ? "מפעיל אחד מחכה" : `${pr.length} מפעילים מחכים`} לאישור`, why: `${num(pr.reduce((a, r) => a + r.sum, 0))} ₪${stuck ? `. ${stuck === 1 ? "אחד" : stuck} עם חריג שצריך לסגור קודם` : ""}.`, go: "pay", goText: "לתשלומים" }); }
   for (const n of w.nbs) if (n.setup && inNb(n.id)) {
     const g = gates(w, n).filter((x) => !x.done);
@@ -296,7 +321,7 @@ export function applyOps(w: World, a: Action): string | null {
           channel: "phone", phone: r.phone, joined: nb.setup ? 1e6 : w.day, lastContact: w.day, tries: 0, enr: [], led: [], dismissed: {}, share: false, meas: [],
         });
       w.ops.batches.push({ day: w.day, nb: nb.id, file: a.file, ok: rows.length, bad: a.bad });
-      return `נקלט קובץ זכאות ל${nb.name}: ${rows.length} אנשים${a.bad ? `, ${a.bad} שורות הוחזרו לתיקון` : ""}`;
+      return `נקלט קובץ זכאות ל${nb.name}: ${rows.length} אנשים${a.upd?.length ? `, ${a.upd.length} שינויי זכאות` : ""}${a.bad ? `, ${a.bad} שורות הוחזרו לתיקון` : ""}`;
     }
     case "assign": {
       let k = 0;
@@ -313,7 +338,7 @@ export function applyOps(w: World, a: Action): string | null {
       return k ? `${k === 1 ? "אדם אחד שובץ" : `${k} אנשים שובצו`} ל${[...to].join(", ")}` : "";
     }
     case "compadd":
-      w.comps.push({ id: `${a.nb}-c${++w.seq}`, name: a.name, nb: a.nb });
+      w.comps.push({ id: `${a.nb}-c${++w.seq}`, name: a.name, nb: a.nb, from: w.day });
       return `${a.name} נוספה לצוות של ${nm(a.nb)}`;
     case "away": {
       const c = w.comps.find((x) => x.id === a.comp);
@@ -327,6 +352,23 @@ export function applyOps(w: World, a: Action): string | null {
       if (!c?.away) return "";
       c.away = undefined;
       return `${c.name} חזרה לעבודה`;
+    }
+    case "compend": {
+      const c = w.comps.find((x) => x.id === a.comp);
+      if (!c) return "";
+      const n = w.people.filter((p) => p.comp === c.id);
+      for (const p of n) p.comp = "";
+      for (const o of w.comps) if (o.away?.cover === c.id) o.away = undefined;
+      w.comps = w.comps.filter((x) => x !== c);
+      (w.ops.left ??= []).push({ name: c.name, nb: c.nb, from: c.from ?? w.day, day: w.day });
+      return `${c.name} סיימה לעבוד. ${n.length} אנשים מחכים לשיבוץ`;
+    }
+    case "payref": {
+      const x = w.ops.pay[`${a.month}|${a.prov}`];
+      if (!x || x.st === "paid" || !a.ref.trim()) return "";
+      x.st = a.ok ? "paid" : "failed";
+      x.ref = a.ref.trim();
+      return a.ok ? `${a.prov}: התשלום בוצע, אסמכתה ${x.ref}` : `${a.prov}: התשלום חזר. ${x.ref}`;
     }
     case "prov":
       if (provOf(w, a.name)) return "";
@@ -344,7 +386,7 @@ export function applyOps(w: World, a: Action): string | null {
       const p = provOf(w, a.provider);
       const nb = w.nbs.find((n) => n.id === a.nb);
       if (!p || !nb || !T[a.tpl] || (!nb.setup && !ready(w, p))) return "";
-      w.services.push({ id: `${a.nb}-s${++w.seq}x`, tpl: a.tpl, nb: a.nb, days: a.days, hour: a.hour, walk: a.walk, place: a.place, provider: a.provider, opened: nb.setup ? nb.setup.opens : a.start, cancelP: 0.015, taken: 0, cap: a.cap, status: nb.setup ? "draft" : undefined });
+      w.services.push({ id: `${a.nb}-s${++w.seq}x`, tpl: a.tpl, nb: a.nb, days: a.days, hour: a.hour, walk: a.walk, place: a.place, provider: a.provider, opened: nb.setup ? nb.setup.opens : a.start, cancelP: 0.015, taken: 0, cap: a.cap, price: a.price, status: nb.setup ? "draft" : undefined });
       return `נוספה קבוצה: ${T[a.tpl]!.name}, ${nb.name}${nb.setup ? "" : `. מתחילה ${dm(a.start)}`}`;
     }
     case "svcset": {
@@ -379,13 +421,13 @@ export function applyOps(w: World, a: Action): string | null {
       return `תזכורת ל${a.who}: ${a.text}`;
     case "pay": {
       const r = payments(w, a.month).find((x) => x.prov === a.prov);
-      if (!r || r.paid || payBlock(r, monthEnd(a.month) <= w.day)) return "";
+      if (!r || (r.paid && r.paid.st !== "failed") || payBlock(r, monthEnd(a.month) <= w.day)) return "";
       w.ops.pay[`${a.month}|${a.prov}`] = { sum: r.sum, day: w.day, by: "ניהול" };
       return `אושר תשלום ${monthName(a.month)}: ${a.prov}, ${num(r.sum)} ₪`;
     }
     case "nbadd": {
       const id = `n${++w.seq}`;
-      const nb: Neighborhood = { id, name: a.name, n: a.n, lang: a.lang, setup: { opens: a.opens, from: w.day, checks: {} } };
+      const nb: Neighborhood = { id, name: a.name, auth: a.auth ?? w.nbs.find((n) => n.id === a.copy)?.auth, n: a.n, lang: a.lang, setup: { opens: a.opens, from: w.day, checks: {} } };
       w.nbs.push(nb);
       if (a.copy) for (const s of w.services.filter((x) => x.nb === a.copy && x.status !== "closed")) w.services.push({ ...s, id: `${id}-s${++w.seq}x`, nb: id, opened: a.opens, taken: 0, cancelP: 0.015, status: "draft" });
       return `נפתחה הקמה: ${a.name}, ${num(a.n)} זכאים, פתיחה ב-${dm(a.opens)}`;

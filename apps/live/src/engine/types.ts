@@ -1,12 +1,13 @@
 // המודל של סביבת העבודה. כל האנשים, המפעילים והכתובות בדויים.
 
 export type Role = "citizen" | "companion" | "state" | "provider" | "ops";
-export type Cat = "belonging" | "health_function" | "resilience" | "digital" | "prevention_products";
+/** חמש קטגוריות הליבה, ולצידן שכבת איכות חיים שאינה נספרת ברצפה או ביעד המימוש */
+export type Cat = "belonging" | "health_function" | "resilience" | "digital" | "prevention_products" | "qol";
 export type GoalId = "people" | "move" | "family" | "learn" | "create" | "give" | "calm";
 export type BarrierId = "alone" | "fall" | "digital" | "hours" | "far" | "shy" | "mood";
 export type Kind = "group" | "small" | "single" | "home" | "remote" | "product";
 export type Mobility = "walk" | "walker" | "home";
-export type Tier = "core" | "classes";
+export type Tier = "core" | "classes" | "qol";
 
 export interface Template {
   key: string;
@@ -27,6 +28,10 @@ export interface Template {
   prev: number;
   img: string;
   cap: number;
+  /** שירות שנפתח רק באישור, לזמן מוגבל, ולא מוצע לכולם */
+  gated?: boolean;
+  /** הטבה: פעם אחת בכל מספר ימים */
+  every?: number;
 }
 
 export interface Service {
@@ -38,6 +43,8 @@ export interface Service {
   walk: number;
   place: string;
   provider: string;
+  /** מחיר המפעיל, אם שונה מהקטלוג */
+  price?: number;
   opened: number;
   /** סיכוי לביטול מפגש מצד המפעיל */
   cancelP: number;
@@ -66,6 +73,8 @@ export interface Enrollment {
   /** שירות שיוחלף כשהאזרח יאשר */
   replaces?: string;
   note?: string;
+  /** שירות מוגבל בזמן: היום האחרון */
+  until?: number;
 }
 
 export interface Barrier {
@@ -111,18 +120,93 @@ export interface Person {
   assigned?: number;
   /** שירות שנסגר לאדם וצריך חלופה */
   lost?: { tpl: string; day: number };
+  /** ימי הקשר של המלווה עם האדם */
+  calls?: number[];
+  /** מסלול הליווי. אין ערך: ליווי רגיל */
+  track?: Track;
+  /** מתי נבחנה התוכנית במשותף */
+  rev?: number;
+  /** הנחה בהשתתפות העצמית, באחוזים מהמחיר */
+  disc?: { pct: number; by: string; day: number };
+  /** מה שתקציב הקהילה שילם במקום האדם: יום, סכום, רישום */
+  sub?: [number, number, string][];
+  /** נקודות על תרומה לקהילה */
+  bonus?: [number, number, ContribId][];
+  exit?: { day: number; why: ExitId };
+}
+export interface Track {
+  k: "light" | "pause";
+  from: number;
+  until?: number;
+}
+export type ExitId = "level" | "moved" | "died" | "asked";
+export type ContribId = "led" | "org" | "cook" | "vol";
+/** בקשה שעולה במדרג הסמכויות */
+export interface Req {
+  id: string;
+  pid: string;
+  nb: string;
+  k: "disc" | "track" | "appeal";
+  pct?: number;
+  to?: Track["k"];
+  why: string;
+  day: number;
+  /** מי מוסמך להחליט */
+  at: "mgr" | "hq";
+  st: "open" | "ok" | "no";
+  done?: number;
+}
+/** הצעה של ספק או יוזמה מהשטח */
+export interface Sug {
+  id: string;
+  nb: string;
+  by: string;
+  name: string;
+  /** סוג השירות בקטלוג, או new לסוג שעוד לא קיים */
+  tpl: string;
+  note: string;
+  day: number;
+  st: "open" | "committee" | "ok" | "no";
+  why?: string;
+}
+/** פרמטרים של מדיניות. ערך null: עוד לא הוכרע, והכלל לא פעיל עד שנקבע */
+export interface Policy {
+  /** מעבר לניהול עצמאי לבקשת האדם, אחרי כמה ימים */
+  lightAfter: number;
+  /** הערכת מצב יזומה ברמה 3, אחרי כמה ימים */
+  reviewL3: number;
+  /** בחינה משותפת למי שכמעט לא משתתף, אחרי כמה ימים */
+  reviewAfter: number | null;
+  discComp: number | null;
+  discMgr: number | null;
+  discShare: number | null;
+  meal12: number | null;
+  meal3: number | null;
+  mealWeeks: number | null;
+  contrib: number | null;
+  contribCap: number | null;
+  rollover: number | null;
+  w3: number | null;
+  lightW: number | null;
+  realize: number | null;
+  retain: number | null;
+  gate: number | null;
+  sugDays: number | null;
 }
 
 export interface Measure {
   day: number;
   by: string;
   a: number[];
+  /** שביעות רצון, נשאלת רק במדידה חוזרת */
+  sat?: number;
 }
 
 export interface Companion {
   id: string;
   name: string;
   nb: string;
+  from?: number;
   /** היעדרות: עד היום הזה הפניות עוברות למלווה המחליפה */
   away?: { until: number; cover: string };
 }
@@ -130,6 +214,8 @@ export interface Companion {
 export interface Neighborhood {
   id: string;
   name: string;
+  /** הרשות המקומית. רצפת השירותים והמפעילים נבדקת ברמת הרשות */
+  auth?: string;
   n: number;
   lang: string;
   /** בהקמה: לא נספרת בתמונת המצב ולא פתוחה לאזרחים */
@@ -154,6 +240,9 @@ export interface Payment {
   sum: number;
   day: number;
   by: string;
+  /** תשובת מערכת הכספים: שולם עם אסמכתה, או חזר */
+  st?: "paid" | "failed";
+  ref?: string;
 }
 /** התפעול: מה שלא שייך לאדם אחד */
 export interface Ops {
@@ -163,6 +252,12 @@ export interface Ops {
   batches: Batch[];
   /** תזכורות שנשלחו: מפתח המשימה ויום השליחה */
   nag: Record<string, number>;
+  req?: Req[];
+  sug?: Sug[];
+  /** הוצאות מתקציב הקהילה */
+  comm?: { day: number; nb: string; sum: number; what: string; by: string }[];
+  /** מלוות שסיימו, למדד השימור */
+  left?: { name: string; nb: string; from: number; day: number }[];
 }
 /** שורה תקינה מקובץ זכאות */
 export interface Intake {
@@ -196,6 +291,7 @@ export interface Rules {
   weights: { prevention: number; motivation: number; fit: number; social: number; proximity: number };
   /** ההתאמה משתמשת בנתוני ההתמדה לפי חסם */
   learn: boolean;
+  policy: Policy;
   version: number;
 }
 
@@ -219,6 +315,8 @@ export interface World {
   comps: Companion[];
   services: Service[];
   people: Person[];
+  /** מי שיצא מהתוכנית. נשמר לתשלום, לדוחות ולמחקר */
+  past?: Person[];
   log: LogRow[];
   rules: Rules;
   decisions: Decision[];
@@ -252,26 +350,39 @@ export type Action =
   | { t: "dismiss"; pid: string; tpl: string; why: string }
   | { t: "asked"; pid: string; tpl: string }
   | { t: "propose"; pid: string; svc: string }
-  | { t: "measure"; pid: string; a: number[] }
+  | { t: "measure"; pid: string; a: number[]; sat?: number }
+  | { t: "review"; pid: string; res: "adapt" | "light" | "pause"; why: string }
+  | { t: "track"; pid: string; k: "full" | "light" }
+  | { t: "exit"; pid: string; why: ExitId }
+  | { t: "disc"; pid: string; pct: number; why: string }
+  | { t: "appeal"; pid: string; why: string; role: Role }
+  | { t: "meal"; pid: string; why: string }
+  | { t: "contrib"; pid: string; what: ContribId }
+  | { t: "suggest"; nb: string; name: string; tpl: string; note: string }
   | { t: "welcome"; pid: string; goals: GoalId[]; barriers: BarrierId[]; a: number[]; channel: "app" | "phone" }
   | { t: "roll"; svc: string; came: string[]; day?: number }
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }
   | { t: "view"; pid: string }
   // תפעול
-  | { t: "import"; nb: string; file: string; rows: Intake[]; bad: number }
+  | { t: "import"; nb: string; file: string; rows: Intake[]; bad: number; upd?: { ext: string; level: number }[] }
+  | { t: "reqset"; id: string; ok: boolean }
+  | { t: "sugset"; id: string; res: "ok" | "no" | "committee"; why: string }
+  | { t: "comm"; nb: string; sum: number; what: string }
+  | { t: "compend"; comp: string }
+  | { t: "payref"; month: number; prov: string; ok: boolean; ref: string }
   | { t: "assign"; moves: [pid: string, comp: string][] }
   | { t: "compadd"; nb: string; name: string }
   | { t: "away"; comp: string; until: number; cover: string }
   | { t: "back"; comp: string }
   | { t: "prov"; name: string }
   | { t: "provdoc"; id: string; doc: DocId; until: number | null }
-  | { t: "svcadd"; nb: string; tpl: string; provider: string; days: number[]; hour: string; place: string; walk: number; cap: number; start: number }
+  | { t: "svcadd"; nb: string; tpl: string; provider: string; days: number[]; hour: string; place: string; walk: number; cap: number; start: number; price?: number }
   | { t: "svcset"; id: string; status?: "open" | "paused" | "closed"; cap?: number }
   | { t: "hospital"; pid: string; on: boolean }
   | { t: "nag"; key: string; who: string; text: string }
   | { t: "pay"; month: number; prov: string; sum: number }
-  | { t: "nbadd"; name: string; n: number; opens: number; lang: string; copy?: string }
+  | { t: "nbadd"; name: string; n: number; opens: number; lang: string; copy?: string; auth?: string }
   | { t: "nbcheck"; nb: string; k: string; on: boolean }
   | { t: "nbopen"; nb: string }
   /** מסלול מודרך: חיים מתחיל מאפס, נתקל בקושי, ובסוף חוזרים לסימולציה הרגילה */

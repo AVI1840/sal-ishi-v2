@@ -13,6 +13,8 @@ export function Team({ w, nb }: { w: World; nb?: string }) {
   const [mv, setMv] = useState<Load | null>(null);
   const [aw, setAw] = useState<Load | null>(null);
   const [add, setAdd] = useState(false);
+  const [end, setEnd] = useState<Load | null>(null);
+  const { w3, lightW } = w.rules.policy;
   const max = Math.max(w.rules.caseload, ...ts.map((t) => t.n));
   const over = ts.filter((t) => t.n > w.rules.caseload).length;
   const late = ts.reduce((a, t) => a + t.late, 0);
@@ -26,13 +28,14 @@ export function Team({ w, nb }: { w: World; nb?: string }) {
             <tr key={t.c.id}><td><b>{t.c.name}</b><div className="sm mut">{w.nbs.find((n) => n.id === t.c.nb)!.name}{t.c.away ? `. נעדרת עד ${dm(t.c.away.until)}, מחליפה ${w.comps.find((c) => c.id === t.c.away!.cover)?.name}` : ""}</div></td>
               <td><div className="ub"><div className="bar"><i style={{ width: pct(t.n / max), background: t.n > w.rules.caseload ? "var(--bad)" : undefined }} /><u style={{ insetInlineStart: pct(w.rules.caseload / max) }} /></div><span className="num">{t.n}</span></div></td>
               <td className="num hide-m">{num(t.weight)}</td><td className="num">{t.open}</td><td className="num">{t.late ? <Tag tone={t.late >= 5 ? "red" : "amber"}>{t.late}</Tag> : 0}</td>
-              <td><div className="row wrap" style={{ gap: 6 }}><Btn v="quiet" onClick={() => setMv(t)} disabled={!t.n}>להעביר</Btn>{t.c.away ? <Btn v="quiet" onClick={() => act({ t: "back", comp: t.c.id })}>חזרה</Btn> : <Btn v="quiet" onClick={() => setAw(t)}>היעדרות</Btn>}</div></td></tr>))}
+              <td><div className="row wrap" style={{ gap: 6 }}><Btn v="quiet" onClick={() => setMv(t)} disabled={!t.n}>להעביר</Btn>{t.c.away ? <Btn v="quiet" onClick={() => act({ t: "back", comp: t.c.id })}>חזרה</Btn> : <Btn v="quiet" onClick={() => setAw(t)}>היעדרות</Btn>}<Btn v="quiet" onClick={() => setEnd(t)}>סיום עבודה</Btn></div></td></tr>))}
         </tbody></table></div>
       ) : <Empty icon="Users" title="עוד אין מלוות בשכונה הזאת" />}
-      <p className="sm mut">משוקלל: אדם ברמה 1 נספר 0.85, ברמה 2 אחד, וברמה 3 1.45. זו הנחת עבודה שצריך לכייל בפיילוט.</p>
+      <p className="sm mut">משוקלל: אדם ברמה 1 נספר 0.85, ברמה 2 אחד, וברמה 3 {w3 ?? 1.45}.{lightW !== null ? ` מי שמנהל לבד: כפול ${lightW}.` : ""} זו הנחת עבודה שצריך לכייל בפיילוט.</p>
       {mv && <Move w={w} t={mv} close={() => setMv(null)} />}
       {aw && <Away w={w} t={aw} close={() => setAw(null)} />}
       {add && <Add w={w} nb={nb} close={() => setAdd(false)} />}
+      {end && <Sheet title={`סיום עבודה: ${end.c.name}`} onClose={() => setEnd(null)} foot={<Btn v="bad" big wide onClick={() => { act({ t: "compend", comp: end.c.id }); setEnd(null); }}>לסיים ולהעביר {end.n} אנשים לשיבוץ</Btn>}><div className="col"><p>{end.n} אנשים יופיעו היום במסך הקליטה כמי שמחכים למלווה. התיקים, המטרות וההיסטוריה נשארים.</p><p className="mut">הסיום נספר במדד שימור המלוות.</p></div></Sheet>}
     </div>
   );
 }

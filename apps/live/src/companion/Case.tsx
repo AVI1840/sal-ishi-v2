@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
-import { active, came, full, hits, nextOf, open, perMonth, person, pts, say, svcOf, tpl, trailing, wallet } from "../engine/core";
-import { BARRIERS, BARRIER_IDS, ASK, GOALS, GOAL_IDS, MEASURE_EVERY, T, WALLET } from "../engine/data";
+import { active, came, full, hits, nextOf, open, perMonth, person, ptsOf, say, svcOf, tpl, trailing, wallet } from "../engine/core";
+import { BARRIERS, BARRIER_IDS, ASK, GOALS, GOAL_IDS, SAT, T, WALLET } from "../engine/data";
 import { detect } from "../engine/core";
 import { helpers, options } from "../engine/fixes";
 import { missingIn, recommend, type Match } from "../engine/match";
 import { HAIM, when } from "../engine/sim";
-import { flag, REASON, type Item } from "../engine/triage";
+import { flag, nextMeasure, REASON, type Item } from "../engine/triage";
 import type { BarrierId, Enrollment, GoalId, Fix, Person, World } from "../engine/types";
 import { ago, dm, MONTHS, date, monthStart, rel } from "../engine/util";
 import { act, useCalc } from "../store";
 import { myComp } from "../me";
 import { go } from "../nav";
 import { Avatar, Btn, CatTag, Icon, Meter, Sheet, Tag } from "../ui/kit";
+import { Track } from "./Track";
 
 const LEVEL = { 1: "רמה 1", 2: "רמה 2", 3: "רמה 3" };
 const KIND: Record<string, string> = { came: "הגעה", missed: "אי הגעה", cancelled: "ביטול מראש", provider: "ביטול של המפעיל" };
@@ -51,6 +52,7 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
       )}
       {call && <Call w={w} p={p} it={it} close={() => setCall(false)} done={(t) => { setCall(false); setFin(t); document.querySelector(".case")?.scrollTo(0, 0); }} />}
       <Basket w={w} p={p} />
+      <Track w={w} p={p} />
       <Recs w={w} p={p} />
       <Measures w={w} p={p} />
       <Life w={w} p={p} /></>}
@@ -58,7 +60,7 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
   );
 }
 
-/** שיחת היכרות: מה חשוב, מה מקשה, איך נוח לדבר, וחמש שאלות המדידה. בלי מדידת כניסה לא פותחים סל */
+/** שיחת היכרות: מה חשוב, מה מקשה, איך נוח לדבר, ושש שאלות המדידה. בלי מדידת כניסה לא פותחים סל */
 function Welcome({ w, p, it }: { w: World; p: Person; it: Item | null }) {
   const [g, setG] = useState<GoalId[]>([]);
   const [bs, setBs] = useState<BarrierId[]>([]);
@@ -110,7 +112,7 @@ function opener(p: Person, it: Item | null, w: World): string {
   if (!it) return `${n} רציתי לשמוע מה שלומך.`;
   const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
   const t = e ? tpl(svcOf(w, e.svc)).short : "";
-  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, new: `${n} אני המלווה שלך בסל האישי. יש לך כמה דקות להכיר?`, closed: `${n} ${p.lost ? T[p.lost.tpl]!.short : "השירות"} נסגר, ואני רוצה למצוא לך משהו טוב במקום. מה הכי חסר לך?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי חמש שאלות קצרות, כדי לראות יחד מה השתנה.`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
+  return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, new: `${n} אני המלווה שלך בסל האישי. יש לך כמה דקות להכיר?`, closed: `${n} ${p.lost ? T[p.lost.tpl]!.short : "השירות"} נסגר, ואני רוצה למצוא לך משהו טוב במקום. מה הכי חסר לך?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי שש שאלות קצרות, כדי לראות יחד מה השתנה.`, level3: `${n} שלושה חודשים אנחנו יחד. מה עבד, ומה כדאי לשנות?`, review: `${n} רציתי לחשוב יחד מה יתאים לך יותר. מה היה חסר עד עכשיו?`, meal: `${n} הארוחות החמות מסתיימות בקרוב. איך הולך עם הבישול והאוכל בבית?`, back: `${n} עברו שלושה חודשים מאז שעצרנו. מתאים לך לחזור?`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
 }
 
 function Brief({ w, p, it, answered }: { w: World; p: Person; it: Item | null; answered: () => void }) {
@@ -205,7 +207,7 @@ function Effect({ w, p, e, add }: { w: World; p: Person; e?: Enrollment; add: st
   const wa = wallet(w, p);
   const month = active(p).filter((x) => x.id !== e?.id).reduce((a, x) => a + (tpl(svcOf(w, x.svc)).kind === "product" ? 0 : perMonth(svcOf(w, x.svc))), 0);
   const prod = tpl(s).kind === "product";
-  return <p className="sm mut">{prod ? `${pts(tpl(s))} נקודות חד פעמיות. פנויות ${wa.free}.` : `חודש מלא אחרי השינוי: ${month + perMonth(s)} מתוך ${WALLET} נקודות. נכנס לסל.`}</p>;
+  return <p className="sm mut">{prod ? `${ptsOf(s)} נקודות חד פעמיות. פנויות ${wa.free}.` : `חודש מלא אחרי השינוי: ${month + perMonth(s)} מתוך ${WALLET} נקודות. נכנס לסל.`}</p>;
 }
 
 function Basket({ w, p }: { w: World; p: Person }) {
@@ -274,19 +276,21 @@ function Rec({ w, p, m }: { w: World; p: Person; m: Match }) {
   );
 }
 
-/** אותן חמש שאלות בכניסה וכל שלושה חודשים, לצד מה שהשתנה */
+/** אותן שש שאלות בכניסה, אחרי שלושה חודשים ואחת לשנה, לצד מה שהשתנה */
 function Measures({ w, p }: { w: World; p: Person }) {
   const [ed, setEd] = useState(false);
   const [a, setA] = useState<(number | null)[]>(ASK.map(() => null));
   const f = p.meas[0];
   const l = p.meas.length > 1 ? p.meas[p.meas.length - 1] : undefined;
-  const lastDay = p.meas[p.meas.length - 1]?.day;
-  const due = lastDay === undefined || w.day - lastDay >= MEASURE_EVERY;
+  const [sat, setSat] = useState<number | null>(null);
+  const nx = nextMeasure(p) ?? w.day;
+  const due = w.day >= nx;
+  const left = a.filter((x) => x === null).length + (f && sat === null ? 1 : 0);
   return (
     <section className="card pad col">
       <div className="row sp wrap">
-        <div><h2>מה השתנה</h2><p className="sm mut">{f ? `חמש שאלות, בכניסה וכל שלושה חודשים. ${due ? "הגיע הזמן למדידה הבאה." : `הבאה: ${dm(lastDay! + MEASURE_EVERY)}.`}` : "עוד אין מדידת כניסה."}</p></div>
-        <Btn v={due ? "main" : "line"} onClick={() => { setA(ASK.map(() => null)); setEd(true); }}>{f ? "מדידה חוזרת" : "למדוד עכשיו"}</Btn>
+        <div><h2>מה השתנה</h2><p className="sm mut">{f ? `שש שאלות: בכניסה, אחרי שלושה חודשים ואחת לשנה. ${due ? "הגיע הזמן למדידה הבאה." : `הבאה: ${dm(nx)}.`}` : "עוד אין מדידת כניסה."}</p></div>
+        <Btn v={due ? "main" : "line"} onClick={() => { setA(ASK.map(() => null)); setSat(null); setEd(true); }}>{f ? "מדידה חוזרת" : "למדוד עכשיו"}</Btn>
       </div>
       {f && (
         <table className="tb">
@@ -298,7 +302,7 @@ function Measures({ w, p }: { w: World; p: Person }) {
         </table>
       )}
       {ed && (
-        <Sheet title={f ? "מדידה חוזרת" : "מדידת כניסה"} onClose={() => setEd(false)} foot={<Btn v="main" big wide disabled={a.some((x) => x === null)} onClick={() => { act({ t: "measure", pid: p.id, a: a as number[] }); setEd(false); }}>{a.some((x) => x === null) ? `נשארו ${a.filter((x) => x === null).length} שאלות` : "לשמור מדידה"}</Btn>}>
+        <Sheet title={f ? "מדידה חוזרת" : "מדידת כניסה"} onClose={() => setEd(false)} foot={<Btn v="main" big wide disabled={left > 0} onClick={() => { act({ t: "measure", pid: p.id, a: a as number[], ...(sat !== null ? { sat } : {}) }); setEd(false); }}>{left ? (left === 1 ? "נשארה שאלה אחת" : `נשארו ${left} שאלות`) : "לשמור מדידה"}</Btn>}>
           <div className="col" style={{ gap: 20 }}>
             {ASK.map((q, i) => (
               <div key={q.id} className="col" style={{ gap: 8 }} role="radiogroup" aria-label={q.q}>
@@ -306,6 +310,7 @@ function Measures({ w, p }: { w: World; p: Person }) {
                 <div className="chips">{q.o.map((o, k) => <button type="button" key={o} role="radio" aria-checked={a[i] === k} className="chip" onClick={() => setA(a.map((x, j) => (j === i ? k : x)))}>{o}</button>)}</div>
               </div>
             ))}
+            {f && <div className="col" style={{ gap: 8 }} role="radiogroup" aria-label={SAT.q}><b>{SAT.q}</b><div className="chips">{SAT.o.map((o, k) => <button type="button" key={o} role="radio" aria-checked={sat === k} className="chip" onClick={() => setSat(k)}>{o}</button>)}</div></div>}
           </div>
         </Sheet>
       )}

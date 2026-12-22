@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { capOf, live, tpl } from "../engine/core";
-import { BARRIERS, BARRIER_IDS, CATS, CAT_IDS, COST, FIRST_DAYS, FLOOR, SMALL, TPL, WALLET } from "../engine/data";
+import { BARRIERS, BARRIER_IDS, BASE, CATS, CAT_IDS, COST, FIRST_DAYS, FLOOR, SMALL, TPL, WALLET } from "../engine/data";
 import { ranked } from "../engine/match";
 import { byNb, cell, change, needs, outcome, scale, supply, trend, works, type Need } from "../engine/metrics";
 import type { BarrierId, Rules, World } from "../engine/types";
@@ -9,6 +9,7 @@ import { go } from "../nav";
 import { act, useCalc, useWorld } from "../store";
 import { Btn, Icon, Tag, Trend } from "../ui/kit";
 import { Shell } from "../ui/Shell";
+import { Kpis, PolicyView } from "./Kpis";
 
 export function State({ view }: { view: string }) {
   const w = useWorld();
@@ -16,10 +17,10 @@ export function State({ view }: { view: string }) {
   return (
     <Shell
       base="state" cur={view || "now"} who={{ name: "מטה התוכנית", role: "נתונים מצטברים", first: "מ", last: "" }}
-      items={[["now", "תמונת מצב", "Gauge", n || undefined], ["supply", "היצע וחוסרים", "LayoutGrid"], ["works", "תוצאות", "ChartNoAxesColumn"], ["scale", "הרחבה", "Expand"], ["rules", "כללים ובקרה", "SlidersHorizontal"]]}
+      items={[["now", "תמונת מצב", "Gauge", n || undefined], ["supply", "היצע וחוסרים", "LayoutGrid"], ["kpis", "מדדים", "Target"], ["works", "תוצאות", "ChartNoAxesColumn"], ["scale", "הרחבה", "Expand"], ["rules", "כללים ובקרה", "SlidersHorizontal"]]}
       foot={`בלי שמות ובלי תיקים. קבוצה של פחות מ-${SMALL} אנשים לא מוצגת.`}
     >
-      {view === "supply" ? <Supply w={w} /> : view === "works" ? <Works w={w} /> : view === "scale" ? <Scale /> : view === "rules" ? <RulesView w={w} /> : <Now w={w} />}
+      {view === "supply" ? <Supply w={w} /> : view === "kpis" ? <Kpis /> : view === "works" ? <Works w={w} /> : view === "scale" ? <Scale /> : view === "rules" ? <RulesView w={w} /> : <Now w={w} />}
     </Shell>
   );
 }
@@ -108,20 +109,20 @@ function Supply({ w }: { w: World }) {
   const [nb, cat] = sel.split("|");
   const at = rows.find((r) => r.nb === nb && r.cat === cat)!;
   const list = w.services.filter((s) => s.nb === nb && s.status !== "closed" && tpl(s).cat === cat);
-  const miss = TPL.filter((t) => t.cat === cat && !w.services.some((s) => s.nb === nb && s.tpl === t.key));
+  const miss = TPL.filter((t) => t.cat === cat && BASE(t) && !w.services.some((s) => s.nb === nb && s.tpl === t.key));
   const short = rows.filter((r) => !r.ok).length;
   const tight = rows.filter((r) => r.ok && r.wait >= SMALL).length;
   const name = w.nbs.find((x) => x.id === nb)!.name;
   return (
     <div className="page">
-      <div><h1>{short ? `ב-${short} מקומות אין מספיק שירותים` : "בכל שכונה יש את המינימום"}{tight ? `, וב-${tight} יש תור` : ""}</h1><p className="mut">הדרישה: לפחות {FLOOR} שירותים קבועים בכל תחום ובכל שכונה. מוצרי מניעה: שירות אחד.</p></div>
+      <div><h1>{short ? `ב-${short} מקומות אין מספיק שירותים` : "בכל שכונה יש את המינימום"}{tight ? `, וב-${tight} יש תור` : ""}</h1><p className="mut">הדרישה: לפחות {FLOOR} שירותים קבועים בכל תחום ובכל שכונה. מספר המפעילים לכל סוג שירות מופיע במסך המדדים.</p></div>
       <div className="card xs" style={{ padding: 8 }}>
         <table className="tb mx" >
           <caption className="sr">היצע לפי שכונה ותחום</caption>
           <thead><tr><th>שכונה</th>{CAT_IDS.map((c) => <th key={c}>{CATS[c].short}</th>)}</tr></thead>
           <tbody>{live(w).map((n) => (
             <tr key={n.id}><th scope="row" style={{ color: "var(--ink)" }}>{n.name}</th>
-              {CAT_IDS.map((c) => { const r = rows.find((x) => x.nb === n.id && x.cat === c)!; const k = `${n.id}|${c}`; const need = c === "prevention_products" ? 1 : FLOOR; return (
+              {CAT_IDS.map((c) => { const r = rows.find((x) => x.nb === n.id && x.cat === c)!; const k = `${n.id}|${c}`; const need = FLOOR; return (
                 <td key={c}><button type="button" className={`cel ${!r.ok ? "n" : r.wait >= SMALL ? "w" : ""}`} aria-pressed={sel === k} onClick={() => setSel(k)}><span className="sr">{n.name}, {CATS[c].name}: </span>
                   <b className="num">{r.ok ? r.n : `${r.n} מ-${need}`}</b><small>{!r.ok ? <>חסר{r.asked ? <span className="lg">, {cell(r.asked)} ביקשו</span> : ""}</> : r.wait ? <>{cell(r.wait)}<span className="lg"> מחכים</span><span className="shrt"> בתור</span></> : c === "prevention_products" ? <span className="lg">זמין</span> : <span className="lg">{pct(r.taken / Math.max(1, r.seats))} תפוס</span>}</small></button></td>); })}
             </tr>))}</tbody>
@@ -145,7 +146,7 @@ function Change() {
   const bars: [string, "up" | "same" | "down", string][] = [["השתפר", "up", "#1B6A45"], ["נשמר", "same", "#C3CAD4"], ["ירד", "down", "#B4543F"]];
   return (
     <>
-      <div><h1>{c.two >= SMALL ? `${pct(best.up)} ${best.q.more} מאשר בכניסה לתוכנית` : "עוד אין מספיק מדידות חוזרות"}</h1><p className="mut">אותן חמש שאלות בכניסה ואחרי שלושה חודשים. {num(c.two)} אנשים נמדדו פעמיים.</p></div>
+      <div><h1>{c.two >= SMALL ? `${pct(best.up)} ${best.q.more} מאשר בכניסה לתוכנית` : "עוד אין מספיק מדידות חוזרות"}</h1><p className="mut">אותן שש שאלות בכניסה ואחרי שלושה חודשים. {num(c.two)} אנשים נמדדו פעמיים.</p></div>
       <div className="two">
         <section className="card pad col">
           <div className="row sp wrap"><h2>מה השתנה אצל אנשים</h2><span className="row sm">{bars.map((b) => <span key={b[0]} className="row" style={{ gap: 5 }}><i style={{ width: 11, height: 11, borderRadius: 3, background: b[2] }} />{b[0]}</span>)}</span></div>
@@ -295,6 +296,7 @@ function RulesView({ w }: { w: World }) {
           )}
         </section>
         <div className="col" style={{ gap: 18 }}>
+          <PolicyView w={w} />
           <section className="card pad col">
             <h2>יומן החלטות</h2>
             {log.length ? <ol className="tl">{log.slice(0, 12).map((l, i) => <li key={i}><time>{rel(l.day, w.day)}</time><span>{l.text} <span className="sm mut">{l.who}</span></span></li>)}</ol> : <p className="mut">עוד לא התקבלו החלטות. כל אישור, דחייה או שינוי כלל יירשם כאן.</p>}

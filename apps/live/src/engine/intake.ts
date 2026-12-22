@@ -45,6 +45,8 @@ export interface Line {
   n: number;
   raw: string[];
   ok: Intake | null;
+  /** כבר בתוכנית, והרמה השתנתה. רמה 4 ומעלה: יציאה */
+  upd?: { ext: string; level: number };
   errs: string[];
 }
 export interface Checked {
@@ -59,17 +61,24 @@ export function checkFile(w: World, text: string): Checked {
   for (const c of IDS) at[c] = head.findIndex((h) => h === COLS[c].name || COLS[c].also.includes(h.toLowerCase()));
   const missing = IDS.filter((c) => COLS[c].must && at[c] < 0).map((c) => COLS[c].name);
   if (missing.length) return { head, missing, lines: [] };
-  const have = new Set(w.people.map((p) => p.ext).filter(Boolean));
+  const have = new Map(w.people.flatMap((p) => (p.ext ? [[p.ext, p.level] as [string, number]] : [])));
+  const left = new Set((w.past ?? []).map((p) => p.ext).filter(Boolean));
   const seen = new Set<string>();
   const now = date(w.day).getTime();
   const lines = rows.map((raw, i): Line => {
     const v = (c: Col) => (at[c] < 0 ? "" : (raw[at[c]] ?? ""));
     const errs: string[] = [];
     const ext = v("ext");
+    const lv = Number(v("level"));
+    if (have.has(ext) && !seen.has(ext) && Number.isInteger(lv) && lv >= 1 && lv <= 6 && lv !== have.get(ext)) {
+      seen.add(ext);
+      return { n: i + 2, raw, errs, ok: null, upd: { ext, level: lv } };
+    }
     if (!ext) errs.push("חסר מזהה");
     else if (/^\d{9}$/.test(ext)) errs.push("נראה כמו מספר זהות. נדרש מזהה פנימי");
     else if (seen.has(ext)) errs.push("מופיע פעמיים בקובץ");
     else if (have.has(ext)) errs.push("כבר נקלט בעבר");
+    else if (left.has(ext)) errs.push("יצא מהתוכנית. חזרה נעשית עם הרכז");
     seen.add(ext);
     if (!v("first") || !v("last")) errs.push("חסר שם");
     const g = ({ ז: "m", זכר: "m", m: "m", נ: "f", נקבה: "f", f: "f" } as Record<string, "m" | "f">)[v("g")];

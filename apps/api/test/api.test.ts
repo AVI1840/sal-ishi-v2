@@ -1,13 +1,19 @@
-import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { createHash, createSign, generateKeyPairSync, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { may, view, type User } from "../../live/src/engine/access";
+import { may, touches, view, type User } from "../../live/src/engine/access";
 import { compNow, recorded } from "../../live/src/engine/core";
 import { checkFile, sample } from "../../live/src/engine/intake";
 import { byNb, needs, works } from "../../live/src/engine/metrics";
-import { gaps, spread, unassigned } from "../../live/src/engine/ops";
+import { gaps, payments, spread, unassigned } from "../../live/src/engine/ops";
+import { monthStart } from "../../live/src/engine/util";
 import { create } from "../../live/src/engine/sim";
 import type { Action, Intake, World } from "../../live/src/engine/types";
 import { check, external, sign } from "../src/auth";
@@ -116,7 +122,7 @@ describe("הרשאות", () => {
   it("מה שכל תפקיד צריך, עובד", () => {
     expect(may(w, U.haim!, { t: "callback", pid: "pz-000" })).toBe(true);
     expect(may(w, U.ronit!, { t: "noanswer", pid: mine.id })).toBe(true);
-    expect(may(w, U.studio!, { t: "roll", svc: svc("tm", "סטודיו תנועה"), came: [], day: -1 })).toBe(true);
+    expect(may(w, U.studio!, { t: "roll", svc: w.services.find((x) => x.nb !== "pz" && x.hour && x.provider === "סטודיו תנועה")!.id, came: [], day: -1 })).toBe(true);
     expect(may(w, U["ops-pz"]!, { t: "assign", moves: [[mine.id, "pz-c1"]] })).toBe(true);
     expect(may(w, U.state!, { t: "decide", key: "x", choice: "later" })).toBe(true);
   });
@@ -218,7 +224,7 @@ describe("יום ראשון בייצור", () => {
     const nb = p.world.nbs[0]!.id;
     await go({ t: "prov", name: "מפעיל א" });
     for (const doc of ["agreement", "insurance", "staff", "access", "training"] as const) await go({ t: "provdoc", id: p.world.ops.prov[0]!.id, doc, until: p.world.day + 365 });
-    const kinds = ["club", "games", "choir", "gym", "chair", "walk", "talkgrp", "give", "talk", "phone1", "phoneg", "support", "bars"];
+    const kinds = ["club", "games", "choir", "gym", "chair", "walk", "talkgrp", "give", "talk", "phone1", "phoneg", "support", "bars", "aids", "watch"];
     for (const [i, t] of kinds.entries()) await go({ t: "svcadd", nb, tpl: t, provider: "מפעיל א", days: [i % 5], hour: `${9 + (i % 6)}:00`.padStart(5, "0"), place: "מרכז", walk: 5, cap: 20, start: 0 });
     await go({ t: "compadd", nb, name: "מלווה א" });
     const xs = checkFile(p.world, sample("x", 40)).lines.flatMap((l) => (l.ok ? [l.ok] : []));
@@ -231,7 +237,7 @@ describe("יום ראשון בייצור", () => {
     expect(p.world.nbs[0]!.setup).toBeUndefined();
     const me: User = { id: "c", name: "מלווה א", role: "companion", comp: p.world.comps[0]!.id };
     const who = p.world.people[0]!;
-    await p.act(me, { t: "welcome", pid: who.id, goals: ["people"], barriers: [], a: [1, 1, 1, 1, 1], channel: "phone" });
+    await p.act(me, { t: "welcome", pid: who.id, goals: ["people"], barriers: [], a: [1, 1, 1, 1, 1, 1], channel: "phone" });
     const club = p.world.services.find((x) => x.tpl === "club")!;
     await p.act(me, { t: "enroll", pid: who.id, svc: club.id, role: "companion" });
     const next = new Date(Date.now() + 7 * 864e5);
@@ -248,4 +254,158 @@ describe("יום ראשון בייצור", () => {
     expect(gaps(p.world).length).toBe(0);
     await expect(p.act(hq, { t: "tick", days: 1 })).rejects.toThrow(Denied);
   });
+});
+
+describe("טקסט חופשי, הודעות והרשאות", () => {
+  let x: Service;
+  beforeAll(async () => {
+    await wipe();
+    x = new Service(db, { demo: true, secret: "k", notes: "new-key,old-key" });
+    await x.start();
+    await seedUsers(db, DEMO_USERS);
+  });
+  it("מה שנאמר בשיחה לא קריא במסד, וחוזר שלם אחרי טעינה מחדש ואחרי החלפת מפתח", async () => {
+    await x.act(U.ronit!, { t: "talk", pid: "pz-000", note: "פחדתי ליפול במדרגות", barriers: ["fall"], fixes: [], consent: "voice" });
+    const raw = JSON.stringify((await db.query("select action from events")).rows);
+    expect(raw).not.toContain("פחדתי");
+    expect(raw).toContain("enc:");
+    const y = new Service(db, { demo: true, secret: "k", notes: "newer,new-key" });
+    await y.load("events");
+    expect(y.print()).toBe(x.print());
+    expect(JSON.stringify(y.world.log)).toContain("פחדתי");
+    const z = new Service(db, { demo: true, secret: "k", notes: "other" });
+    await expect(z.load("events")).rejects.toThrow("אין מפתח");
+  });
+  it("תמונת המצב השמורה מוצפנת ונותנת אותו עולם", async () => {
+    for (let i = x.seq; i < 500; i++) await x.act(U.ronit!, { t: "noanswer", pid: "pz-000" });
+    const s0 = (await db.query("select world from snapshots")).rows;
+    expect(s0.length).toBe(1);
+    expect(Object.keys(s0[0].world)).toEqual(["sealed"]);
+    const y = new Service(db, { demo: true, secret: "k", notes: "new-key" });
+    await y.load();
+    expect(y.print()).toBe(x.print());
+  }, 60_000);
+  it("הודעה נכתבת עם הפעולה, נשלחת פעם אחת, וכישלון חוזר לתור ואז מסומן", async () => {
+    const g = x.world.services.find((s) => s.nb === "pz" && !s.status && !x.world.people.find((p) => p.id === "pz-000")!.enr.some((e) => e.svc === s.id))!;
+    await x.act(U.ronit!, { t: "propose", pid: "pz-000", svc: g.id });
+    const m = (await db.query("select text, target from messages")).rows;
+    expect(m.length).toBe(1);
+    expect(m[0].text).not.toContain("חיים");
+    let down = true;
+    const got: string[] = [];
+    const send = async (q: { to: string }) => { if (down) throw new Error("down"); got.push(q.to); };
+    await x.pump(send);
+    expect((await x.health()).messages.waiting).toBe(1);
+    await db.query("update messages set next_at = now()");
+    down = false;
+    await Promise.all([x.pump(send), x.pump(send)]);
+    expect(got).toEqual(["pz-000"]);
+    await x.act(U.ops!, { t: "nag", key: "k", who: "סטודיו תנועה", text: "חסר דיווח" });
+    down = true;
+    for (let i = 0; i < 5; i++) { await db.query("update messages set next_at = now() where status = 'new'"); await x.pump(send); }
+    expect((await x.health()).messages).toMatchObject({ waiting: 0, failed: 1 });
+  });
+  it("רק מנהל משתמשים משנה הרשאות, לא לעצמו, והשינוי נרשם", async () => {
+    const n = { id: "dana", name: "דנה", role: "companion", scope: { comp: "pz-c1", hq: false, evil: 1 }, active: true };
+    await expect(x.setUser(U["ops-pz"]!, n)).rejects.toThrow(Denied);
+    await expect(x.setUser(U.ops!, { ...n, id: "ops" })).rejects.toThrow(Denied);
+    await expect(x.setUser(U.ops!, { ...n, scope: {} })).rejects.toThrow("scope");
+    await x.setUser(U.ops!, n);
+    const d = (await x.user("dana"))!;
+    expect(d.comp).toBe("pz-c1");
+    expect(d).not.toHaveProperty("evil");
+    await x.setUser(U.ops!, { ...n, active: false });
+    expect(await x.user("dana")).toBeNull();
+    expect((await db.query("select * from user_log")).rows.length).toBe(2);
+    await expect(db.query("delete from user_log")).rejects.toThrow("append-only");
+  });
+  it("בקרה כספית רואה סכומים בלי שמות, והגורם המקצועי רואה רק בקשות ארציות", async () => {
+    const f = x.view(U.fin!);
+    expect(f.people.length).toBeGreaterThan(100);
+    expect(f.people.every((p) => !p.first && !p.barriers.length && !p.goals.length && !p.meas.length)).toBe(true);
+    expect(f.log.length).toBe(0);
+    const m = monthStart(monthStart(x.world.day) - 1);
+    expect(payments(f, m).map((r) => [r.prov, r.sum])).toEqual(payments(x.world, m).map((r) => [r.prov, r.sum]));
+    const q = x.view(U.prof!);
+    expect(q.people.length).toBeLessThan(5);
+    expect(q.ops.req!.every((r) => r.at === "hq")).toBe(true);
+    for (const a of [{ t: "nag", key: "k", who: "x", text: "x" }, { t: "prov", name: "x" }, { t: "import", nb: "pz", file: "f", rows: [], bad: 0 }] as Action[]) for (const u of [U.fin!, U.prof!]) expect(may(x.world, u, a)).toBe(false);
+    expect(x.report(U.fin!, "payments", m)).toContain("סטודיו תנועה");
+    expect(x.report(U.fin!, "attendance", m)).toBeNull();
+    const pv = x.view(U.studio!);
+    expect(JSON.stringify(pv)).not.toContain('"disc"');
+  });
+});
+
+describe("רענון מסכים", () => {
+  it("שינוי מודיע רק למי שהוא נוגע אליו", () => {
+    const w = create();
+    const p = w.people.find((x) => x.comp === "pz-c1")!;
+    const far = w.people.find((x) => x.nb === "tm" && x.comp)!;
+    const a: Action = { t: "noanswer", pid: p.id };
+    expect([U.haim!, U.ronit!, U["ops-pz"]!, U.ops!, U.state!].map((u) => touches(w, u, a))).toEqual([false, true, true, true, true]);
+    expect(touches(w, U.ronit!, { t: "noanswer", pid: far.id })).toBe(false);
+    expect(touches(w, U["ops-pz"]!, { t: "noanswer", pid: far.id })).toBe(false);
+    expect(touches(w, U.haim!, { t: "tick", days: 1 })).toBe(true);
+  });
+});
+
+describe("כניסה מול ספק הזדהות", () => {
+  it("קוד עם PKCE, אסימון חתום, והרשאה רק למי שברשימה", async () => {
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    let sub = "ronit";
+    let seen = { nonce: "", challenge: "" };
+    const idp = http.createServer((q, r) => {
+      let b = "";
+      q.on("data", (c) => (b += c)).on("end", () => {
+        const f = new URLSearchParams(b);
+        const ok = f.get("code") === "good" && createHash("sha256").update(f.get("code_verifier") ?? "").digest("base64url") === seen.challenge;
+        const t = [{ alg: "RS256", kid: "1" }, { iss: "https://id", aud: "sal", exp: 9e9, sub, nonce: seen.nonce }].map((y) => Buffer.from(JSON.stringify(y)).toString("base64url")).join(".");
+        r.writeHead(ok ? 200 : 400, { "content-type": "application/json" }).end(JSON.stringify({ id_token: `${t}.${createSign("RSA-SHA256").update(t).sign(privateKey, "base64url")}` }));
+      });
+    }).listen(0);
+    const app = new Service(db, { demo: true, secret: "k", notes: "new-key" });
+    await app.load();
+    const web = server(app, { key: "z", devLogin: false, oidc: { issuer: "https://id", audience: "sal", keys: async () => [{ ...publicKey.export({ format: "jwk" }), kid: "1" }] }, flow: { authorize: "https://id/auth", token: `http://localhost:${(idp.address() as AddressInfo).port}/token`, client: "sal", back: "http://app/api/sso/back" } }).listen(0);
+    const at = `http://localhost:${(web.address() as AddressInfo).port}`;
+    const go = async (code: string, twist = "") => {
+      const a = await fetch(`${at}/api/sso`, { redirect: "manual" });
+      const u = new URL(a.headers.get("location")!);
+      seen = { nonce: u.searchParams.get("nonce")!, challenge: u.searchParams.get("code_challenge")! };
+      return fetch(`${at}/api/sso/back?code=${code}&state=${u.searchParams.get("state")}${twist}`, { redirect: "manual", headers: { cookie: a.headers.get("set-cookie")!.split(";")[0]! } });
+    };
+    const good = await go("good");
+    expect(good.headers.get("location")).toBe("/");
+    const sal = good.headers.getSetCookie().find((c) => c.startsWith("sal="))!.split(";")[0]!;
+    expect((await (await fetch(`${at}/api/me`, { headers: { cookie: sal } })).json()).id).toBe("ronit");
+    for (const bad of [await go("bad"), await go("good", "x")]) expect(bad.headers.get("location")).toBe("/?in=no");
+    sub = "stranger";
+    expect((await go("good")).headers.get("location")).toBe("/?in=no");
+    expect((await fetch(`${at}/api/dev-users`)).status).toBe(401);
+    web.close(); idp.close();
+  });
+});
+
+describe("גיבוי ושחזור", () => {
+  it("מסד ששוחזר מגיבוי נותן אותה תמונת מצב, ושומר על האיסור לשנות אירועים", async () => {
+    const a = new Service(db, { demo: true, secret: "k", notes: "new-key" });
+    await a.load("events");
+    const u = new URL(URL_);
+    const to = `${u.pathname.slice(1)}_restored`;
+    const env = { ...process.env, DATABASE_URL: URL_, BACKUP_KEY: "test", RESTORE_URL: URL_.replace(u.pathname, `/${to}`), BACKUP_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "sal-")) };
+    const dir = path.join(import.meta.dirname, "../ops");
+    const file = execFileSync("bash", [path.join(dir, "backup.sh")], { env }).toString().trim().split("\n").pop()!;
+    expect(fs.readFileSync(file).subarray(0, 5).toString()).not.toBe("PGDMP");
+    await db.query(`drop database if exists ${to}`);
+    await db.query(`create database ${to}`);
+    execFileSync("bash", [path.join(dir, "restore.sh"), file], { env });
+    const db2 = new pg.Pool({ connectionString: env.RESTORE_URL });
+    const b = new Service(db2, { demo: true, secret: "k", notes: "new-key" });
+    await b.load("events");
+    expect(b.seq).toBe(a.seq);
+    expect(b.print()).toBe(a.print());
+    await expect(db2.query("delete from events")).rejects.toThrow("append-only");
+    await db2.end();
+    await db.query(`drop database ${to}`);
+  }, 60_000);
 });

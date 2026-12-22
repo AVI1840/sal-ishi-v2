@@ -4,7 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import type { User } from "../../live/src/engine/access";
 import type { Action } from "../../live/src/engine/types";
-import { check, external, sign, type Oidc } from "./auth";
+import { begin, check, external, finish, sign, type Flow, type Oidc } from "./auth";
 import { Denied, type Service } from "./service";
 
 export interface Options {
@@ -12,6 +12,7 @@ export interface Options {
   /** כניסה מקומית בלי סיסמה, לבדיקות בלבד */
   devLogin: boolean;
   oidc?: Oidc;
+  flow?: Flow;
   /** תיקיית המסכים הבנויים */
   web?: string;
   secure?: boolean;
@@ -48,7 +49,7 @@ export function server(s: Service, o: Options) {
     const send = (code: number, x: unknown, h: Record<string, string> = {}) => { r.writeHead(code, { ...HEAD, "content-type": "application/json; charset=utf-8", ...h }); r.end(JSON.stringify(x)); };
     void (async () => {
       const u = new URL(q.url ?? "/", "http://x");
-      if (u.pathname === "/healthz") { await s.db.query("select 1"); return send(200, { ok: true, seq: s.seq, day: s.world.day }); }
+      if (u.pathname === "/healthz") return send(200, await s.health());
       if (!u.pathname.startsWith("/api/")) return files(o.web, u.pathname, r);
       // בקשה שמשנה משהו חייבת להגיע מאותו אתר
       if (q.method === "POST" && !q.headers.authorization && q.headers.origin && new URL(q.headers.origin).host !== q.headers.host) return send(403, { error: "origin" });
@@ -57,12 +58,29 @@ export function server(s: Service, o: Options) {
         const x = user ? await s.user(user) : null;
         return x ? send(200, x, { "set-cookie": `sal=${sign(o.key, x.id)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${o.secure ? "; Secure" : ""}` }) : send(401, { error: "user" });
       }
+      if (u.pathname === "/api/login-ways") return send(200, { dev: o.devLogin, sso: !!(o.flow && o.oidc) });
+      if (u.pathname === "/api/sso" && o.flow && o.oidc) {
+        const x = begin(o.flow, o.key);
+        r.writeHead(302, { ...HEAD, location: x.url, "set-cookie": `sso=${x.cookie}; HttpOnly; SameSite=Lax; Path=/api/sso; Max-Age=600${o.secure ? "; Secure" : ""}` });
+        return void r.end();
+      }
+      if (u.pathname === "/api/sso/back" && o.flow && o.oidc) {
+        const id = await finish(o.flow, o.oidc, o.key, /(?:^|; )sso=([^;]+)/.exec(q.headers.cookie ?? "")?.[1], u.searchParams).catch(() => null);
+        const x = id ? await s.user(id) : null;
+        const clear = `sso=; HttpOnly; SameSite=Lax; Path=/api/sso; Max-Age=0`;
+        r.writeHead(302, { ...HEAD, location: x ? "/" : "/?in=no", "set-cookie": x ? [clear, `sal=${sign(o.key, x.id)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${o.secure ? "; Secure" : ""}`] : [clear] });
+        return void r.end();
+      }
       if (u.pathname === "/api/logout" && q.method === "POST") return send(200, {}, { "set-cookie": "sal=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" });
       if (u.pathname === "/api/dev-users" && o.devLogin) return send(200, (await s.db.query("select id, name, role from users where active order by role, id")).rows);
       const me = await who(q);
       if (!me) return send(401, { error: "login" });
       if (!calm(me.id)) return send(429, { error: "slow" });
       if (u.pathname === "/api/me") return send(200, me);
+      if (u.pathname === "/api/users") {
+        if (q.method === "POST") { await s.setUser(me, (await body(q)) as Parameters<typeof s.setUser>[1]); return send(200, {}); }
+        return send(200, await s.users(me));
+      }
       if (u.pathname === "/api/world") {
         await s.sync();
         await s.seen(me, "world");
@@ -84,7 +102,7 @@ export function server(s: Service, o: Options) {
       if (u.pathname === "/api/stream") {
         r.writeHead(200, { ...HEAD, "content-type": "text/event-stream", connection: "keep-alive" });
         r.write(`data: ${s.seq}\n\n`);
-        const off = s.onChange((n) => r.write(`data: ${n}\n\n`));
+        const off = s.onChange((n) => r.write(`data: ${n}\n\n`), me);
         const beat = setInterval(() => r.write(":\n\n"), 25_000);
         q.on("close", () => { off(); clearInterval(beat); });
         return;

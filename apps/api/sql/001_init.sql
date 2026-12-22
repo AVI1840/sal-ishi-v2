@@ -46,3 +46,31 @@ create table if not exists snapshots (
   world jsonb not null
 );
 create table if not exists meta (key text primary key, value text not null);
+
+-- הודעות יוצאות. נכתבות יחד עם הפעולה שיצרה אותן.
+create table if not exists messages (
+  n bigserial primary key,
+  at timestamptz not null default now(),
+  event uuid not null,
+  kind text not null check (kind in ('person','provider')),
+  target text not null,
+  text text not null,
+  status text not null default 'new' check (status in ('new','sent','failed')),
+  tries int not null default 0,
+  next_at timestamptz not null default now(),
+  done_at timestamptz,
+  error text,
+  unique (event, kind, target)
+);
+create index if not exists messages_due on messages (next_at) where status = 'new';
+
+-- מי שינה הרשאות למי. כמו האירועים, רק מוסיפים.
+create table if not exists user_log (
+  n bigserial primary key,
+  at timestamptz not null default now(),
+  actor text not null,
+  target text not null,
+  change jsonb not null
+);
+drop trigger if exists user_log_append_only on user_log;
+create trigger user_log_append_only before update or delete or truncate on user_log for each statement execute function no_change();

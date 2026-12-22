@@ -63,12 +63,15 @@ function New({ w, close }: { w: World; close: () => void }) {
   const [wk, setWk] = useState(10);
   const [copy, setCopy] = useState(live(w)[0]?.id ?? "");
   const [lang, setLang] = useState("עברית");
+  const [auth, setAuth] = useState(live(w)[0]?.auth ?? "");
+  const known = [...new Set(w.nbs.map((x) => x.auth).filter(Boolean))] as string[];
   const opens = w.day + wk * 7;
   const pl = useCalc((x) => plan(x, n, opens), [n, wk]);
   return (
-    <Sheet title="שכונה חדשה" onClose={close} foot={<Btn v="main" big wide disabled={!name.trim()} onClick={() => { act({ t: "nbadd", name: name.trim(), n, opens, lang, copy: copy || undefined }); close(); go("manage-launch"); }}>להתחיל הקמה</Btn>}>
+    <Sheet title="שכונה חדשה" onClose={close} foot={<Btn v="main" big wide disabled={!name.trim() || !auth.trim()} onClick={() => { act({ t: "nbadd", name: name.trim(), n, opens, lang, copy: copy || undefined, auth: auth.trim() }); close(); go("manage-launch"); }}>להתחיל הקמה</Btn>}>
       <div className="col form">
         <label><b>שם השכונה או היישוב</b><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label><b>רשות מקומית</b><input type="text" list="auths" value={auth} onChange={(e) => setAuth(e.target.value)} /><datalist id="auths">{known.map((x) => <option key={x} value={x} />)}</datalist><span className="sm mut">מספר השירותים והמפעילים נבדק לפי רשות.</span></label>
         <label className="rng"><span className="row sp"><b>זכאים</b><b className="num">{num(n)}</b></span><input type="range" min={60} max={2000} step={20} value={n} onChange={(e) => setN(+e.target.value)} /></label>
         <label className="rng"><span className="row sp"><b>פתיחה</b><b className="num">{rel(opens, w.day)}, בעוד {wk} שבועות</b></span><input type="range" min={4} max={26} value={wk} onChange={(e) => setWk(+e.target.value)} /></label>
         {wk < 8 && <p><Tag tone="amber">לוח צפוף</Tag> הסכם עם רשות לבדו צריך להיסגר שמונה שבועות לפני הפתיחה.</p>}

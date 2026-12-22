@@ -10,10 +10,10 @@ export function Shell({ base, cur, who, items, foot, children }: { base: string;
       <nav aria-label="ניווט">
         <div className="who"><Avatar p={who} /><div className="nm"><b>{who.name}</b><small className="mut">{who.role}</small></div></div>
         {items.map(([id, name, ic, c]) => (
-          <button type="button" key={id} aria-current={cur === id ? "page" : undefined} onClick={() => go(`${base}-${id}`)} title={name}>
+          <button type="button" key={id} ref={cur === id ? (e) => e?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined} aria-current={cur === id ? "page" : undefined} onClick={() => go(`${base}-${id}`)} title={name}>
             <Icon n={ic} />
             <span className="nm">{name}</span>
-            {c !== undefined && <span className="c" aria-label={`${c} לטיפול היום`}>{c}</span>}
+            {c !== undefined && <span className="c" aria-label={`${c} פתוחים`}>{c}</span>}
           </button>
         ))}
         <p className="foot nm">{foot}</p>

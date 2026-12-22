@@ -1,6 +1,6 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
-import { ASK, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
-import { active, came, capOf, live, runs, svcOf, tpl } from "./core";
+import { ASK, BASE, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
+import { active, came, capOf, counts, live, runs, svcOf, tpl } from "./core";
 import { cancelRate, waiting } from "./sim";
 import { kept } from "./match";
 import { flag, REASON } from "./triage";
@@ -10,7 +10,7 @@ import { dm, num, pct } from "./util";
 export const cell = (n: number) => (n > 0 && n < SMALL ? `פחות מ-${SMALL}` : num(n));
 
 /** חישוב מצטבר: בדפדפן של המטה מגיע מוכן מהשרת, ובכל מקום אחר מחושב כאן */
-const agg = <A extends unknown[], R>(name: string, f: (w: World, ...a: A) => R, key: (...a: A) => string = (...a) => a.map(String).join("|")) => (w: World, ...a: A): R => (w.agg?.[`${name}|${key(...a)}`] as R | undefined) ?? f(w, ...a);
+export const agg = <A extends unknown[], R>(name: string, f: (w: World, ...a: A) => R, key: (...a: A) => string = (...a) => a.map(String).join("|")) => (w: World, ...a: A): R => (w.agg?.[`${name}|${key(...a)}`] as R | undefined) ?? f(w, ...a);
 
 export interface NbStat {
   id: string;
@@ -31,7 +31,7 @@ function utilOf(w: World, pid: (p: World["people"][number]) => boolean, end: num
   for (const p of w.people) {
     if (p.joined > end - 30 || !pid(p)) continue;
     n++;
-    for (const l of p.led) if (l[0] >= end - 30 && l[0] < end) u += l[1];
+    for (const l of p.led) if (l[0] >= end - 30 && l[0] < end && counts(l)) u += l[1];
   }
   return n ? u / (n * WALLET) : 0;
 }
@@ -45,7 +45,7 @@ export const byNb = agg("byNb", (w: World): NbStat[] => {
       const f = flag(w, p);
       if (f && REASON[f.r].tone !== "blue" && f.due < w.day) late++;
       let u = 0;
-      for (const l of p.led) if (l[0] >= w.day - 30) u += l[1];
+      for (const l of p.led) if (l[0] >= w.day - 30 && counts(l)) u += l[1];
       if (p.joined <= w.day - 35 && u / WALLET < w.rules.redFlag) low++;
       wait += p.enr.filter((e) => e.status === "wait").length;
       let m = Infinity;
@@ -75,11 +75,11 @@ export const supply = agg("supply", (w: World): Supply[] => {
   const out: Supply[] = [];
   for (const nb of live(w))
     for (const cat of CAT_IDS) {
-      const ss = w.services.filter((s) => s.nb === nb.id && tpl(s).cat === cat && runs(w, s));
+      const ss = w.services.filter((s) => s.nb === nb.id && tpl(s).cat === cat && BASE(tpl(s)) && runs(w, s));
       let wait = 0, asked = 0;
-      for (const t of TPL) if (t.cat === cat) { wait += waiting(w, nb.id, t.key); asked += w.asked[`${nb.id}|${t.key}`] ?? 0; }
+      for (const t of TPL) if (t.cat === cat && BASE(t)) { wait += waiting(w, nb.id, t.key); asked += w.asked[`${nb.id}|${t.key}`] ?? 0; }
       const n = new Set(ss.map((s) => s.tpl)).size;
-      const need = cat === "prevention_products" ? 1 : FLOOR;
+      const need = FLOOR;
       out.push({ nb: nb.id, cat, n, seats: ss.reduce((a, s) => a + capOf(s), 0), taken: ss.reduce((a, s) => a + s.taken, 0), wait, asked, ok: n >= need });
     }
   return out;
@@ -104,7 +104,7 @@ export const needs = agg("needs", (w: World): Need[] => {
   const sup = supply(w);
   for (const nb of live(w))
     for (const t of TPL) {
-      if (t.kind === "product") continue;
+      if (t.kind === "product" || !BASE(t)) continue;
       const wt = waiting(w, nb.id, t.key);
       const ask = w.asked[`${nb.id}|${t.key}`] ?? 0;
       const c = sup.find((x) => x.nb === nb.id && x.cat === t.cat)!;
@@ -172,7 +172,7 @@ export const outcome = agg("outcome", (w: World, d: Decision): { now: string; be
 }, (d) => d.id);
 
 export const works = agg("works", (w: World, b: BarrierId | null) => {
-  return TPL.filter((t) => t.kind !== "product").map((t) => {
+  return TPL.filter((t) => t.kind !== "product" && BASE(t)).map((t) => {
     const k = kept(w, t.key, b);
     let c = 0, m = 0;
     for (const p of w.people) if (!b || p.barriers.some((x) => x.id === b)) for (const e of p.enr) if (tpl(svcOf(w, e.svc)).key === t.key) for (const a of e.att) { if (a[1] === "came") c++; else if (a[1] === "missed") m++; }
@@ -183,13 +183,13 @@ export const works = agg("works", (w: World, b: BarrierId | null) => {
 /** הצריכה שנמדדה: כמה הרשמות וקבוצות יש היום בכל תחום, וגודל קבוצה ממוצע */
 export const usage = agg("usage", (w: World) => {
   const n = w.people.filter((p) => p.joined <= w.day && p.enr.length).length;
-  const cur: Record<Cat, number> = { belonging: 0, health_function: 0, resilience: 0, digital: 0, prevention_products: 0 };
+  const cur: Record<Cat, number> = { belonging: 0, health_function: 0, resilience: 0, digital: 0, prevention_products: 0, qol: 0 };
   // מערכת שזה עתה הוקמה: עוד אין צריכה למדוד, ולכן יוצאים מהנחת פתיחה גלויה
-  if (n < 100) return { n: 100, u: 0.7, assumed: true, cur: { belonging: 75, health_function: 90, resilience: 25, digital: 35, prevention_products: 0 } as Record<Cat, number>, grp: cur, avg: { belonging: 30, health_function: 24, resilience: 20, digital: 30, prevention_products: 1 } as Record<Cat, number> };
+  if (n < 100) return { n: 100, u: 0.7, assumed: true, cur: { belonging: 75, health_function: 90, resilience: 25, digital: 35, prevention_products: 0, qol: 0 } as Record<Cat, number>, grp: cur, avg: { belonging: 30, health_function: 24, resilience: 20, digital: 30, prevention_products: 1, qol: 1 } as Record<Cat, number> };
   const grp: Record<Cat, number> = { ...cur };
   const seats: Record<Cat, number> = { ...cur };
-  for (const p of w.people) for (const e of active(p)) if (tpl(svcOf(w, e.svc)).kind !== "product") cur[tpl(svcOf(w, e.svc)).cat]++;
-  for (const s of w.services) if (tpl(s).kind !== "product" && runs(w, s)) { grp[tpl(s).cat]++; seats[tpl(s).cat] += capOf(s); }
+  for (const p of w.people) for (const e of active(p)) if (tpl(svcOf(w, e.svc)).kind !== "product" && BASE(tpl(svcOf(w, e.svc)))) cur[tpl(svcOf(w, e.svc)).cat]++;
+  for (const s of w.services) if (tpl(s).kind !== "product" && BASE(tpl(s)) && runs(w, s)) { grp[tpl(s).cat]++; seats[tpl(s).cat] += capOf(s); }
   const nb = byNb(w);
   const all = nb.reduce((a, x) => a + x.n, 0);
   return { n: all, u: nb.reduce((a, x) => a + x.util * x.n, 0) / all, assumed: false, cur, grp, avg: Object.fromEntries(CAT_IDS.map((c) => [c, seats[c] / Math.max(1, grp[c])])) as Record<Cat, number> };

@@ -1,10 +1,16 @@
 // חישובים על אדם ושירות: ארנק, מפגשים, אפשרות הרשמה, סיכוי הגעה. בלי מצב פנימי.
-import { BARRIERS, COPAY, T, WALLET } from "./data";
+import { BARRIERS, COPAY, PRODUCT_CAP, QOL_CAP, T, WALLET } from "./data";
 import type { BarrierId, Enrollment, Person, Service, Template, World } from "./types";
 import { clamp, monthEnd, monthStart, sum, wd } from "./util";
 
-export const pts = (t: Template) => Math.round(t.price * (1 - (COPAY[t.tier] ?? 0)));
-export const extra = (t: Template) => t.price - pts(t);
+/** מה שהסל משלם על פעם אחת: המחיר פחות ההשתתפות העצמית */
+export const pts = (t: Template, price = t.price) => Math.round(price * (1 - (COPAY[t.tier] ?? 0)));
+export const priceOf = (s: Service) => s.price ?? T[s.tpl]!.price;
+export const ptsOf = (s: Service) => pts(T[s.tpl]!, priceOf(s));
+/** מה שתקציב הקהילה משלם במקום האדם, לפי ההנחה שאושרה לו */
+export const relief = (p: Person, s: Service) => Math.min(priceOf(s) - ptsOf(s), Math.round((priceOf(s) * (p.disc?.pct ?? 0)) / 100));
+/** מה שהאדם משלם מכיסו */
+export const extraOf = (p: Person, s: Service) => priceOf(s) - ptsOf(s) - relief(p, s);
 export const tpl = (s: Service) => T[s.tpl]!;
 export const capOf = (s: Service) => s.cap ?? T[s.tpl]!.cap;
 /** השירות עובד היום: נפתח, ולא הוקפא או נסגר */
@@ -34,6 +40,18 @@ export interface Wallet {
   held: number;
   free: number;
 }
+/** הסל של החודש: הסכום הקבוע, נקודות על תרומה לקהילה, ויתרה שעוברת אם נקבע כך */
+export function grant(w: World, p: Person, day = w.day): number {
+  const a = monthStart(day);
+  let n = WALLET;
+  for (const b of p.bonus ?? []) if (b[0] >= a && b[0] <= day) n += b[1];
+  const r = w.rules.policy.rollover;
+  if (r) {
+    const z = monthStart(a - 1);
+    if (p.joined <= z) n += Math.round(r * Math.max(0, WALLET - sum(p.led.filter((l) => l[0] >= z && l[0] < a), (l) => l[1])));
+  }
+  return n;
+}
 /** הארנק החודשי: מה נוצל (מפגשים שהתקיימו) ומה שמור למפגשים שנותרו החודש. */
 export function wallet(w: World, p: Person): Wallet {
   const a = monthStart(w.day);
@@ -44,24 +62,27 @@ export function wallet(w: World, p: Person): Wallet {
   for (const e of p.hospital === undefined ? active(p) : []) {
     const s = svcOf(w, e.svc);
     if (tpl(s).kind === "product") continue;
-    held += sessions(s, Math.max(w.day, e.start), b).filter((d) => !recorded(e, d)).length * pts(tpl(s));
+    held += sessions(s, Math.max(w.day, e.start), b).filter((d) => !recorded(e, d)).length * ptsOf(s);
   }
-  held = Math.min(held, WALLET - used);
-  return { total: WALLET, used, held, free: WALLET - used - held };
+  const total = grant(w, p);
+  held = Math.min(held, total - used);
+  return { total, used, held, free: total - used - held };
 }
 /** חיוב מפגש. בחודש ארוך, שבו המפגש האחרון עובר את הסל, נגבית רק היתרה. */
-export function charge(p: Person, day: number, n: number, id: string) {
+export function charge(w: World, p: Person, day: number, n: number, id: string) {
   const a = monthStart(day);
   let used = 0;
   for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= a; i--) used += p.led[i]![1];
-  const x = Math.min(n, WALLET - used);
+  const x = Math.min(n, grant(w, p, day) - used);
   if (x > 0) p.led.push([day, x, id]);
 }
-export const perMonth = (s: Service) => (tpl(s).kind === "product" ? pts(tpl(s)) : Math.round(s.days.length * 4.33 * pts(tpl(s))));
+/** איכות חיים לא נספרת במימוש. הרישומים שלה מתחילים ב-q */
+export const counts = (l: [number, number, string]) => l[2][0] !== "q";
+export const perMonth = (s: Service) => (tpl(s).kind === "product" ? ptsOf(s) : Math.round(s.days.length * 4.33 * ptsOf(s)));
 /** כמה נקודות יורדות מהארנק עד סוף החודש אם נרשמים היום */
 export function costNow(w: World, s: Service) {
-  if (tpl(s).kind === "product") return pts(tpl(s));
-  return sessions(s, w.day + 1, monthEnd(w.day)).length * pts(tpl(s));
+  if (tpl(s).kind === "product") return ptsOf(s);
+  return sessions(s, w.day + 1, monthEnd(w.day)).length * ptsOf(s);
 }
 
 export const slot = (s: Service) => (s.hour ? Number(s.hour.slice(0, 2)) + Number(s.hour.slice(3)) / 60 : 0);
@@ -74,11 +95,24 @@ export function clash(w: World, p: Person, s: Service, ignore?: string): Service
   return null;
 }
 
-export type Block = { code: "closed" | "same" | "move" | "clash" | "points" | "month" | "full"; text: string; other?: string };
+export type Block = { code: "closed" | "gate" | "every" | "cap" | "same" | "move" | "clash" | "points" | "month" | "full"; text: string; other?: string };
 /** מה מונע הרשמה, אם משהו מונע. "full" אינו חסימה: אפשר להיכנס להמתנה. */
 export function check(w: World, p: Person, s: Service, ignore?: string): Block | null {
   const t = tpl(s);
   if (s.status) return { code: "closed", text: s.status === "closed" ? "השירות נסגר" : "השירות לא פעיל כרגע" };
+  if (t.gated) return { code: "gate", text: "נפתח דרך המלווה, לפי צורך" };
+  if (t.every) {
+    const last = p.enr.filter((e) => T[svcOf(w, e.svc).tpl]!.key === t.key).reduce((a, e) => Math.max(a, e.start), -1e9);
+    if (w.day - last < t.every) return { code: "every", text: `אפשר שוב בעוד ${t.every - (w.day - last)} ימים` };
+  }
+  if (t.tier === "qol") {
+    const a = monthStart(w.day);
+    const left = QOL_CAP - sum(p.led.filter((l) => l[0] >= a && !counts(l)), (l) => l[1]);
+    if (ptsOf(s) > left) return { code: "cap", text: `נשארו ${left} נקודות החודש לאיכות חיים` };
+  } else if (t.kind === "product") {
+    const got = sum(p.enr.filter((e) => e.start > w.day - 90 && tpl(svcOf(w, e.svc)).kind === "product" && tpl(svcOf(w, e.svc)).tier !== "qol" && e.id !== ignore), (e) => ptsOf(svcOf(w, e.svc)));
+    if (got + ptsOf(s) > PRODUCT_CAP) return { code: "cap", text: `עד ${PRODUCT_CAP} נקודות למוצרים ברבעון` };
+  }
   if (p.enr.some((e) => e.id !== ignore && e.svc === s.id && (e.status === "active" || e.status === "wait"))) return { code: "same", text: "כבר בסל" };
   if (p.mobility === "home" && !["home", "remote", "product"].includes(t.kind) && t.key !== "talk") return { code: "move", text: "השירות מתקיים מחוץ לבית" };
   if (p.mobility === "walker" && !t.walker) return { code: "move", text: "לא מתאים להליכון" };
@@ -96,7 +130,7 @@ export function check(w: World, p: Person, s: Service, ignore?: string): Block |
 }
 const costHeld = (w: World, e: Enrollment) => {
   const s = svcOf(w, e.svc);
-  return sessions(s, Math.max(w.day, e.start), monthEnd(w.day)).filter((d) => !recorded(e, d)).length * pts(tpl(s));
+  return sessions(s, Math.max(w.day, e.start), monthEnd(w.day)).filter((d) => !recorded(e, d)).length * ptsOf(s);
 };
 
 /** אילו חסמים פתוחים של האדם פוגשים את השירות הזה */
@@ -145,7 +179,7 @@ export function lastCame(p: Person): number {
 }
 export function util30(w: World, p: Person) {
   let u = 0;
-  for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= w.day - 30; i--) u += p.led[i]![1];
+  for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= w.day - 30; i--) if (counts(p.led[i]!)) u += p.led[i]![1];
   return u / WALLET;
 }
 export const came = (p: Person, from: number, to: number) => sum(p.enr, (e) => e.att.filter((a) => a[1] === "came" && a[0] >= from && a[0] < to).length);
@@ -167,5 +201,7 @@ export const compNow = (w: World, p: Person): string => {
   const c = w.comps.find((x) => x.id === p.comp);
   return c?.away && c.away.until >= w.day ? c.away.cover : p.comp;
 };
+/** כולל מי שיצא מהתוכנית: לתשלום, לדוחות ולמחקר */
+export const everyone = (w: World) => (w.past?.length ? [...w.people, ...w.past] : w.people);
 /** שכונות שכבר עובדות */
 export const live = (w: World) => w.nbs.filter((n) => !n.setup);

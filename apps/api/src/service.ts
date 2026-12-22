@@ -1,12 +1,15 @@
 // הלב של השרת: בודק הרשאה, רושם אירוע, ומעדכן את תמונת המצב. מותר להריץ כמה עותקים על אותו מסד.
-import { createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import pg from "pg";
-import { may, split, view, type User } from "../../live/src/engine/access";
+import { may, split, touches, view, type User } from "../../live/src/engine/access";
 import { apply, create, empty } from "../../live/src/engine/sim";
 import { csv, REPORTS } from "../../live/src/engine/reports";
 import type { Action, World } from "../../live/src/engine/types";
 import { EPOCH, monthStart } from "../../live/src/engine/util";
+import type { Policy } from "../../live/src/engine/types";
+import { Crypt } from "./crypt";
+import { outgoing, pump, type Sender } from "./messages";
 import SQL from "../sql/001_init.sql";
 
 pg.types.setTypeParser(20, Number);
@@ -24,10 +27,23 @@ export class Denied extends Error {}
 export class Service {
   world!: World;
   seq = 0;
-  private subs = new Set<(seq: number) => void>();
+  private subs = new Set<(seq: number, as: Action[]) => void>();
+  private kept = new Map<string, { at: number; v: unknown }>();
+  /** חישוב כבד ומשותף נשמר חמש שניות. פעולה של מפעיל מרעננת את התשלום שלו מיד */
+  private memo = <T>(key: string, f: () => T): T => {
+    const old = this.kept.get(key);
+    if (old && Date.now() - old.at < 5000) return old.v as T;
+    const v = f();
+    this.kept.set(key, { at: Date.now(), v });
+    return v;
+  };
+  private wide = new Map<string, { at: number; seq: number; w: World }>();
   private names = new Map<string, { first: string; last: string; phone: string }>();
   private busy: Promise<unknown> = Promise.resolve();
-  constructor(readonly db: pg.Pool, readonly opt: { demo: boolean; secret: string }) {}
+  readonly crypt: Crypt;
+  constructor(readonly db: pg.Pool, readonly opt: { demo: boolean; secret: string; notes?: string; policy?: Partial<Policy> }) {
+    this.crypt = new Crypt(opt.notes ?? opt.secret);
+  }
 
   async start() {
     await this.db.query("select pg_advisory_lock($1)", [LOCK + 1]).catch(() => {});
@@ -35,13 +51,17 @@ export class Service {
     await this.db.query("insert into meta values ('start', $1) on conflict do nothing", [String(this.opt.demo ? 0 : today())]);
     await this.db.query("select pg_advisory_unlock($1)", [LOCK + 1]).catch(() => {});
     await this.load();
+    // ערכי מדיניות של הפיילוט נכנסים פעם אחת, כאירוע רגיל עם גרסה
+    if (this.opt.policy) await this.act(SYSTEM, { t: "rules", rules: { policy: { ...this.world.rules.policy, ...this.opt.policy } }, label: "ערכי מדיניות לפתיחה" }, POLICY_ID);
   }
   /** טעינה מתמונת המצב האחרונה, והשלמה מהאירועים */
   async load(from: "snapshot" | "events" = "snapshot") {
-    const snap = from === "snapshot" ? (await this.db.query("select seq, world from snapshots order by seq desc limit 1")).rows[0] : undefined;
+    const snap = from === "snapshot" ? (await this.db.query("select seq, world from snapshots where world ? 'sealed' order by seq desc limit 1")).rows[0] : undefined;
     const start = Number((await this.db.query("select value from meta where key = 'start'")).rows[0].value);
-    this.world = snap ? (snap.world as World) : this.opt.demo ? create() : empty(start);
+    this.world = snap ? (JSON.parse(this.crypt.open(snap.world.sealed)) as World) : this.opt.demo ? create() : empty(start);
     this.seq = snap ? snap.seq : 0;
+    this.kept.clear();
+    this.wide.clear();
     await this.identify();
     await this.catchUp(this.db);
   }
@@ -63,17 +83,19 @@ export class Service {
     const { rows } = await db.query("select seq, action from events where seq > $1 order by seq", [this.seq]);
     if (rows.some((r) => r.action.t === "import")) await this.identify(db);
     for (const r of rows) {
-      this.run(r.action);
+      this.run(this.crypt.openAction(r.action));
       this.seq = r.seq;
     }
-    if (rows.length) this.tell();
+    if (rows.length) this.tell(rows.map((r) => r.action));
   }
-  private tell() {
-    this.subs.forEach((f) => f(this.seq));
+  private tell(as: Action[]) {
+    this.subs.forEach((f) => f(this.seq, as));
   }
-  onChange(f: (seq: number) => void) {
-    this.subs.add(f);
-    return () => void this.subs.delete(f);
+  /** מודיע רק על שינוי שנוגע למה שהמשתמש רואה */
+  onChange(f: (seq: number) => void, u?: User) {
+    const g = (seq: number, as: Action[]) => { if (!u || as.length > 20 || as.some((a) => touches(this.world, u, a))) f(seq); };
+    this.subs.add(g);
+    return () => void this.subs.delete(g);
   }
   sync() {
     return (this.busy = this.busy.then(() => this.catchUp(this.db)).catch(() => {}));
@@ -99,20 +121,25 @@ export class Service {
         return old.seq;
       }
       const clock = a.t === "tick";
-      if (clock ? u !== SYSTEM && !(this.opt.demo && u.hq) : !may(this.world, u, a)) throw new Denied(a.t);
+      const setup = u === SYSTEM && a.t === "rules";
+      if (clock ? u !== SYSTEM && !(this.opt.demo && u.hq) : !setup && !may(this.world, u, a)) throw new Denied(a.t);
+      const out = outgoing(this.world, a);
       const { a: clean, ids } = split(a);
       for (const x of ids) {
         await c.query("insert into identities (ext, first, last, phone) values ($1,$2,$3,$4) on conflict (ext) do nothing", [x.ext, x.first, x.last, x.phone]);
         if (!this.names.has(x.ext)) this.names.set(x.ext, x);
       }
-      const { rows } = await c.query("insert into events (id, actor, role, rules_version, action) values ($1,$2,$3,$4,$5) returning seq", [id, u.id, u.role, this.world.rules.version, JSON.stringify(clean)]);
+      const { rows } = await c.query("insert into events (id, actor, role, rules_version, action) values ($1,$2,$3,$4,$5) returning seq", [id, u.id, u.role, this.world.rules.version, JSON.stringify(this.crypt.sealAction(clean))]);
+      for (const m of out) await c.query("insert into messages (event, kind, target, text) values ($1,$2,$3,$4) on conflict do nothing", [id, m.kind, m.to, m.text]);
       touched = true;
       this.run(clean);
       const seq = rows[0].seq as number;
-      if (seq % SNAP === 0) await c.query("insert into snapshots values ($1, $2) on conflict do nothing", [seq, JSON.stringify(this.stripped())]);
+      if (seq % SNAP === 0) await c.query("insert into snapshots values ($1, $2) on conflict do nothing", [seq, JSON.stringify({ sealed: this.crypt.seal(JSON.stringify(this.stripped())) })]);
       await c.query("commit");
       this.seq = seq;
-      this.tell();
+      this.wide.delete(u.id);
+      if (u.prov || clock) for (const k of this.kept.keys()) if (clock || k.startsWith(`pay|${u.prov}|`)) this.kept.delete(k);
+      this.tell([clean]);
       return seq;
     } catch (e) {
       await c.query("rollback").catch(() => {});
@@ -125,14 +152,51 @@ export class Service {
   private stripped(): World {
     return { ...this.world, people: this.world.people.map((p) => (p.ext ? { ...p, first: "", last: "", phone: "" } : p)) };
   }
+  /** שליחת ההודעות שמחכות. הטלפון נלקח ברגע השליחה, ולא נשמר ליד ההודעה */
+  pump(send: Sender) {
+    return pump(this.db, send, (pid) => this.world.people.find((p) => p.id === pid)?.phone);
+  }
+  /** טביעת אצבע של תמונת המצב. משמשת לבדוק ששחזור מגיבוי, או בנייה מחדש מהאירועים, נותנים אותו דבר */
+  print(): string {
+    return createHash("sha256").update(JSON.stringify(this.stripped())).digest("hex");
+  }
+  async health() {
+    const m = (await this.db.query("select status, count(*)::int n, coalesce(extract(epoch from now() - min(at)), 0)::int old from messages where status <> 'sent' group by status")).rows as { status: string; n: number; old: number }[];
+    const get = (k: string) => m.find((x) => x.status === k);
+    return { ok: true, seq: this.seq, day: this.world.day, late: this.opt.demo ? 0 : today() - this.world.day, messages: { waiting: get("new")?.n ?? 0, oldest: get("new")?.old ?? 0, failed: get("failed")?.n ?? 0 } };
+  }
+  /** משתמשים והרשאות. מנהל לא יכול לשנות את עצמו, וכל שינוי נרשם */
+  async users(u: User) {
+    if (!u.admin) throw new Denied("users");
+    return (await this.db.query("select id, name, role, scope, active from users order by active desc, role, name")).rows;
+  }
+  async setUser(u: User, x: { id: string; name: string; role: string; scope: Record<string, unknown>; active: boolean }) {
+    if (!u.admin || x.id === u.id) throw new Denied("users");
+    if (!x.id?.trim() || !x.name?.trim() || !["citizen", "companion", "provider", "ops", "state"].includes(x.role) || typeof x.scope !== "object" || !x.scope) throw new SyntaxError("user");
+    const scope = Object.fromEntries(Object.entries(x.scope).filter(([k]) => SCOPE.includes(k)));
+    if ((x.role === "companion" && !scope.comp) || (x.role === "provider" && !scope.prov) || (x.role === "citizen" && !scope.pid)) throw new SyntaxError("scope");
+    const c = await this.db.connect();
+    try {
+      await c.query("begin");
+      await c.query("insert into users (id, name, role, scope, active) values ($1,$2,$3,$4,$5) on conflict (id) do update set name = $2, role = $3, scope = $4, active = $5", [x.id.trim(), x.name.trim(), x.role, JSON.stringify(scope), !!x.active]);
+      await c.query("insert into user_log (actor, target, change) values ($1,$2,$3)", [u.id, x.id.trim(), JSON.stringify({ role: x.role, scope, active: !!x.active })]);
+      await c.query("commit");
+    } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+  }
   /** שעון ייצור: כל יום שעבר נרשם כאירוע אחד */
   async clock(now = new Date()) {
     if (this.opt.demo) return;
     const k = today(now) - this.world.day;
     if (k > 0) await this.act(SYSTEM, { t: "tick", days: k }, dayId(today(now)));
   }
-  view(u: User) {
-    return view(this.world, u);
+  view(u: User): World {
+    // המבט הארצי מחושב מחדש לכל היותר פעם בחמש שניות, אלא אם המשתמש עצמו שינה משהו
+    if (u.role !== "state" && !u.hq) return view(this.world, u, this.memo);
+    const old = this.wide.get(u.id);
+    if (old && (old.seq === this.seq || Date.now() - old.at < 5000)) return old.w;
+    const w = view(this.world, u);
+    this.wide.set(u.id, { at: Date.now(), seq: this.seq, w });
+    return w;
   }
   async seen(u: User, what: string) {
     await this.db.query("insert into reads (actor, what) values ($1, $2)", [u.id, what]);
@@ -140,7 +204,8 @@ export class Service {
   /** דוחות: ניהול במטה מקבל הכול, חוקר מקבל רק מדידה, רכז רק את השכונות שלו */
   report(u: User, id: string, month: number): string | null {
     const r = REPORTS.find((x) => x.id === id);
-    if (!r || (id === "research" ? !u.research : u.role !== "ops") || (["payments", "log"].includes(id) && !u.hq)) return null;
+    if (!r || (id === "research" ? !u.research : u.role !== "ops") || (id === "log" && !u.hq) || (id === "payments" && !u.hq && !u.fin)) return null;
+    if ((u.fin || u.prof || u.admin) && !u.hq && !u.nbs?.length && id !== "payments" && id !== "research") return null;
     const w = id === "research" || u.hq ? this.world : view(this.world, u);
     return csv(r.rows(w, { month: monthStart(month), anon: (x) => createHmac("sha256", this.opt.secret).update(x).digest("base64url").slice(0, 14) }));
   }
@@ -155,10 +220,14 @@ export class Service {
     await this.load("events");
   }
 }
+const SCOPE = ["comp", "prov", "pid", "nbs", "hq", "research", "fin", "prof", "admin"];
+const POLICY_ID = "00000000-0000-4000-8000-000000000001";
 /** מזהה קבוע ליום, כדי ששני עותקים של השרת לא יקדמו את השעון פעמיים */
 const dayId = (d: number) => `00000000-0000-4000-8000-${String(1e6 + d).padStart(12, "0")}`;
 export const DEMO_USERS: (User & { scope?: never })[] = [
-  { id: "ops", name: "ניהול ותפעול", role: "ops", hq: true, research: true },
+  { id: "ops", name: "ניהול ותפעול", role: "ops", hq: true, research: true, admin: true },
+  { id: "fin", name: "בקרה כספית", role: "ops", fin: true },
+  { id: "prof", name: "הגורם המקצועי", role: "ops", prof: true },
   { id: "ops-pz", name: "רכזת פסגת זאב", role: "ops", nbs: ["pz"] },
   { id: "ronit", name: "רונית", role: "companion", comp: "pz-c0" },
   { id: "ilana", name: "אילנה", role: "companion", comp: "pz-c1" },

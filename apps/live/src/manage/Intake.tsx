@@ -61,9 +61,11 @@ function Upload({ w, nb: from, close }: { w: World; nb?: string; close: () => vo
   const ref = useRef<HTMLInputElement>(null);
   const res: Checked | null = useCalc((x) => (text ? checkFile(x, text) : null), [text]);
   const ok = res?.lines.filter((l) => l.ok) ?? [];
-  const bad = res?.lines.filter((l) => !l.ok) ?? [];
+  const bad = res?.lines.filter((l) => !l.ok && !l.upd) ?? [];
+  const upd = res?.lines.flatMap((l) => (l.upd ? [l.upd] : [])) ?? [];
+  const stop = upd.filter((u) => u.level > 3).length;
   return (
-    <Sheet title="קליטת זכאים" onClose={close} foot={res && !res.missing.length ? <><Btn v="main" big disabled={!ok.length || !nb} onClick={() => { act({ t: "import", nb, file: name, rows: ok.map((l) => l.ok!), bad: bad.length }); close(); }}>{ok.length ? `לקלוט ${ok.length} אנשים` : "אין שורות תקינות"}</Btn>{bad.length > 0 && <Save name="לתיקון" make={() => csv([[...res.head, "מה לתקן"], ...bad.map((l) => [...l.raw, l.errs.join(". ")])])}>{bad.length} לתיקון</Save>}</> : undefined}>
+    <Sheet title="קליטת זכאים" onClose={close} foot={res && !res.missing.length ? <><Btn v="main" big disabled={(!ok.length && !upd.length) || !nb} onClick={() => { act({ t: "import", nb, file: name, rows: ok.map((l) => l.ok!), bad: bad.length, ...(upd.length ? { upd } : {}) }); close(); }}>{ok.length ? `לקלוט ${ok.length} אנשים` : upd.length ? "לעדכן זכאות" : "אין שורות תקינות"}</Btn>{bad.length > 0 && <Save name="לתיקון" make={() => csv([[...res.head, "מה לתקן"], ...bad.map((l) => [...l.raw, l.errs.join(". ")])])}>{bad.length} לתיקון</Save>}</> : undefined}>
       <div className="col" style={{ gap: 16 }}>
         <label className="col" style={{ gap: 6 }}><b>לאיזו שכונה</b><select value={nb} onChange={(e) => setNb(e.target.value)}>{w.nbs.map((n) => <option key={n.id} value={n.id}>{n.name}{n.setup ? ", בהקמה" : ""}</option>)}</select></label>
         <input ref={ref} type="file" accept=".csv,.txt,.tsv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => { setText(t); setName(f.name); }); e.target.value = ""; }} />
@@ -73,7 +75,8 @@ function Upload({ w, nb: from, close }: { w: World; nb?: string; close: () => vo
         {res && res.missing.length > 0 && <p role="alert"><Tag tone="red">חסרות עמודות</Tag> {res.missing.join(", ")}</p>}
         {res && !res.missing.length && (
           <div role="status" className="col">
-            <p className="row wrap"><Icon n="FileCheck" /><b>{name}</b><Tag tone="green">{ok.length} תקינות</Tag>{bad.length > 0 && <Tag tone="red">{bad.length} לתיקון</Tag>}</p>
+            <p className="row wrap"><Icon n="FileCheck" /><b>{name}</b><Tag tone="green">{ok.length} תקינות</Tag>{bad.length > 0 && <Tag tone="red">{bad.length} לתיקון</Tag>}{upd.length > 0 && <Tag tone="blue">{upd.length} שינויי רמה</Tag>}</p>
+            {stop > 0 && <p>{stop === 1 ? "אדם אחד עבר" : `${stop} אנשים עברו`} לרמה 4 ומעלה, ויוצאים מהתוכנית. המלווה מקבלת על כך רישום.</p>}
             {bad.length > 0 && <table className="tb"><thead><tr><th>שורה</th><th>מזהה</th><th>מה לתקן</th></tr></thead><tbody>{bad.slice(0, 20).map((l) => <tr key={l.n}><td className="num">{l.n}</td><td className="num">{l.raw[0]}</td><td>{l.errs.join(". ")}</td></tr>)}</tbody></table>}
           </div>
         )}

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { full, live, recorded, tpl } from "../engine/core";
+import { reqs, sugs } from "../engine/policy";
 import { jobs, payBlock, payments, roster, team, type Job, type PayRow } from "../engine/ops";
 import { REPORTS, CODEBOOK, csv } from "../engine/reports";
 import type { World } from "../engine/types";
@@ -13,19 +14,34 @@ import { Shell } from "../ui/Shell";
 import { Intake } from "./Intake";
 import { Launch } from "./Launch";
 import { Services } from "./Services";
+import { Asks } from "./Asks";
 import { Team } from "./Team";
+import { Users } from "./Users";
+import { net } from "../link";
+
+const TABS = ["today", "asks", "intake", "team", "services", "pay", "launch", "reports", "users"];
+/** מה פתוח למי שמחובר. בהדגמה הכול פתוח, חוץ מניהול המשתמשים שקיים רק בשרת */
+function tabs(): string[] {
+  const m = net.me;
+  if (!m) return TABS.slice(0, -1);
+  const one = !m.hq && !m.nbs?.length && (m.fin || m.prof || m.admin);
+  return TABS.filter((t) => (t === "users" ? m.admin : !one || (m.fin && t === "pay") || (m.prof && t === "asks")));
+}
 
 /** ניהול ותפעול: מה דורש טיפול היום, ומי עושה אותו */
 export function Manage({ view }: { view: string }) {
   const w = useWorld();
-  const [v, sub] = view.split("_") as [string, string | undefined];
+  const [v0, sub] = view.split("_") as [string, string | undefined];
+  const mine = tabs();
+  const v = mine.includes(v0) ? v0 : mine[0]!;
   const nb = sub && w.nbs.some((n) => n.id === sub) ? sub : undefined;
   const n = useCalc((x) => jobs(x).filter((j) => j.when === 0 && j.sent === undefined).length);
+  const k = useCalc((x) => reqs(x).length + sugs(x).length);
   return (
-    <Shell base="manage" cur={v || "today"} who={{ name: "ניהול ותפעול", role: "רכזי שכונות ומטה", first: "נ", last: "" }}
-      items={[["today", "היום", "ListChecks", n || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "דוחות", "FileDown"]]}
+    <Shell base="manage" cur={v} who={{ name: net.me?.name ?? "ניהול ותפעול", role: net.me ? "ניהול ותפעול" : "רכזי שכונות ומטה", first: "נ", last: "" }}
+      items={([["today", "היום", "ListChecks", n || undefined], ["asks", "בקשות", "Inbox", k || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "דוחות", "FileDown"], ["users", "משתמשים", "KeyRound"]] as [string, string, string, number?][]).filter((x) => mine.includes(x[0]))}
       foot="כל פעולה כאן נרשמת ביומן, עם שם ותאריך.">
-      {v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
+      {v === "users" ? <Users w={w} /> : v === "asks" ? <Asks w={w} nb={nb} /> : v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
     </Shell>
   );
 }
@@ -41,7 +57,7 @@ export function Pick({ w, base, nb, all = true, setup = false }: { w: World; bas
   );
 }
 
-const IC: Record<Job["kind"], string> = { gap: "ClipboardX", assign: "UserPlus", late: "Clock", load: "Users", doc: "FileWarning", empty: "Armchair", pay: "Receipt", setup: "Rocket", measure: "Ruler" };
+const IC: Record<Job["kind"], string> = { req: "Inbox", sug: "Lightbulb", price: "Tag", fund: "Wallet", back: "Undo2", gap: "ClipboardX", assign: "UserPlus", late: "Clock", load: "Users", doc: "FileWarning", empty: "Armchair", pay: "Receipt", setup: "Rocket", measure: "Ruler" };
 function Today({ w, nb }: { w: World; nb?: string }) {
   const js = useCalc((x) => jobs(x, nb), [nb]);
   const d = useCalc((x) => {
@@ -116,7 +132,8 @@ function Pay({ w }: { w: World }) {
   const rows = useCalc((x) => payments(x, m), [m]);
   const closed = monthEnd(m) <= w.day;
   const [o, setO] = useState<string | null>(null);
-  const wait = rows.filter((r) => !r.paid);
+  const wait = rows.filter((r) => !r.paid || r.paid.st === "failed");
+  const off = rows.reduce((a, r) => a + r.relief, 0);
   const okNow = wait.filter((r) => !payBlock(r, closed));
   const tot = rows.reduce((a, r) => a + r.sum, 0);
   return (
@@ -126,7 +143,7 @@ function Pay({ w }: { w: World }) {
         <div className="chips" role="group" aria-label="חודש">{[prev, cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => setM(x)}>{monthName(x)}</button>)}</div>
       </div>
       <dl className="kp">
-        <div><dt>סך הכול</dt><dd className="num">{num(tot)} ₪<small>{rows.length} מפעילים</small></dd></div>
+        <div><dt>סך הכול</dt><dd className="num">{num(tot)} ₪<small>{off ? `${num(off)} ₪ מתוכם מתקציב הקהילה, על הנחות` : `${rows.length} מפעילים`}</small></dd></div>
         <div><dt>אושר</dt><dd className="num">{num(rows.reduce((a, r) => a + (r.paid?.sum ?? 0), 0))} ₪<small>{rows.length - wait.length} מפעילים</small></dd></div>
         <div><dt>חריגים</dt><dd className="num">{rows.reduce((a, r) => a + r.gaps, 0)}<small>מפגשים בלי דיווח</small></dd></div>
         <div><dt>עלות להגעה</dt><dd className="num">{num(tot / Math.max(1, rows.reduce((a, r) => a + r.came, 0)))} ₪<small>ממוצע לכל השירותים</small></dd></div>
@@ -135,18 +152,24 @@ function Pay({ w }: { w: World }) {
       <div className="card xs"><table className="tb"><thead><tr><th>מפעיל</th><th>מפגשים</th><th>הגעות</th><th className="hide-m">אי הגעות</th><th>סכום</th><th>מצב</th></tr></thead><tbody>
         {rows.map((r) => <PayLine key={r.prov} w={w} r={r} closed={closed} open={o === r.prov} toggle={() => setO(o === r.prov ? null : r.prov)} />)}
       </tbody></table></div>
-      <div className="row wrap"><Save name={`תשלומים-${monthName(m)}`} make={() => csv(REPORTS.find((r) => r.id === "payments")!.rows(w, { month: m }))}>קובץ לחשבות</Save><span className="sm mut">אישור כאן אומר שהסכום נבדק. העברת הכסף נשארת במערכת הכספים.</span></div>
+      <div className="row wrap"><Save name={`תשלומים-${monthName(m)}`} make={() => csv(REPORTS.find((r) => r.id === "payments")!.rows(w, { month: m }))}>קובץ לחשבות</Save><span className="sm mut">אישור כאן אומר שהסכום נבדק. הכסף עובר במערכת הכספים, ואחרי ההעברה רושמים כאן את האסמכתה.</span></div>
     </div>
   );
 }
 function PayLine({ w, r, closed, open, toggle }: { w: World; r: PayRow; closed: boolean; open: boolean; toggle: () => void }) {
   const b = payBlock(r, closed);
   const gap = r.lines.find((l) => l.gaps);
+  const [ref, setRef] = useState("");
+  const back = r.paid?.st === "failed";
   return (
     <>
       <tr><td><button type="button" className="lnk" aria-expanded={open} onClick={toggle}>{r.prov}</button></td><td className="num">{num(r.sessions)}</td><td className="num">{num(r.came)}</td><td className="num hide-m">{num(r.missed)}</td><td className="num"><b>{num(r.sum)}</b></td>
-        <td>{r.paid ? <Tag tone="green">אושר {dm(r.paid.day)}</Tag> : b ? <Tag tone={closed ? "red" : ""}>{b}</Tag> : <Btn onClick={() => act({ t: "pay", month: r.month, prov: r.prov, sum: r.sum })}>לאשר</Btn>}</td></tr>
-      {open && <tr className="sub"><td colSpan={6}><table className="tb"><tbody>{r.lines.map((l) => <tr key={l.s.id}><td>{tpl(l.s).name}, {w.nbs.find((n) => n.id === l.s.nb)!.name}</td><td className="num">{l.sessions} מפגשים</td><td className="num">{num(l.came)} הגעות</td><td className="num">{num(l.sum)} ₪</td><td>{l.gaps ? <Tag tone="red">{l.gaps} בלי דיווח</Tag> : ""}</td></tr>)}</tbody></table>{gap && closed && !r.paid && <FixGap w={w} svc={gap.s.id} month={r.month} />}</td></tr>}
+        <td>{r.paid && !back ? <Tag tone={r.paid.st === "paid" ? "green" : "blue"}>{r.paid.st === "paid" ? "שולם" : `אושר ${dm(r.paid.day)}`}</Tag> : b ? <Tag tone={closed ? "red" : ""}>{b}</Tag> : <Btn onClick={() => act({ t: "pay", month: r.month, prov: r.prov, sum: r.sum })}>{back ? "לאשר שוב" : "לאשר"}</Btn>}</td></tr>
+      {open && <tr className="sub"><td colSpan={6}><table className="tb"><tbody>{r.lines.map((l) => <tr key={l.s.id}><td>{tpl(l.s).name}, {w.nbs.find((n) => n.id === l.s.nb)!.name}</td><td className="num">{l.sessions} מפגשים</td><td className="num">{num(l.came)} הגעות</td><td className="num">{num(l.sum)} ₪</td><td>{l.gaps ? <Tag tone="red">{l.gaps} בלי דיווח</Tag> : ""}</td></tr>)}</tbody></table>{gap && closed && (!r.paid || back) && <FixGap w={w} svc={gap.s.id} month={r.month} />}
+        {r.relief > 0 && <p style={{ padding: "10px 12px 0" }}>{num(r.relief)} ₪ מתוך הסכום הם הנחות, מתקציב הקהילה.</p>}
+        {back && <p style={{ padding: "10px 12px 0" }}><Tag tone="red">חזר</Tag> {r.paid!.ref}</p>}
+        {r.paid?.st === "paid" && <p style={{ padding: "10px 12px 0" }}>אסמכתה {r.paid.ref}</p>}
+        {r.paid && !r.paid.st && <div className="row wrap" style={{ padding: "10px 12px 0" }}><label className="row"><span>תשובת הכספים</span><input type="text" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="אסמכתה, או סיבת ההחזרה" /></label><Btn v="main" disabled={!ref.trim()} onClick={() => act({ t: "payref", month: r.month, prov: r.prov, ok: true, ref })}>שולם</Btn><Btn disabled={!ref.trim()} onClick={() => act({ t: "payref", month: r.month, prov: r.prov, ok: false, ref })}>חזר</Btn></div>}</td></tr>}
     </>
   );
 }

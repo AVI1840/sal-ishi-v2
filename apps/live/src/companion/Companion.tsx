@@ -12,6 +12,7 @@ import { go } from "../nav";
 import { Avatar, Btn, CatTag, Empty, Icon, Sheet, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 import { Case } from "./Case";
+import { Suggest } from "./Track";
 
 const DAILY = 8;
 export function Companion({ view }: { view: string }) {
@@ -38,11 +39,11 @@ function Today({ w, q, id }: { w: World; q: Item[]; id?: string }) {
   const done = w.people.filter((p) => compNow(w, p) === myComp() && p.handled === w.day);
   const tried = w.people.filter((p) => compNow(w, p) === myComp() && p.snooze !== undefined && p.snooze > w.day && p.handled !== w.day);
   const wide = typeof innerWidth === "number" && innerWidth > 1000;
-  const sel = id ?? (wide ? first[0]?.p.id : undefined);
+  const sel = w.people.some((p) => p.id === id) ? id : wide ? first[0]?.p.id : undefined;
   const late = q.filter((i) => i.due < w.day).length;
   const next = q.find((i) => i.p.id !== sel);
   return (
-    <div className={`split${id ? " has" : ""}`}>
+    <div className={`split${id && sel ? " has" : ""}`}>
       <section className="q" aria-label="הפניות של היום" tabIndex={0}>
         <div className="hd">
           <h1>{q.length ? `${first.length} שיחות להיום` : "אין פניות פתוחות"}</h1>
@@ -88,7 +89,7 @@ function People({ w, id }: { w: World; id?: string }) {
   const [t, setT] = useState("");
   const [f, setF] = useState<F>("all");
   const rows = useCalc((x) => x.people.filter((p) => compNow(x, p) === myComp()).map((p) => ({ p, it: flag(x, p), u: util30(x, p), last: lastCame(p), wa: wallet(x, p), n: p.enr.filter((e) => e.status === "active").length })).sort((a, b) => a.p.first.localeCompare(b.p.first, "he")));
-  if (id) return <section className="case" tabIndex={0} aria-label="התיק"><Case key={id} w={w} pid={id} back={() => go("companion-people")} /></section>;
+  if (id && w.people.some((p) => p.id === id)) return <section className="case" tabIndex={0} aria-label="התיק"><Case key={id} w={w} pid={id} back={() => go("companion-people")} /></section>;
   const xs = rows.filter((r) => (!t || full(r.p).includes(t.trim())) && (f === "all" || (f === "flag" && r.it) || (f === "low" && r.u < w.rules.redFlag && w.day - r.p.joined > 35) || (f === "none" && !r.n) || (f === "phone" && r.p.channel === "phone")));
   const fs: [F, string][] = [["all", "כולם"], ["flag", "עם פנייה פתוחה"], ["low", `מימוש מתחת ל-${pct(w.rules.redFlag)}`], ["none", "בלי שירות פעיל"], ["phone", "בלי אפליקציה"]];
   return (
@@ -125,13 +126,16 @@ function People({ w, id }: { w: World; id?: string }) {
 function Services({ w }: { w: World }) {
   const [sel, setSel] = useState<string | null>(null);
   const [free, setFree] = useState(false);
+  const [sug, setSug] = useState(false);
+  const home = w.nbs.find((n) => n.id === w.comps.find((c) => c.id === myComp())?.nb);
   const xs = w.services.filter((s) => s.nb === w.comps.find((c) => c.id === myComp())?.nb && s.status !== "closed" && tpl(s).kind !== "product");
   const wait = (id: string) => w.people.reduce((a, p) => a + p.enr.filter((e) => e.svc === id && e.status === "wait").length, 0);
   return (
     <div className="page">
-      <div className="row sp wrap"><div><h1>שירותים בפסגת זאב</h1><p className="mut">מקום פנוי הוא הזדמנות. לחיצה על שירות מראה למי מהאנשים שלך הוא מתאים.</p></div>
-        <button type="button" className="chip" aria-pressed={free} onClick={() => setFree(!free)}>רק עם מקום פנוי</button></div>
-      {CAT_IDS.filter((c) => c !== "prevention_products").map((c) => {
+      <div className="row sp wrap"><div><h1>שירותים ב{home?.name ?? "שכונה"}</h1><p className="mut">מקום פנוי הוא הזדמנות. לחיצה על שירות מראה למי מהאנשים שלך הוא מתאים.</p></div>
+        <div className="row wrap"><button type="button" className="chip" aria-pressed={free} onClick={() => setFree(!free)}>רק עם מקום פנוי</button><Btn icon="Lightbulb" onClick={() => setSug(true)}>להציע ספק או יוזמה</Btn></div></div>
+      {sug && <Suggest w={w} nb={home?.id ?? ""} close={() => setSug(false)} />}
+      {[...CAT_IDS.filter((c) => c !== "prevention_products"), "qol" as const].map((c) => {
         const ys = xs.filter((s) => tpl(s).cat === c && (!free || (s.taken < capOf(s) && runs(w, s))));
         return ys.length ? (
           <section key={c} className="col">

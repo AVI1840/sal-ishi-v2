@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { active, person, svcOf, tpl, trailing } from "./engine/core";
-import type { Action, World } from "./engine/types";
+import type { Action, Person, World } from "./engine/types";
 import { date, DOW, DOWS, dm, MONTHS, num, wd } from "./engine/util";
 import { go, useHash } from "./nav";
 import { act, emit, history, isShared, reset, undo, useCalc, useWorld } from "./store";
-import { enter, leave, net, REMOTE, users } from "./link";
+import { enter, leave, net, REMOTE, users, ways } from "./link";
 import { myPid } from "./me";
 import { Citizen } from "./citizen/Citizen";
 import { Companion } from "./companion/Companion";
@@ -92,16 +92,19 @@ function Online({ w, view, role }: { w: World; view: string; role: string }) {
 }
 function Login() {
   const [xs, setXs] = useState<{ id: string; name: string; role: string }[]>([]);
-  useEffect(() => { void users().then(setXs).catch(() => {}); }, []);
+  const [way, setWay] = useState({ dev: false, sso: false });
+  useEffect(() => { void ways().then((x) => { setWay(x); if (x.dev) void users().then(setXs); }).catch(() => {}); }, []);
   return (
     <main className="gate"><div className="in"><div><h1>הסל האישי</h1><p>{xs.length ? "כניסה לסביבת הבדיקה" : "הכניסה דרך ההזדהות הארגונית"}</p></div>
+      {location.search === "?in=no" && <p role="alert">ההזדהות הצליחה, אבל אין לך הרשאה למערכת. מנהל המשתמשים יכול לפתוח אותה.</p>}
+      {way.sso && <div><a className="btn main big" href="/api/sso">כניסה</a></div>}
       <ul className="enter">{xs.map((u) => <li key={u.id}><button type="button" onClick={() => void enter(u.id, emit)}><span className="t"><b>{u.name}</b><span>{HELP[u.role as keyof typeof HELP].name}</span></span><Icon n="ChevronLeft" /></button></li>)}</ul></div></main>
   );
 }
 function said(a?: Action): string {
   if (!a) return "";
   if (a.t === "tick") return a.days === 1 ? "עבר יום" : "עבר שבוע";
-  const m: Partial<Record<Action["t"], string>> = { enroll: "ההרשמה נשמרה", leave: "היציאה נשמרה", cancel: "הביטול נשמר", answer: "התשובה נשמרה", callback: "בקשת השיחה נשלחה", goals: "העדכון נשמר", family: "ההרשאה עודכנה", noanswer: "הניסיון נרשם", talk: "השיחה נשמרה", dismiss: "ההמלצה ירדה", guide: "המסלול המודרך", asked: "הבקשה נספרה", propose: "ההצעה נשלחה", roll: "הנוכחות נשלחה", decide: "ההחלטה נרשמה", rules: "הכללים עודכנו", hospital: "העדכון נשמר", import: "הקובץ נקלט", assign: "השיבוץ נשמר", compadd: "המלווה נוספה", away: "ההחלפה הופעלה", back: "חזרה לעבודה", prov: "המפעיל נוסף", provdoc: "המסמך עודכן", svcadd: "הקבוצה נוספה", svcset: "הקבוצה עודכנה", nag: "התזכורת נשלחה", pay: "התשלום אושר", nbadd: "ההקמה נפתחה", nbcheck: "התנאי עודכן", nbopen: "השכונה נפתחה", welcome: "ההיכרות נשמרה", measure: "המדידה נשמרה" };
+  const m: Partial<Record<Action["t"], string>> = { enroll: "ההרשמה נשמרה", leave: "היציאה נשמרה", cancel: "הביטול נשמר", answer: "התשובה נשמרה", callback: "בקשת השיחה נשלחה", goals: "העדכון נשמר", family: "ההרשאה עודכנה", noanswer: "הניסיון נרשם", talk: "השיחה נשמרה", dismiss: "ההמלצה ירדה", guide: "המסלול המודרך", asked: "הבקשה נספרה", propose: "ההצעה נשלחה", roll: "הנוכחות נשלחה", decide: "ההחלטה נרשמה", rules: "הכללים עודכנו", hospital: "העדכון נשמר", import: "הקובץ נקלט", assign: "השיבוץ נשמר", compadd: "המלווה נוספה", away: "ההחלפה הופעלה", back: "חזרה לעבודה", prov: "המפעיל נוסף", provdoc: "המסמך עודכן", svcadd: "הקבוצה נוספה", svcset: "הקבוצה עודכנה", nag: "התזכורת נשלחה", pay: "התשלום אושר", nbadd: "ההקמה נפתחה", nbcheck: "התנאי עודכן", nbopen: "השכונה נפתחה", welcome: "ההיכרות נשמרה", measure: "המדידה נשמרה", review: "הבחינה נשמרה", track: "המסלול עודכן", exit: "היציאה מהתוכנית נרשמה", disc: "ההנחה נרשמה", appeal: "הערר נשלח", meal: "הארוחות אושרו", contrib: "הנקודות נוספו", suggest: "ההצעה נשלחה", reqset: "ההחלטה נרשמה", sugset: "ההחלטה נרשמה", comm: "ההוצאה נרשמה", compend: "הסיום נרשם", payref: "האסמכתה נרשמה" };
   return m[a.t] ?? "נשמר";
 }
 function News({ w, days }: { w: World; days: number }) {
@@ -118,12 +121,12 @@ function News({ w, days }: { w: World; days: number }) {
 }
 
 function steps(w: World) {
-  const h = person(w, HAIM);
+  const h = person(w, HAIM) as Person | undefined;
   const xs = history();
   const told = xs.findIndex((a) => (a.t === "goals" && a.pid === HAIM && a.role === "citizen") || (a.t === "callback" && a.pid === HAIM));
   const talk = xs.findIndex((a) => a.t === "talk" && a.pid === HAIM && a.fixes.length > 0);
   const ok = xs.findIndex((a, i) => (a.t === "answer" && a.pid === HAIM && a.yes) || (i === talk && a.t === "talk" && a.consent === "voice"));
-  const came = talk >= 0 && active(h).some((e) => e.start > 0 && trailing(e) === 0 && e.att.some((a) => a[1] === "came"));
+  const came = talk >= 0 && !!h && active(h).some((e) => e.start > 0 && trailing(e) === 0 && e.att.some((a) => a[1] === "came"));
   const dec = xs.some((a) => a.t === "decide" && a.choice !== "later");
   return [
     ["חיים מספר מה מקשה", "הוא הפסיק להגיע להתעמלות. בטלפון שלו: לספר מה קרה.", told >= 0, "citizen"],

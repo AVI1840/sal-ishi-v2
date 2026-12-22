@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { full, pts, recorded, runs, tpl } from "../engine/core";
+import { full, priceOf, recorded, runs, tpl } from "../engine/core";
+import { provPay } from "../engine/ops";
 import { myNb, myProv } from "../me";
 import type { Service, World } from "../engine/types";
-import { DOW, date, MONTHS, monthStart, num, rel, wd } from "../engine/util";
+import { DOW, date, dm, monthName, monthStart, MONTHS, num, rel, wd } from "../engine/util";
 import { act, useCalc, useWorld } from "../store";
 import { Btn, Empty, Icon, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
@@ -60,21 +61,19 @@ function Roll({ w, s }: { w: World; s: Service }) {
   );
 }
 function Pay({ w, me }: { w: World; me: string }) {
-  const rows = useCalc((x) => {
-    const a = monthStart(x.day);
-    return x.services.filter((s) => myNb(s.nb) && s.provider === me).map((s) => {
-      let c = 0, m = 0, sum = 0;
-      for (const p of x.people) for (const e of p.enr) if (e.svc === s.id) { for (const [d, k] of e.att) if (d >= a) { if (k === "came") c++; else if (k === "missed") m++; } }
-      for (const p of x.people) for (const l of p.led) if (l[0] >= a) { const e = p.enr.find((y) => y.id === l[2]); if (e?.svc === s.id) sum += l[1]; }
-      return { s, c, m, sum };
-    });
-  }, [me]);
+  const cur = monthStart(w.day);
+  const prev = monthStart(cur - 1);
+  const [m, setM] = useState(cur);
+  const r0 = useCalc((x) => provPay(x, me, m), [me, m]);
+  const rows = r0.lines.flatMap((l) => { const s = w.services.find((x) => x.id === l.id); return s && myNb(s.nb) ? [{ s, c: l.came, m: l.missed, sum: l.sum }] : []; });
   const tot = rows.reduce((a, r) => a + r.sum, 0);
+  const pd = r0.paid;
+  const st = pd ? (pd.st === "paid" ? `שולם, אסמכתה ${pd.ref}` : pd.st === "failed" ? "ההעברה חזרה, בטיפול הרכז" : `אושר ב-${dm(pd.day)}, בדרך לתשלום`) : m === cur ? "החודש עוד פתוח" : r0.gaps ? `מעוכב: חסר דיווח על ${r0.gaps === 1 ? "מפגש אחד" : `${r0.gaps} מפגשים`}` : "מחכה לאישור הרכז";
   return (
     <>
-      <div><h1>{num(tot)} ₪ עד היום ב{MONTHS[date(w.day).getUTCMonth()]}</h1><p className="mut">תשלום לפי נוכחות שדווחה, בלי חשבונית לכל אדם.</p></div>
-      <div className="card xs"><table className="tb"><thead><tr><th>שירות</th><th>הגעות</th><th>אי הגעות</th><th>לאדם</th><th>סכום</th></tr></thead><tbody>
-        {rows.map((r) => <tr key={r.s.id}><td><b>{tpl(r.s).name}</b><div className="sm mut">{r.s.hour ? `${r.s.days.map((d) => DOW[d]).join(", ")} ${r.s.hour}` : "ביקור אחד"}</div></td><td className="num">{num(r.c)}</td><td className="num">{num(r.m)}</td><td className="num">{pts(tpl(r.s))}</td><td className="num"><b>{num(r.sum)}</b></td></tr>)}
+      <div className="row sp wrap"><div><h1>{num(tot)} ₪ {m === cur ? "עד היום ב" : "ב"}{MONTHS[date(m).getUTCMonth()]}</h1><p className="mut">{st}. התשלום לפי נוכחות שדווחה, במחיר המלא.</p></div><div className="chips" role="group" aria-label="חודש">{[prev, cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => setM(x)}>{monthName(x)}</button>)}</div></div>
+      <div className="card xs"><table className="tb"><thead><tr><th>שירות</th><th>הגעות</th><th>אי הגעות</th><th>מחיר</th><th>סכום</th></tr></thead><tbody>
+        {rows.map((r) => <tr key={r.s.id}><td><b>{tpl(r.s).name}</b><div className="sm mut">{r.s.hour ? `${r.s.days.map((d) => DOW[d]).join(", ")} ${r.s.hour}` : "ביקור אחד"}</div></td><td className="num">{num(r.c)}</td><td className="num">{num(r.m)}</td><td className="num">{priceOf(r.s)}</td><td className="num"><b>{num(r.sum)}</b></td></tr>)}
       </tbody></table></div>
     </>
   );

@@ -1,5 +1,5 @@
 // מנוע ההתאמה: חמש שכבות עם משקלות גלויים, סינון קשיח לפני הדירוג, וסיבה לכל המלצה.
-import { BARRIERS, GOALS, TPL } from "./data";
+import { BARRIERS, BASE, GOALS, TPL } from "./data";
 import { check, hits, runs, say, svcOf, tpl, type Block } from "./core";
 import type { BarrierId, Person, Service, World } from "./types";
 import { pct } from "./util";
@@ -104,7 +104,7 @@ export function ranked(w: World, p: Person, light = false): Match[] {
   return w.services
     .filter((s) => s.nb === p.nb && runs(w, s) && !have.has(s.tpl) && !p.dismissed[s.tpl])
     .map((s) => match(w, p, s, light))
-    .filter((m) => m.block?.code !== "move" && m.block?.code !== "same")
+    .filter((m) => m.block?.code !== "move" && m.block?.code !== "same" && m.block?.code !== "gate")
     .sort((a, b) => b.score - a.score);
 }
 /** ההמלצות: הכי מתאים, אחד מכל תחום, ורק מה שאפשר להירשם אליו (או להמתין). */
@@ -114,7 +114,7 @@ export function recommend(w: World, p: Person, n = 3): Match[] {
   const types = new Set<string>();
   for (const m of ranked(w, p)) {
     const t = tpl(m.s);
-    if (cats.has(t.cat) || types.has(t.key) || (m.block && m.block.code !== "full")) continue;
+    if (t.cat === "qol" || cats.has(t.cat) || types.has(t.key) || (m.block && m.block.code !== "full")) continue;
     cats.add(t.cat);
     types.add(t.key);
     out.push(m);
@@ -122,4 +122,4 @@ export function recommend(w: World, p: Person, n = 3): Match[] {
   }
   return out;
 }
-export const missingIn = (w: World, nb: string) => TPL.filter((t) => t.kind !== "product" && !w.services.some((s) => s.nb === nb && s.tpl === t.key));
+export const missingIn = (w: World, nb: string) => TPL.filter((t) => BASE(t) && t.kind !== "product" && !w.services.some((s) => s.nb === nb && s.tpl === t.key));

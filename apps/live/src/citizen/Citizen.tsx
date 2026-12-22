@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { active, check, costNow, extra, full, nextOf, open, person, perMonth, pts, recorded, say, sessions, svcOf, tpl, trailing, wallet } from "../engine/core";
+import { active, check, costNow, extraOf, full, nextOf, open, person, perMonth, ptsOf, recorded, say, sessions, svcOf, tpl, trailing, wallet } from "../engine/core";
 import { BARRIERS, BARRIER_IDS, GOALS, GOAL_IDS } from "../engine/data";
 import { match, ranked, recommend, type Match } from "../engine/match";
 import { lateFee } from "../engine/sim";
@@ -12,11 +12,15 @@ type Tab = "today" | "find" | "basket" | "me";
 type Open = { k: "svc"; id: string } | { k: "cancel"; eid: string; day: number } | { k: "leave"; eid: string } | { k: "why"; eid: string } | null;
 const times = (n: number) => ["", "פעם אחת", "פעמיים", "שלוש פעמים", "ארבע פעמים", "חמש פעמים"][n] ?? `${n} פעמים`;
 const daysText = (s: Service) => (s.hour ? `${s.days.length > 1 ? "ימי" : "יום"} ${s.days.map((d) => DOW[d]).join(" ו")}, ${s.hour}` : "ביקור אחד בבית");
-const compName = (w: World, p: Person) => w.comps.find((c) => c.id === p.comp)!.name;
+const THANKS = { led: "הובלת פעילות", org: "ארגנת מפגש", cook: "בישלת לחברים", vol: "עזרת לאחרים" };
+const compName = (w: World, p: Person) => w.comps.find((c) => c.id === p.comp)?.name ?? "המלווה";
 
 export function Citizen({ pid }: { pid: string }) {
   const w = useWorld();
-  const p = person(w, pid);
+  const p = person(w, pid) as Person | undefined;
+  return p ? <Home w={w} p={p} /> : <div className="cz"><div className="scroll"><div className="in"><section className="ask"><h1>ההשתתפות בתוכנית הסתיימה</h1><p>המידע שלך נשמר לפי הכללים ולא מוצג יותר לאיש בצוות. לשאלות אפשר לפנות לרכז השכונה.</p></section></div></div></div>;
+}
+function Home({ w, p }: P) {
   const [tab, setTab] = useState<Tab>("today");
   const [o, setO] = useState<Open>(null);
   const [z, setZ] = useState(1);
@@ -206,7 +210,7 @@ function Offer({ w, p, e, done }: P & { e: Enrollment; done: (t: string) => void
           {e.buddy && <li><Icon n="Users" /><span>{e.escort !== undefined ? `${e.buddy}: באה איתך` : `הולכים יחד: ${e.buddy}`}</span></li>}
           {e.reminder && <li><Icon n="Phone" /><span>נתקשר להזכיר בערב לפני</span></li>}
           <li><Icon n="Heart" /><span>{m.why}</span></li>
-          <li><Icon n="ShoppingBasket" /><span>{t.kind === "product" ? `${pts(t)} נקודות, פעם אחת` : `${perMonth(s)} נקודות בחודש`}{old ? `, במקום ${perMonth(svcOf(w, old.svc))}` : ""}</span></li>
+          <li><Icon n="ShoppingBasket" /><span>{t.kind === "product" ? `${ptsOf(s)} נקודות, פעם אחת` : `${perMonth(s)} נקודות בחודש`}{extraOf(p, s) > 0 ? `, ועוד ${extraOf(p, s)} ₪ ${t.kind === "product" ? "" : "לכל מפגש "}מכיסך` : ""}{old ? `, במקום ${perMonth(svcOf(w, old.svc))}` : ""}</span></li>
         </ul>
         <Btn v="ok" big wide icon="Check" onClick={() => ans(true)}>מתאים לי</Btn>
         <Btn big wide onClick={() => ans(false)}>לא מתאים לי</Btn>
@@ -304,10 +308,10 @@ function Detail({ w, p, s, free, close, done }: P & { s: Service; free: number; 
           {!alts.length && <li><Icon n="MapPin" /><span>{cur.place}{cur.walk ? `, ${cur.walk} דקות הליכה מהבית` : ""}</span></li>}
           <li><Icon n="Heart" /><span>{m.why}</span></li>
           <li><Icon n="ShoppingBasket" /><span>
-            {one ? <><b>{pts(t)} נקודות</b>, פעם אחת</> : <><b>{perMonth(cur)} נקודות בחודש</b>{now ? `. עד סוף החודש יירדו ${now}` : ""}</>}. פנויות לך {free}.
-            {extra(t) > 0 && ` בנוסף משלמים ${extra(t)} ₪ לכל מפגש.`}
+            {one ? <><b>{ptsOf(cur)} נקודות</b>, פעם אחת</> : <><b>{perMonth(cur)} נקודות בחודש</b>{now ? `. עד סוף החודש יירדו ${now}` : ""}</>}. פנויות לך {free}.
+            {extraOf(p, cur) > 0 && ` בנוסף משלמים ${extraOf(p, cur)} ₪${one ? "" : " לכל מפגש"}.`}{p.disc ? ` זה אחרי הנחה של ${p.disc.pct}%.` : ""}
           </span></li>
-          <li><Icon n="Undo2" /><span>{t.kind === "single" || t.kind === "home" ? "אפשר לבטל בלי לאבד נקודות עד 48 שעות לפני." : one ? "אפשר לבטל עד התקנה." : "אם לא מגיעים, לא יורדות נקודות."}</span></li>
+          <li><Icon n="Undo2" /><span>{t.kind === "single" || t.kind === "home" ? "אפשר לבטל בלי לאבד נקודות עד 48 שעות לפני." : one ? (t.cat === "qol" ? "אפשר לבטל עד המימוש." : "אפשר לבטל עד התקנה.") : "אם לא מגיעים, לא יורדות נקודות."}</span></li>
         </ul>
         {watch.length > 0 && !blk && (
           <div className="ask"><p><b>אמרת לנו: {watch.map((x) => BARRIERS[x].self).join(", ")}.</b> אפשר להירשם, ו{comp} תתקשר לפני המפגש הראשון כדי לעזור.</p></div>
@@ -353,10 +357,11 @@ function Cancel({ w, p, eid, day, close, done }: P & { eid: string; day: number;
   const s = svcOf(w, e.svc);
   const t = tpl(s);
   const late = lateFee(t.kind, day - w.day);
+  const n = ptsOf(s);
   return (
-    <Sheet title={`לא אגיע ${rel(day, w.day)}`} onClose={close} foot={<><Btn v="main" big wide onClick={() => { act({ t: "cancel", pid: p.id, eid, day, role: "citizen" }); done(`עדכנו את ${s.provider}. ${late ? `ירדו ${pts(t)} נקודות.` : `${pts(t)} נקודות חזרו לסל.`}`); }}>להודיע שלא אגיע</Btn><Btn big wide onClick={close}>בכל זאת אגיע</Btn></>}>
+    <Sheet title={`לא אגיע ${rel(day, w.day)}`} onClose={close} foot={<><Btn v="main" big wide onClick={() => { act({ t: "cancel", pid: p.id, eid, day, role: "citizen" }); done(`עדכנו את ${s.provider}. ${late ? `ירדו ${n} נקודות.` : `${n} נקודות חזרו לסל.`}`); }}>להודיע שלא אגיע</Btn><Btn big wide onClick={close}>בכל זאת אגיע</Btn></>}>
       <p><b>{t.name}</b>, {rel(day, w.day)} ב-{s.hour}.</p>
-      <p style={{ marginTop: 10 }}>{late ? `זה פחות מ-48 שעות לפני, ולכן ${pts(t)} הנקודות יירדו.` : `${pts(t)} הנקודות יחזרו לסל, והמקום שלך בקבוצה נשמר.`}</p>
+      <p style={{ marginTop: 10 }}>{late ? `זה פחות מ-48 שעות לפני, ולכן ${n} הנקודות יירדו.` : `${n} הנקודות יחזרו לסל, והמקום שלך בקבוצה נשמר.`}</p>
     </Sheet>
   );
 }
@@ -384,6 +389,7 @@ function Basket({ w, p, open: set }: P & { open: (o: Open) => void }) {
         <p><span className="n num">{wa.free}</span> נקודות פנויות מתוך {wa.total}</p>
         <Meter {...wa} />
         <p className="sm mut">השתמשת ב-{wa.used}. שמורות למפגשים עד סוף החודש: {wa.held}. ב-{dm(monthEnd(w.day))} הסל מתמלא מחדש.</p>
+        {(p.bonus ?? []).filter((b) => b[0] >= monthStart(w.day)).map((b, i) => <p key={i} className="row"><Icon n="HandHeart" /><span><b>{b[1]} נקודות נוספו.</b> תודה ש{THANKS[b[2]]}.</span></p>)}
       </section>
       <section>
         <h2>מה יש בסל</h2>
@@ -419,6 +425,8 @@ function Basket({ w, p, open: set }: P & { open: (o: Open) => void }) {
 }
 
 function Me({ w, p, z, setZ, done }: P & { z: number; setZ: (n: number) => void; done: (t: string) => void }) {
+  const [ap, setAp] = useState("");
+  const [told, setTold] = useState(false);
   const [gs, setGs] = useState(p.goals);
   const [bs, setBs] = useState<BarrierId[]>(open(p));
   const key = `${p.goals.join()}|${open(p).join()}`;
@@ -454,6 +462,13 @@ function Me({ w, p, z, setZ, done }: P & { z: number; setZ: (n: number) => void;
         <div className="row" role="group" aria-label="גודל האותיות">
           {[1, 1.15, 1.3].map((x, i) => <Btn key={x} className="grow" v={z === x ? "main" : "line"} aria-pressed={z === x} onClick={() => setZ(x)}><span style={{ fontSize: `${1 + i * 0.22}em` }}>א</span><span className="sr">{["רגיל", "גדול", "גדול מאוד"][i]}</span></Btn>)}
         </div>
+      </section>
+      <section className="col">
+        <h2>לא מסכימים עם החלטה?</h2>
+        {told ? <p role="status">הפנייה נשלחה לוועדה. התשובה תגיע {say(p, "אליך", "אלייך")} דרך {compName(w, p)}.</p> : <>
+          <label className="col" style={{ gap: 6 }}><span>אפשר לבקש שוועדת הסל תבדוק שוב, למשל אם לא אושרה הנחה או שירות.</span><textarea value={ap} onChange={(e) => setAp(e.target.value)} placeholder="מה ביקשת, ולמה זה חשוב" /></label>
+          <Btn big wide disabled={!ap.trim()} onClick={() => { act({ t: "appeal", pid: p.id, why: ap.trim(), role: "citizen" }); setTold(true); }}>לשלוח לוועדה</Btn>
+        </>}
       </section>
       <section>
         <h2>מי ראה ומה נרשם עליי</h2>
