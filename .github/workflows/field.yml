@@ -1,0 +1,33 @@
+name: Field checks
+
+# בדיקות לגרסת השטח, מול Postgres אמיתי. לא מפרסם דבר.
+on:
+  pull_request:
+    paths: ["apps/**", "packages/**", "scripts/frozen.*", "package.json", "package-lock.json", ".github/workflows/field.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  field:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: sal, POSTGRES_PASSWORD: sal, POSTGRES_DB: sal_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sal" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run frozen
+      - run: npm run typecheck:new
+      - run: npm run test:engine
+      - run: npm run test:sal
+      - run: npm run test:server
+        env: { TEST_DATABASE_URL: "postgres://sal:sal@localhost:5432/sal_test" }
+      - run: npm run build:sal
+      - run: npm run build:field-server

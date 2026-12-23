@@ -1,0 +1,14 @@
+{
+  "name": "@sal-ishi/engine",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "הכללים וההרשאות של הסל האישי. רצים בדפדפן ובשרת, בלי תלות באף אחד מהם",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}
