@@ -2,7 +2,7 @@
 // כל סוג פעולה חייב שורה כאן: סוג בלי בדיקה לא עובר typecheck.
 import { BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
 import type { User } from "./access";
-import { countBlock, happened, sameCount, session } from "./attendance";
+import { countBlock, happened, sameCount, session, guestBlock } from "./attendance";
 import { handled } from "./billing";
 import { payBlock, payments } from "./ops";
 import { monthEnd, monthStart } from "./util";
@@ -76,6 +76,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   fix: shape({ svc: id, day, rev: int(0, 100000), n: int(0, 2000), came: arr(id, 500), guests: int(0, 500), why: TEXT }),
   fixask: shape({ svc: id, day, n: int(0, 2000), came: arr(id, 500), guests: int(0, 500), why: TEXT }),
   fixset: shape({ id, ok: bool, why: TEXT }),
+  guest: shape({ svc: id, day, pid: id }),
   decide: shape({ key: str(200, 1), choice: str(80, 1) }),
   rules: shape({ rules: like(DEFAULT_RULES), label: str(200) }),
   view: shape({ pid: id }),
@@ -199,6 +200,7 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     if ((r?.rev ?? -1) !== x.rev) return "הנתונים השתנו מאז הבקשה. לדחות אותה ולבקש בקשה חדשה";
     return countBlock(w, svc(w, x.svc)!, x.day, x, r?.came);
   },
+  guest: (w, a) => meeting(w, a.svc, a.day) ?? guestBlock(w, svc(w, a.svc)!, a.day, who(w, a.pid)),
   enroll: (w, a) => fits(w, a.pid, a.svc, undefined, true),
   propose: (w, a) => (a.eid && !enrol(who(w, a.pid), a.eid) ? GONE : fits(w, a.pid, a.svc, a.eid)),
   swap: (w, a) => (enrol(who(w, a.pid), a.eid)?.status === "active" ? fits(w, a.pid, a.svc, a.eid) : "השירות שרוצים להחליף כבר לא בסל"),
@@ -353,6 +355,7 @@ export function said(a: Action): string {
     case "report": case "fix": return a.came.length === 1 ? "נשמר, אחד הגיע" : `נשמר, ${a.came.length} הגיעו`;
     case "fixask": return "הבקשה נשלחה לרכזת";
     case "fixset": return a.ok ? "התיקון אושר" : "הבקשה נדחתה";
+    case "guest": return "האורח שויך, וההגעה נרשמה";
     case "approve": return "אושר לתשלום";
     case "transfer": return a.ok ? "נרשם שהתשלום בוצע" : "נרשם שהתשלום חזר";
     default: return "נשמר";

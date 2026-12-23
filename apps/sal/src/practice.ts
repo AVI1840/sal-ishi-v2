@@ -49,7 +49,7 @@ const STAFF = Object.fromEntries(USERS.filter((u) => u.role !== "citizen").map((
 
 /** השמות מקליטת קבצים נשמרים בנפרד מהרישום, כמו בשרת */
 const names = new Map<string, Identity>();
-const book: Book = { who: (x) => names.get(x), record: (_, ids) => { for (const i of ids) if (!names.has(i.ext)) names.set(i.ext, i); } };
+const book: Book = { who: (x) => names.get(x), record: (_, ids) => { for (const i of ids) if (!names.has(i.ext)) names.set(i.ext, i); }, samplesOnly: true };
 /** זריקה: הביצוע נקטע, וצריך לבנות מחדש */
 const doIt = (w: World, u: User, a: Action) => step(w, u, a, book);
 
@@ -94,7 +94,8 @@ export function start() {
         saved.log.push({ u: me.id, a, v: ENGINE });
         write();
       }
-      answer(r.ok, r.say);
+      // צפייה בתיק נרשמת לבד, ולכן אין מה להודיע
+      if (!r.ok || a.t !== "view") answer(r.ok, r.say);
     } catch {
       build();
       answer(false, "הפעולה לא בוצעה. לנסות שוב");

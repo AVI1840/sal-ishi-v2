@@ -11,7 +11,7 @@ import { reasonOf } from "./reason";
 import { applyFit, NOPE, OVER, refuse } from "./fit";
 import type { Action, BarrierId, Enrollment, Fix, LogRow, Person, Role, Service, World, Pick } from "./types";
 import { NOW, type Ctx } from "./version";
-import { correct, record, session } from "./attendance";
+import { correct, record, session, guest } from "./attendance";
 import { settle } from "./billing";
 import { charge, help } from "./money";
 import { dm, DOW, hash, rel, wd } from "./util";
@@ -414,6 +414,12 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
       const before = session(w, a.svc, a.day)!.came.length;
       settle(w, a.svc, a.day, () => correct(w, a.svc, a.day, a, ctx.by, a.why));
       log(w, { role: "ops", who: "תיקון", kind: "act", text: `תיקון נוכחות: ${tpl(s).name}, ${dm(a.day)}. ${before} הגיעו, תוקן ל-${a.came.length}.` });
+      return;
+    }
+    case "guest": {
+      const s = svcOf(w, a.svc);
+      settle(w, a.svc, a.day, () => guest(w, a.svc, a.day, person(w, a.pid), ctx.by));
+      log(w, { role: "companion", who: "מלווה", pid: a.pid, kind: "act", text: `הגעה כאורח ל${tpl(s).short}, ${dm(a.day)}` });
       return;
     }
     case "fixask": {

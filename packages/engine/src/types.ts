@@ -545,6 +545,7 @@ export type Action =
   | { t: "fix"; svc: string; day: number; rev: number; n: number; came: string[]; guests: number; why: string }
   | { t: "fixask"; svc: string; day: number; n: number; came: string[]; guests: number; why: string }
   | { t: "fixset"; id: string; ok: boolean; why: string }
+  | { t: "guest"; svc: string; day: number; pid: string }
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }
   | { t: "view"; pid: string }

@@ -62,14 +62,14 @@ export function Detail({ w, p, s, rec, close, done }: S & { s: Service; rec?: bo
           <div className="col" role="radiogroup" aria-label={x("בחירת מועד")}>
             {[s, ...alts].map((v) => (
               <button type="button" key={v.id} role="radio" aria-checked={alt === v.id} className="opt" onClick={() => setAlt(v.id)}>
-                <i className="k">{alt === v.id && <Icon n="Check" s={14} />}</i><b>{daysText(x, v)}</b><span>{v.place}, {x("{n} דקות הליכה", { n: v.walk })}</span>
+                <i className="k">{alt === v.id && <Icon n="Check" s={14} />}</i><b>{daysText(x, v)}</b><span>{x(v.place)}, {x("{n} דקות הליכה", { n: v.walk })}</span>
               </button>
             ))}
           </div>
         )}
         <ul className="facts">
           {!alts.length && <li><Icon n="Clock" /><span>{daysText(x, cur)}</span></li>}
-          {!alts.length && <li><Icon n="MapPin" /><span>{cur.place}{cur.walk ? `, ${x("{n} דקות הליכה", { n: cur.walk })}` : ""}</span></li>}
+          {!alts.length && <li><Icon n="MapPin" /><span>{x(cur.place)}{cur.walk ? `, ${x("{n} דקות הליכה", { n: cur.walk })}` : ""}</span></li>}
           <li><Icon n="ShoppingBasket" /><span><b>{one ? x("{n} נקודות, פעם אחת", { n: ptsOf(cur) }) : x("{n} נקודות בחודש", { n: perMonth(cur) })}</b>. {one ? "" : `${x("עד סוף החודש: {n}", { n: now })}. `}{x("פנויות לך {n}.", { n: free })}</span></li>
           <li><Icon n="Wallet" /><span>{more > 0 ? <b>{one ? x("ועוד {n} ₪ מכיסך", { n: more }) : x("ועוד {n} ₪ מכיסך לכל מפגש", { n: more })}</b> : x("בלי תשלום מכיסך")}{p.disc && more > 0 ? `. ${x("אחרי הנחה של {n}%", { n: p.disc.pct })}` : ""}</span></li>
           <li><Icon n="Undo2" /><span>{t.kind === "single" || t.kind === "home" ? x("אפשר לבטל בלי לאבד נקודות עד 48 שעות לפני.") : one ? x("אפשר לבטל עד שזה מגיע אליך.") : x("אם לא מגיעים, לא יורדות נקודות.")}</span></li>

@@ -1,5 +1,5 @@
 // מי רואה מה ומי יכול לעשות מה. קובץ אחד, בלי תלות בשרת או במסך, כדי שאפשר יהיה לבדוק את כולו.
-import { away, enrolled } from "./attendance";
+import { away, enrolled, openGuests } from "./attendance";
 import { compNow, live, svcOf, trailing } from "./core";
 import { BARRIER_IDS, SMALL } from "./data";
 import { breadthOf, kpis, levels, routes, stages } from "./kpi";
@@ -65,6 +65,7 @@ export function may(w: World, u: User, a: Action): boolean {
       if (a.t === "leave" || a.t === "cancel") return p.enr.some((e) => e.id === a.eid);
       if (a.t === "swap") return p.enr.some((e) => e.id === a.eid) && nbOf(a.svc)?.nb === p.nb;
       if (a.t === "case") return a.nb === p.nb && (!a.svc || nbOf(a.svc)?.nb === p.nb);
+      if (a.t === "guest") return nbOf(a.svc)?.nb === p.nb;
       if (a.t === "talk") return a.fixes.every((f) => !("svc" in f) || nbOf(f.svc)?.nb === p.nb);
       return ["noanswer", "dismiss", "asked", "measure", "welcome", "limit", "prefs", "book", "view", "hospital", "review", "track", "stage", "spent", "exit", "disc", "appeal", "meal", "contrib"].includes(a.t);
     }
@@ -132,7 +133,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
       const ps = w.people.filter((p) => compNow(w, p) === me.id);
       const ids = new Set(ps.map((p) => p.id));
       const ss = w.services.filter((s) => s.nb === me.nb);
-      return { ...base, nbs: w.nbs.filter((n) => n.id === me.nb), comps: w.comps.filter((c) => c.nb === me.nb), services: ss, people: ps, ops: { ...base.ops, req: w.ops.req?.filter((x) => ids.has(x.pid)), sug: w.ops.sug?.filter((x) => x.nb === me.nb) }, log: w.log.filter((l) => l.pid && ids.has(l.pid)), agg: { kept: memo("kept", () => keptAll(w)) }, pals: memo(`pals|${ss[0]?.nb}|${ss.length}`, () => palsOf(w, ss)) };
+      return { ...base, nbs: w.nbs.filter((n) => n.id === me.nb), comps: w.comps.filter((c) => c.nb === me.nb), services: ss, people: ps, ops: { ...base.ops, req: w.ops.req?.filter((x) => ids.has(x.pid)), sug: w.ops.sug?.filter((x) => x.nb === me.nb) }, log: w.log.filter((l) => l.pid && ids.has(l.pid)), agg: { kept: memo("kept", () => keptAll(w)), "guests|": openGuests(w, new Set(ss.map((s) => s.id))) }, pals: memo(`pals|${ss[0]?.nb}|${ss.length}`, () => palsOf(w, ss)) };
     }
     case "provider": {
       const ss = w.services.filter((s) => s.provider === u.prov);

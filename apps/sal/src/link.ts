@@ -68,7 +68,7 @@ async function drain(changed: () => void) {
       const out = (await res.clone().json().catch(() => ({}))) as { say?: string };
       await json(res);
       queue.shift();
-      answer(true, out.say ?? "");
+      if (x.a.t !== "view") answer(true, out.say ?? "");
     } catch (e) {
       const st = (e as { status?: number }).status;
       if (st === 403 || st === 400 || st === 422) { queue.shift(); answer(false, (e as { say?: string }).say ?? "הפעולה לא בוצעה"); }

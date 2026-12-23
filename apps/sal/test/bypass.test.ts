@@ -34,6 +34,16 @@ const browser: Mode = {
   events: async () => logged(),
 };
 
+describe("הודעה אחרי פעולה", () => {
+  it("צפייה בתיק נרשמת ביומן בלי להקפיץ הודעה", () => {
+    P.enter("ronit");
+    const pid = net.world!.people[0]!.id;
+    const before = net.said;
+    act({ t: "view", pid });
+    expect([net.error, net.said]).toEqual(["", before]);
+  });
+});
+
 describe("ניסיונות עקיפה, בגרסת הדפדפן", () => {
   it("כולם נחסמים, עם אותן תשובות, בלי שנרשם דבר", async () => {
     const xs = await attempts(browser);

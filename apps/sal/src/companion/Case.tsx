@@ -61,12 +61,27 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
       )}
       {call && <Call w={w} p={p} it={it} close={() => setCall(false)} done={(t) => { setCall(false); setFin(t); document.querySelector(".case")?.scrollTo(0, 0); }} />}
       <Basket w={w} p={p} />
+      <Guest w={w} p={p} />
       <Recs w={w} p={p} />
       <Fold title="הליווי וההתקדמות" sum={`${CARE[careNow(p)].name}${stageOf(p) ? `, שלב ${stageOf(p)!.n}: ${STAGE[stageOf(p)!.n].name}` : ""}`} open={it?.r === "wake" || it?.r === "half" || it?.r === "regress" || it?.r === "stage"}><Journey w={w} p={p} /></Fold>
       <Fold title="מה השתנה" sum={p.meas.length > 1 ? `${p.meas.length} מדידות` : p.meas.length ? "נמדד בכניסה" : "עוד לא נמדד"} open={it?.r === "measure"}><Measures w={w} p={p} /></Fold>
       <Fold title="אישורים ובקשות" sum={(w.ops.req ?? []).some((r) => r.pid === p.id && r.st === "open") ? "יש בקשה פתוחה" : p.disc ? `הנחה של ${p.disc.pct}%` : "הנחה, ארוחות, תרומה, ערר"}><Track w={w} p={p} /></Fold>
       <Fold title="מה קרה עד היום" sum={`${came(p, monthStart(w.day), w.day + 1)} הגעות החודש`}><Life w={w} p={p} /></Fold></>}
     </div>
+  );
+}
+/** מפגשים שהגיעו אליהם אורחים. משייכים את האדם, ורק אז נרשמים הגעה וחיוב. המנוע בודק ומסביר */
+function Guest({ w, p }: { w: World; p: Person }) {
+  const slots = (w.agg?.["guests|"] ?? []) as { svc: string; day: number; left: number }[];
+  if (!slots.length) return null;
+  return (
+    <Fold title="אורח במפגש" sum={slots.length === 1 ? "מפגש אחד עם אורח שלא שויך" : `${slots.length} מפגשים עם אורחים שלא שויכו`}>
+      <ul className="pad sessions">{slots.map((x) => {
+        const s = w.services.find((y) => y.id === x.svc);
+        return s && <li key={x.svc + x.day}><span><b>{tpl(s).name}, {DOW[wd(x.day)]} {dm(x.day)}</b><br /><span className="sm mut">{x.left === 1 ? "אורח אחד" : `${x.left} אורחים`}</span></span>
+          <Btn onClick={() => act({ t: "guest", svc: x.svc, day: x.day, pid: p.id })}>זה היה {p.first}</Btn></li>;
+      })}</ul>
+    </Fold>
   );
 }
 /** חלק של התיק שנפתח לפי צורך. נפתח לבד כשהפנייה של היום עוסקת בו */

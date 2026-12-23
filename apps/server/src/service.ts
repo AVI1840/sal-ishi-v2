@@ -152,6 +152,7 @@ export class Service {
       let seq = 0;
       const book: Book<Promise<void>> = {
         practice: this.opt.demo,
+        samplesOnly: this.opt.demo,
         who: this.who,
         record: async (e, ids) => {
           for (const x of ids) {

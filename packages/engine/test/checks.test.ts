@@ -72,6 +72,7 @@ const SAMPLES: Record<Kind, Sample> = {
   fix: { u: "coord", a: { t: "fix", svc: "s1", day: DAY - 7, rev: 0, n: 2, came: ["e1", "e4"], guests: 0, why: "טעות" } },
   fixask: { u: "vendor", a: { t: "fixask", svc: "s1", day: DAY - 7, n: 0, came: [], guests: 0, why: "טעות" } },
   fixset: { u: "coord", a: { t: "fixset", id: "f1", ok: true, why: "" } },
+  guest: { u: "comp", a: { t: "guest", svc: "s1", day: DAY, pid: "p3" }, want: "rule" },
   approve: { u: "fin", a: { t: "approve", month: monthStart(DAY - 31), prov: "מפעיל א", sum: 0 }, want: "rule" },
   transfer: { u: "fin2", a: { t: "transfer", month: monthStart(DAY - 31), prov: "מפעיל א", ok: true, ref: "1" }, want: "rule" },
 };

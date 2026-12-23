@@ -1,4 +1,5 @@
 // השלב היחיד שבו פעולה נכנסת למערכת: צורה, הרשאה, תוכן, רישום, ביצוע ותשובה. הדפדפן והשרת קוראים לו, ולכן הכללים זהים.
+import { fromSample } from "./intake";
 import { may, split, type User } from "./access";
 import { clean, refuse, said } from "./checks";
 import type { Action, Role, World } from "./types";
@@ -28,6 +29,8 @@ export interface Book<R = void> {
   record: (e: Entry, ids: Identity[]) => R;
   /** נתוני תרגול: המטה רשאי לקדם יום */
   practice?: boolean;
+  /** נתוני תרגול: קולטים רק את קובץ הדוגמה */
+  samplesOnly?: boolean;
 }
 /** shape: הבקשה לא תקינה. denied: לא מותר לתפקיד. rule: המצב או התוכן לא מאפשרים */
 export type Why = "shape" | "denied" | "rule";
@@ -60,7 +63,7 @@ export function step(w: World, u: User, a: Action, book: Book<void | Promise<voi
   const x = clean(a);
   if (!x) return { ok: false, why: "shape", say: SAY.shape };
   if (!allowed(w, u, x, !!book.practice)) return { ok: false, why: "denied", say: SAY.denied };
-  const stop = refuse(w, x, u);
+  const stop = book.samplesOnly && x.t === "import" && !fromSample(x.nb, x.rows) ? "בנתוני תרגול קולטים רק את קובץ הדוגמה" : refuse(w, x, u);
   if (stop !== null) return { ok: false, why: "rule", say: stop };
   const { a: action, ids } = split(x);
   const entry: Entry = { actor: u.id, role: u.role, day: w.day, engine: ENGINE, rules: w.rules.version, action };

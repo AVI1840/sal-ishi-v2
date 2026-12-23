@@ -160,7 +160,7 @@ function Today({ w, p, open: set, go, done }: P & { open: Set; go: (t: Tab) => v
               <div className="when">{x("{d} ב-{h}", { d: x(rel(nx.d, w.day)), h: nx.s.hour })}</div>
               <div className="what">{x(tpl(nx.s).name)}</div>
             </div>
-            <div className="ln"><Icon n="MapPin" /><span>{nx.s.place}{nx.s.walk ? `, ${x("{n} דקות הליכה", { n: nx.s.walk })}` : ""}</span></div>
+            <div className="ln"><Icon n="MapPin" /><span>{x(nx.s.place)}{nx.s.walk ? `, ${x("{n} דקות הליכה", { n: nx.s.walk })}` : ""}</span></div>
             {nx.e.buddy && <div className="ln"><Icon n="Users" /><span>{x("הולכים יחד: {n}", { n: nx.e.buddy })}</span></div>}
             {nx.e.reminder && <div className="ln"><Icon n="Phone" /><span>{x("נתקשר להזכיר בערב לפני")}</span></div>}
             <Btn v="quiet" onClick={() => set({ k: "cancel", eid: nx.e.id, day: nx.d })}>{x("לא אוכל להגיע")}</Btn>
@@ -190,7 +190,7 @@ function Today({ w, p, open: set, go, done }: P & { open: Set; go: (t: Tab) => v
             {rest.slice(0, all ? 20 : 3).map((v) => (
               <li key={v.e.id + v.d}>
                 <span className="d">{v.d - w.day < 2 ? x(rel(v.d, w.day)) : x(DOW[wd(v.d)]!)}<small className="num">{v.s.hour}</small></span>
-                <span><b>{x(tpl(v.s).name)}</b><br /><span className="sm mut">{v.s.place}</span></span>
+                <span><b>{x(tpl(v.s).name)}</b><br /><span className="sm mut">{x(v.s.place)}</span></span>
                 <Btn v="quiet" onClick={() => set({ k: "cancel", eid: v.e.id, day: v.d })} aria-label={`${x("לא אגיע")}: ${x(tpl(v.s).name)}, ${x(rel(v.d, w.day))}`}>{x("לא אגיע")}</Btn>
               </li>
             ))}
@@ -235,7 +235,7 @@ function Offer({ w, p, e, open: set, done }: P & { e: Enrollment; open: Set; don
         <div><h2>{x(t.name)}</h2>{e.sel && <p className="whyl">{x.b(whyMine(e.sel, comp, "proposed"))}</p>}</div>
         <ul className="facts">
           <li><Icon n="Clock" /><span>{daysText(x, s)}{old ? `. ${x("במקום {s}", { s: x(tpl(svcOf(w, old.svc)).name) })}` : ""}</span></li>
-          <li><Icon n="MapPin" /><span>{s.place}{s.walk ? `, ${x("{n} דקות הליכה", { n: s.walk })}` : ""}</span></li>
+          <li><Icon n="MapPin" /><span>{x(s.place)}{s.walk ? `, ${x("{n} דקות הליכה", { n: s.walk })}` : ""}</span></li>
           {e.buddy && <li><Icon n="Users" /><span>{x("הולכים יחד: {n}", { n: e.buddy })}</span></li>}
           {e.reminder && <li><Icon n="Phone" /><span>{x("נתקשר להזכיר בערב לפני")}</span></li>}
           <li><Icon n="ShoppingBasket" /><span>{t.kind === "product" ? x("{n} נקודות, פעם אחת", { n: ptsOf(s) }) : x("{n} נקודות בחודש", { n: perMonth(s) })}{more > 0 ? `. ${x("ועוד {n} ₪ מכיסך", { n: more })}` : `. ${x("בלי תשלום מכיסך")}`}</span></li>

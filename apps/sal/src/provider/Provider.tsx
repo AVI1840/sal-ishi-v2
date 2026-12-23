@@ -85,7 +85,7 @@ function Roll({ w, s }: { w: World; s: Service }) {
     <section className="card pad col" ref={card}>
       <div className="row sp wrap"><div><h2>{tpl(s).name}, {s.hour}</h2><p className="mut">{w.nbs.length > 1 ? `${w.nbs.find((x) => x.id === s.nb)?.name}, ` : ""}{s.place}. {n} רשומים.</p></div>{r && <Tag tone="green">דווח</Tag>}</div>
       {!r ? <Attendance w={w} svc={s.id} day={w.day} mode="report" done={() => setSent(true)} /> : fix ? <Attendance key={r.rev} w={w} svc={s.id} day={w.day} mode="fix" done={() => { setFix(false); setSent(true); }} />
-        : <div className="row sp wrap"><p><b>נשמר: {r.came.length} הגיעו</b>{r.guests > 0 && `, ${r.guests} אורחים`}. מי שלא הגיע פעמיים ברצף עובר אוטומטית למלווה.</p><Btn icon="Pencil" onClick={() => setFix(true)}>לתקן</Btn></div>}
+        : <div className="row sp wrap"><p><b>נשמר: {r.came.length} הגיעו</b>{r.guests > 0 && (r.guests === 1 ? ", אורח אחד" : `, ${r.guests} אורחים`)}. מי שלא הגיע פעמיים ברצף עובר אוטומטית למלווה.</p><Btn icon="Pencil" onClick={() => setFix(true)}>לתקן</Btn></div>}
     </section>
   );
 }

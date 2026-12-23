@@ -114,3 +114,10 @@ export function sample(nb: string, k = 30): string {
   }
   return rows.join("\r\n");
 }
+
+/** כל השורות הן מקובץ הדוגמה של השכונה: אותו מזהה, אותו שם ואותו טלפון */
+export function fromSample(nb: string, rows: Intake[]): boolean {
+  const key = (ext: string, first: string, last: string, phone: string) => [ext, first, last, phone.replace(/[^\d]/g, "")].join("|");
+  const mine = new Set(parse(sample(nb)).slice(1).map((r) => key(r[0] ?? "", r[1] ?? "", r[2] ?? "", r[7] ?? "")));
+  return rows.every((r) => mine.has(key(r.ext, r.first, r.last, r.phone)));
+}

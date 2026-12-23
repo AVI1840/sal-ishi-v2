@@ -1,3 +1,4 @@
+import { net, REMOTE } from "../link";
 import { useRef, useState } from "react";
 import { full, live } from "@sal-ishi/engine/core";
 import { checkFile, COLS, sample, type Checked } from "@sal-ishi/engine/intake";
@@ -59,6 +60,7 @@ function Upload({ w, nb: from, close }: { w: World; nb?: string; close: () => vo
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const ref = useRef<HTMLInputElement>(null);
+  const practice = !REMOTE || net.demo;
   const res: Checked | null = useCalc((x) => (text ? checkFile(x, text) : null), [text]);
   const ok = res?.lines.filter((l) => l.ok) ?? [];
   const bad = res?.lines.filter((l) => !l.ok && !l.upd) ?? [];
@@ -69,8 +71,9 @@ function Upload({ w, nb: from, close }: { w: World; nb?: string; close: () => vo
       <div className="col" style={{ gap: 16 }}>
         <label className="col" style={{ gap: 6 }}><b>לאיזו שכונה</b><select value={nb} onChange={(e) => setNb(e.target.value)}>{w.nbs.map((n) => <option key={n.id} value={n.id}>{n.name}{n.setup ? ", בהקמה" : ""}</option>)}</select></label>
         <input ref={ref} type="file" accept=".csv,.txt,.tsv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => { setText(t); setName(f.name); }); e.target.value = ""; }} />
-        <div className="row wrap"><Btn icon="FileUp" onClick={() => ref.current?.click()}>לבחור קובץ</Btn><Btn v="quiet" onClick={() => { setText(sample(nb)); setName("קובץ לדוגמה"); }}>לנסות עם קובץ לדוגמה</Btn><Save name="תבנית" make={() => csv([Object.values(COLS).map((c) => c.name)])}>תבנית ריקה</Save></div>
-        <label className="col" style={{ gap: 6 }}><span>או להדביק מאקסל, כולל שורת הכותרת</span><textarea value={text && name === "הדבקה" ? text : ""} onChange={(e) => { setText(e.target.value); setName("הדבקה"); }} /></label>
+        {practice && <p>בנתוני תרגול קולטים רק את קובץ הדוגמה, כדי שלא יעלו לכאן אנשים אמיתיים.</p>}
+        <div className="row wrap">{!practice && <Btn icon="FileUp" onClick={() => ref.current?.click()}>לבחור קובץ</Btn>}<Btn v="quiet" onClick={() => { setText(sample(nb)); setName("קובץ לדוגמה"); }}>לנסות עם קובץ לדוגמה</Btn><Save name="תבנית" make={() => csv([Object.values(COLS).map((c) => c.name)])}>תבנית ריקה</Save></div>
+        {!practice && <label className="col" style={{ gap: 6 }}><span>או להדביק מאקסל, כולל שורת הכותרת</span><textarea value={text && name === "הדבקה" ? text : ""} onChange={(e) => { setText(e.target.value); setName("הדבקה"); }} /></label>}
         {!res && <details><summary className="lnk" style={{ cursor: "pointer" }}>אילו עמודות צריך</summary><table className="tb"><tbody>{Object.values(COLS).map((c) => <tr key={c.name}><td><b>{c.name}</b></td><td>{c.must ? "חובה" : "רשות"}</td><td className="mut">{c.about}</td></tr>)}</tbody></table></details>}
         {res && res.missing.length > 0 && <p role="alert"><Tag tone="red">חסרות עמודות</Tag> {res.missing.join(", ")}</p>}
         {res && !res.missing.length && (

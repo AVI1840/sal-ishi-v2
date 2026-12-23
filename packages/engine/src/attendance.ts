@@ -138,3 +138,45 @@ export function correct(w: World, svc: string, d: number, x: Count, by: string, 
   return r;
 }
 
+
+/** כך מסומנת ההרשמה של מי שהגיעו כאורחים: יום אחד, וסגורה */
+const GUEST = "הגיעו כאורח";
+const busyAt = (w: World, p: Person, s: Service, d: number) =>
+  p.enr.find((e) => e.svc !== s.id && at(e, d) === "came" && Math.abs(slot(svcOf(w, e.svc)) - slot(s)) < 1.25);
+
+/** למה אי אפשר לשייך את האדם כאורח במפגש. null כשאפשר */
+export function guestBlock(w: World, s: Service, d: number, p: Person | undefined): string | null {
+  const r = session(w, s.id, d);
+  if (!r) return "המפגש עוד לא דווח";
+  if (!r.guests) return "אין במפגש אורח שעוד לא שויך";
+  if (!p || p.nb !== s.nb) return "אפשר לשייך רק מי שגרים בשכונה של המפגש";
+  if (away(p, d)) return `${full(p)} ${say(p, "לא מגיע", "לא מגיעה")} ביום הזה, לפי המלווה`;
+  if (p.enr.some((e) => e.svc === s.id && at(e, d) === "came")) return `${full(p)} ${say(p, "כבר רשום", "כבר רשומה")} במפגש`;
+  const other = busyAt(w, p, s, d);
+  if (other) {
+    const o = svcOf(w, other.svc);
+    return `${full(p)} ${say(p, "כבר סומן", "כבר סומנה")} בקבוצה אחרת באותו זמן: ${tpl(o).short} ב-${o.hour}`;
+  }
+  return null;
+}
+
+export function guest(w: World, svc: string, d: number, p: Person, by: string): void {
+  const r = session(w, svc, d)!;
+  // מי שרשומים לקבוצה (למשל הודיעו שלא יגיעו ובכל זאת הגיעו) מקבלים את ההגעה על ההרשמה שלהם
+  let e = p.enr.find((x) => x.svc === svc && enrolled(x, d));
+  if (!e) p.enr.push((e = { id: `g${++w.seq}`, svc, start: d, end: d, status: "ended", by: "companion", why: GUEST, att: [] }));
+  r.charged[e.id] = attend(w, p, e, d, r.price);
+  r.came.push(e.id);
+  r.guests--;
+  r.rev++;
+  r.log.push({ rev: r.rev, by, at: w.day, n: r.n, came: r.came.length, guests: r.guests, why: "אורח שויך" });
+  (w.ops.ses ??= {})[sesKey(svc, d)] = r;
+}
+
+/** מפגשים מהחודש האחרון עם אורחים שעוד לא שויכו, לפי קבוצות */
+export function openGuests(w: World, services: Set<string>): { svc: string; day: number; left: number }[] {
+  return Object.values(w.ops.ses ?? {})
+    .filter((r) => r.guests > 0 && services.has(r.svc) && r.day >= w.day - 31)
+    .map((r) => ({ svc: r.svc, day: r.day, left: r.guests }))
+    .sort((a, b) => b.day - a.day);
+}

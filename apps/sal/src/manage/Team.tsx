@@ -31,7 +31,7 @@ export function Team({ w, nb }: { w: World; nb?: string }) {
               <td className="num hide-m">{num(t.weight)}</td><td className="num">{t.open}</td><td className="num">{t.late ? <Tag tone={t.late >= 5 ? "red" : "amber"}>{t.late}</Tag> : 0}</td>
               <td><div className="row wrap" style={{ gap: 6 }}><Btn v="quiet" onClick={() => setMv(t)} disabled={!t.n}>להעביר</Btn>{t.c.away ? <Btn v="quiet" onClick={() => act({ t: "back", comp: t.c.id })}>חזרה</Btn> : <Btn v="quiet" onClick={() => setMenu(t)} aria-label={`עוד פעולות: ${t.c.name}`}><Icon n="Ellipsis" /></Btn>}</div></td></tr>))}
         </tbody></table></div>
-      ) : <Empty icon="Users" title="עוד אין מלוות בשכונה הזאת" />}
+      ) : <Empty icon="Users" title="עוד אין מלוות בשכונה הזאת"><Btn v="main" onClick={() => setAdd(true)}>להוסיף מלווה</Btn></Empty>}
       <p className="sm mut">משוקלל: אדם ברמה 1 נספר 0.85, ברמה 2 אחד, וברמה 3 {w3 ?? 1.45}.{lightW !== null ? ` ליווי מצומצם: כפול ${lightW}.` : ""} זו הנחת עבודה שצריך לכייל בפיילוט.</p>
       {menu && <Sheet title={menu.c.name} onClose={() => setMenu(null)}><div className="col"><Btn big wide icon="CalendarOff" onClick={() => { setAw(menu); setMenu(null); }}>היעדרות ומחליפה</Btn><Btn big wide icon="LogOut" onClick={() => { setEnd(menu); setMenu(null); }}>סיום עבודה</Btn></div></Sheet>}
       {mv && <Move w={w} t={mv} close={() => setMv(null)} />}
