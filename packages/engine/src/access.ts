@@ -153,7 +153,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
       const ok = new Set(nbs.map((n) => n.id));
       const ps = w.people.filter((p) => ok.has(p.nb)).map((p) => ({ ...p, dismissed: {}, family: undefined, limit: undefined }));
       const past = (w.past ?? []).filter((p) => ok.has(p.nb)).map((p) => ({ ...p, dismissed: {}, family: undefined, limit: undefined }));
-      return { ...base, past, nbs, comps: w.comps.filter((c) => ok.has(c.nb)), services: w.services.filter((s) => ok.has(s.nb)), people: ps, log: w.log.filter((l) => !l.pid), ops: u.hq ? w.ops : { ...w.ops, pay: u.fin ? w.ops.pay : {}, batches: w.ops.batches.filter((b) => ok.has(b.nb)), req: w.ops.req?.filter((x) => ok.has(x.nb)), sug: w.ops.sug?.filter((x) => ok.has(x.nb)), comm: w.ops.comm?.filter((x) => ok.has(x.nb)), cases: w.ops.cases?.filter((x) => ok.has(x.nb)), left: w.ops.left?.filter((x) => ok.has(x.nb)) }, agg: { "usage|": memo("usage", () => usage(w)) } };
+      return { ...base, past, nbs, comps: w.comps.filter((c) => ok.has(c.nb)), services: w.services.filter((s) => ok.has(s.nb)), people: ps, log: w.log.filter((l) => !l.pid), ops: u.hq ? w.ops : { ...w.ops, pay: u.fin ? w.ops.pay : {}, noPay: !u.fin, batches: w.ops.batches.filter((b) => ok.has(b.nb)), req: w.ops.req?.filter((x) => ok.has(x.nb)), sug: w.ops.sug?.filter((x) => ok.has(x.nb)), comm: w.ops.comm?.filter((x) => ok.has(x.nb)), cases: w.ops.cases?.filter((x) => ok.has(x.nb)), left: w.ops.left?.filter((x) => ok.has(x.nb)) }, agg: { "usage|": memo("usage", () => usage(w)) } };
     }
     case "state": {
       const mask = (n: number) => (n > 0 && n < SMALL ? 1 : n);

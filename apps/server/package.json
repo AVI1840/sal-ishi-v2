@@ -7,7 +7,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --format=esm --external:pg --loader:.sql=text --outfile=../../dist/server/server.mjs",
+    "build": "tsc --noEmit && node build.mjs",
     "load": "npm run build && esbuild ops/load.ts --bundle --platform=node --format=esm --external:pg --loader:.sql=text --outfile=../../dist/server/load.mjs --log-level=warning && node ../../dist/server/load.mjs",
     "start": "node ../../dist/server/server.mjs"
   },

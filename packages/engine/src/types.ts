@@ -345,6 +345,8 @@ export interface Ops {
   prov: Provider[];
   /** אישורי תשלום: "חודש|מפעיל" */
   pay: Record<string, Payment>;
+  /** בתצוגה של מי שלא מאשר תשלומים: אישורי התשלום לא נשלחו */
+  noPay?: boolean;
   batches: Batch[];
   /** תזכורות שנשלחו: מפתח המשימה ויום השליחה */
   nag: Record<string, number>;

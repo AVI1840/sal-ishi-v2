@@ -118,6 +118,9 @@ export interface PayRow {
   paid?: Payment;
   lines: { s: Service; sessions: number; came: number; missed: number; sum: number; gaps: number }[];
 }
+/** בלי אישורי התשלום אי אפשר לדעת מה אושר, ולכן לא אומרים שמשהו מחכה */
+export const seesPay = (w: World) => !w.ops.noPay;
+
 /** תשלום לפי נוכחות. מפגש בלי דיווח לא משולם, ומופיע כחריג עד שמדווחים */
 export function payments(w: World, month: number, nb?: string): PayRow[] {
   const to = Math.min(monthEnd(month), w.day);
@@ -305,7 +308,7 @@ export function jobs(w: World, nb?: string): Job[] {
     out.push({ key: `empty|${g.s.id}`, kind: "empty", nb: g.s.nb, when: 1, size: 12 + (LOW_FILL - g.fill) * 20, title: `${tpl(g.s).short}, ${nm(g.s.nb)}: ${pct(g.fill)} תפוסה`, why: `${g.s.taken} רשומים מתוך ${capOf(g.s)}. אפשר לשנות שעה, לצרף לקבוצה אחרת או לסגור.`, go: `services_${g.s.nb}`, goText: "לקבוצה" });
   const pm = monthStart(monthStart(w.day) - 1);
   const pr = payments(w, pm, nb).filter((r) => !r.paid || r.paid.st === "failed");
-  if (pr.length && !nb) { const stuck = pr.filter((r) => payBlock(r, true)).length; out.push({ key: `pay|${pm}`, kind: "pay", when: 0, size: 60, title: `תשלומי ${monthName(pm)}: ${pr.length === 1 ? "מפעיל אחד מחכה" : `${pr.length} מפעילים מחכים`} לאישור`, why: `${num(pr.reduce((a, r) => a + r.sum, 0))} ₪${stuck ? `. ${stuck === 1 ? "אחד" : stuck} עם חריג שצריך לסגור קודם` : ""}.`, go: "pay", goText: "לתשלומים" }); }
+  if (pr.length && !nb && seesPay(w)) { const stuck = pr.filter((r) => payBlock(r, true)).length; out.push({ key: `pay|${pm}`, kind: "pay", when: 0, size: 60, title: `תשלומי ${monthName(pm)}: ${pr.length === 1 ? "מפעיל אחד מחכה" : `${pr.length} מפעילים מחכים`} לאישור`, why: `${num(pr.reduce((a, r) => a + r.sum, 0))} ₪${stuck ? `. ${stuck === 1 ? "אחד" : stuck} עם חריג שצריך לסגור קודם` : ""}.`, go: "pay", goText: "לתשלומים" }); }
   for (const n of w.nbs) if (n.setup && inNb(n.id)) {
     const g = gates(w, n).filter((x) => !x.done);
     const lateG = g.filter((x) => n.setup!.opens - x.before < w.day);

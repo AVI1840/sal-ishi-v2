@@ -1,7 +1,7 @@
 // נתוני תרגול בדפדפן. נטען רק בבנייה שלא מחוברת לשרת.
 // אותם כללים ואותן הרשאות כמו בשרת: כל פעולה עוברת ב-perform, והמסך מקבל רק את מה שב-view.
 import { view, type User } from "@sal-ishi/engine/access";
-import { ENGINE, perform } from "@sal-ishi/engine/step";
+import { ENGINE, step, type Book, type Identity } from "@sal-ishi/engine/step";
 import type { Action, World } from "@sal-ishi/engine/types";
 import { world } from "@sal-ishi/practice/today";
 import { USERS } from "@sal-ishi/practice/users";
@@ -37,13 +37,25 @@ let saved = read();
 let full: World | null = null;
 const user = (id: string): User | undefined => USERS.find((u) => u.id === id);
 
+/** השמות מקליטת קבצים נשמרים בנפרד מהרישום, כמו בשרת */
+const names = new Map<string, Identity>();
+const book: Book = { who: (x) => names.get(x), record: (_, ids) => { for (const i of ids) if (!names.has(i.ext)) names.set(i.ext, i); } };
+/** false: הפעולה לא עברה. זריקה: הביצוע נקטע, וצריך לבנות מחדש */
+const doIt = (w: World, u: User, a: Action) => step(w, u, a, book).ok;
+
 /** בונה את העולם ומריץ עליו את הפעולות השמורות, לפי הסדר */
 function build() {
   full = world();
+  names.clear();
   const done: Saved["log"] = [];
   for (const e of saved.log) {
     const u = user(e.u);
-    if (!u || e.v > ENGINE || !perform(full, u, e.a).ok) break;
+    if (!u || e.v > ENGINE) break;
+    try {
+      if (!doIt(full, u, e.a)) break;
+    } catch {
+      break;
+    }
     done.push(e);
   }
   if (done.length !== saved.log.length) {
@@ -65,12 +77,17 @@ export function start() {
   attach((a) => {
     const me = user(saved.who);
     if (!full || !me) return;
-    const r = perform(full, me, a);
-    if (r.ok) {
-      saved.log.push({ u: me.id, a, v: ENGINE });
-      write();
-    } else if (r.why === "failed") build();
-    net.error = r.ok ? "" : "הפעולה לא בוצעה";
+    let ok = false;
+    try {
+      ok = doIt(full, me, a);
+      if (ok) {
+        saved.log.push({ u: me.id, a, v: ENGINE });
+        write();
+      }
+    } catch {
+      build();
+    }
+    net.error = ok ? "" : "הפעולה לא בוצעה";
     render();
   });
   addEventListener("storage", (e) => {

@@ -3,6 +3,7 @@ import type { Policy, World } from "@sal-ishi/engine/types";
 import { setEpoch } from "@sal-ishi/engine/util";
 import { apply } from "@sal-ishi/engine/world";
 import { create } from "./generate";
+import { tidy } from "./tidy";
 
 export function world(now = new Date(), policy?: Partial<Policy>): World {
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
@@ -15,5 +16,6 @@ export function world(now = new Date(), policy?: Partial<Policy>): World {
   if (days) apply(w, { t: "tick", days });
   // מכאן והלאה חלים בדיוק הכללים של נתונים אמיתיים
   w.real = true;
+  tidy(w);
   return w;
 }

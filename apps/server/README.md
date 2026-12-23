@@ -12,7 +12,7 @@ npm run test:server                                      # דורש Postgres, כ
 | משתנה | מה הוא קובע |
 |---|---|
 | `DATABASE_URL` | חיבור ל-Postgres 14 ומעלה |
-| `MODE` | `demo`: נתונים בדויים וסימולציה. אחרת: מערכת ריקה ושעון אמיתי |
+| `MODE` | `demo`: נתונים בדויים וסימולציה, מקובץ נפרד (`practice-*.mjs`) שנטען רק במצב הזה. אחרת: מערכת ריקה ושעון אמיתי |
 | `SESSION_KEY` `RESEARCH_KEY` | מפתחות אקראיים. השני קובע את מזהי המחקר, ולא מחליפים אותו באמצע מחקר |
 | `OIDC_ISSUER` `OIDC_AUDIENCE` `OIDC_JWKS` | ספק ההזדהות הארגוני. חובה בייצור |
 | `OIDC_AUTHORIZE` `OIDC_TOKEN` `OIDC_BACK` `OIDC_SECRET` | כניסה מלאה מהדפדפן: קוד חד פעמי עם PKCE. בלעדיהם אפשר רק אסימון מוכן |

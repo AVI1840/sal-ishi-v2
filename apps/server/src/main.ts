@@ -8,7 +8,7 @@ import { gate } from "./gate";
 import { server } from "./http";
 import { webhook } from "./messages";
 import { Nation } from "./nation";
-import { DEMO_USERS, pool, seedUsers, Service, type Part } from "./service";
+import { pool, seedUsers, Service, type Part } from "./service";
 
 const E = process.env;
 const need = (k: string) => E[k] ?? (console.error(`חסר משתנה סביבה: ${k}`), process.exit(1));
@@ -18,7 +18,9 @@ if (!demo && devLogin) { console.error("כניסה מקומית אסורה בי�
 if (!demo && !E.OIDC_ISSUER) { console.error("בייצור חייב להיות ספק הזדהות: OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS"); process.exit(1); }
 
 const policy = E.POLICY_FILE ? JSON.parse(fs.readFileSync(E.POLICY_FILE, "utf8")) : undefined;
-const opt = { demo, secret: need("RESEARCH_KEY"), notes: demo ? E.NOTES_KEY : need("NOTES_KEY"), policy };
+// נתוני התרגול נטענים רק בהדגמה. בייצור הקובץ שלהם לא נפתח
+const practice = demo ? await import("./practice") : undefined;
+const opt = { demo, seed: practice?.world, secret: need("RESEARCH_KEY"), notes: demo ? E.NOTES_KEY : need("NOTES_KEY"), policy };
 const web = path.resolve(E.WEB_DIR ?? "dist/sal-app");
 const net = {
   key: need("SESSION_KEY"), devLogin, secure: !demo, web,
@@ -78,7 +80,7 @@ if (what === "all") {
   // בדיקת שחזור: בונה את תמונת המצב מהאירועים, מדפיס את טביעת האצבע שלה ויוצא
   if (process.argv.includes("--verify")) { await s.load("events"); console.log(JSON.stringify({ seq: s.seq, print: s.print() })); await db.end(); process.exit(0); }
   if (E.ADMIN_ID) await seedUsers(db, [{ id: E.ADMIN_ID, name: "מנהל משתמשים", role: "ops", admin: true }]);
-  if (demo) await seedUsers(db, DEMO_USERS);
+  if (practice) await seedUsers(db, practice.users);
   await s.clock();
   down(up(server(s, net), { seq: s.seq, ...(part ? { part: part.schema } : {}) }), [db]);
   // עותקים אחרים של השרת, ושעון היום
