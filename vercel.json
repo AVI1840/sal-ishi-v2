@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "claude/sleepy-fermi-rri5hd": false
+      "claude/sleepy-fermi-rri5hd": false,
+      "claude/field-package-1": false
     }
   }
 }
