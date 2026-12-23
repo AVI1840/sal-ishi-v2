@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { live, recorded, tpl } from "@sal-ishi/engine/core";
+import { session } from "@sal-ishi/engine/attendance";
+import { everyone, full, live, recorded, tpl } from "@sal-ishi/engine/core";
 import { reqs, sugs } from "@sal-ishi/engine/policy";
 import { canRecord } from "@sal-ishi/engine/access";
 import { refuse } from "@sal-ishi/engine/checks";
@@ -61,7 +62,7 @@ export function Pick({ w, base, nb, all = true, setup = false }: { w: World; bas
   );
 }
 
-const IC: Record<Job["kind"], string> = { req: "Inbox", sug: "Lightbulb", price: "Tag", fund: "Wallet", back: "Undo2", gap: "ClipboardX", assign: "UserPlus", late: "Clock", load: "Users", doc: "FileWarning", empty: "Armchair", pay: "Receipt", setup: "Rocket", measure: "Ruler", case: "TriangleAlert", order: "PackageOpen" };
+const IC: Record<Job["kind"], string> = { req: "Inbox", sug: "Lightbulb", price: "Tag", fund: "Wallet", back: "Undo2", gap: "ClipboardX", assign: "UserPlus", late: "Clock", load: "Users", doc: "FileWarning", empty: "Armchair", pay: "Receipt", setup: "Rocket", measure: "Ruler", case: "TriangleAlert", order: "PackageOpen", fix: "PencilLine" };
 function Today({ w, nb }: { w: World; nb?: string }) {
   const js = useCalc((x) => jobs(x, nb), [nb]);
   const d = useCalc((x) => {
@@ -95,6 +96,7 @@ function List({ title, js, roll, empty }: { title: string; js: Job[]; roll: (j: 
   const [all, setAll] = useState(false);
   const xs = all ? js : js.slice(0, 7);
   const [c, shut] = useState<Job | null>(null);
+  const [fix, setFix] = useState<string | null>(null);
   const w = useWorld();
   return (
     <section className="col">
@@ -107,6 +109,7 @@ function List({ title, js, roll, empty }: { title: string; js: Job[]; roll: (j: 
               <div><b>{j.title}</b><p className="mut">{j.why}{j.sent !== undefined ? ` תזכורת נשלחה ${rel(j.sent, w.day)}.` : ""}</p></div>
               <div className="row wrap ja">
                 {j.case && <Btn v="main" onClick={() => shut(j)}>לטפל ולסגור</Btn>}
+                {j.ask && <Btn v="main" onClick={() => setFix(j.ask!)}>לאשר או לדחות</Btn>}
                 {j.at && <Btn onClick={() => act({ t: "deliver", ...j.at!, role: "ops" })}>סופק</Btn>}
                 {j.kind === "gap" && <Btn onClick={() => roll(j)}>לרשום במקומם</Btn>}
                 {j.nag && j.sent === undefined && <Btn v="main" onClick={() => act({ t: "nag", key: j.key, ...j.nag! })}>{j.kind === "gap" || j.kind === "order" ? "לשלוח תזכורת" : "לבקש מסמך"}</Btn>}
@@ -117,8 +120,39 @@ function List({ title, js, roll, empty }: { title: string; js: Job[]; roll: (j: 
         </ul>
       ) : empty && <p className="mut">{empty}</p>}
       {c && <Shut j={c} close={() => shut(null)} />}
+      {fix && <Fix w={w} id={fix} close={() => setFix(null)} />}
       {js.length > 7 && <div><Btn v="quiet" onClick={() => setAll(!all)}>{all ? "פחות" : `עוד ${js.length - 7}`}</Btn></div>}
     </section>
+  );
+}
+/** בקשת תיקון: לפני, אחרי והסיבה. דחייה מחייבת סיבה, והמפעיל רואה אותה */
+function Fix({ w, id, close }: { w: World; id: string; close: () => void }) {
+  const [why, setWhy] = useState("");
+  const x = w.ops.asks?.find((a) => a.id === id);
+  if (!x) return null;
+  const s = w.services.find((y) => y.id === x.svc)!;
+  const r = session(w, x.svc, x.day);
+  const before = new Set(r?.came ?? []), after = new Set(x.came);
+  const name = new Map(everyone(w).flatMap((p) => p.enr.map((e) => [e.id, full(p)] as const)));
+  const list = (ids: string[]) => ids.map((e) => name.get(e) ?? "").join(", ");
+  const added = x.came.filter((e) => !before.has(e)), removed = [...before].filter((e) => !after.has(e));
+  const no = net.me ? refuse(w, { t: "fixset", id, ok: true, why: "" }, net.me) : null;
+  const set = (ok: boolean) => { act({ t: "fixset", id, ok, why }); close(); };
+  return (
+    <Sheet title={`${tpl(s).name}, ${dm(x.day)}`} onClose={close} foot={<div className="row wrap"><Btn v="main" big disabled={!!no} onClick={() => set(true)}>לאשר את התיקון</Btn><Btn big disabled={!why.trim()} onClick={() => set(false)}>לדחות</Btn></div>}>
+      <div className="col">
+        <p><b>{s.provider}:</b> {x.why}</p>
+        <table className="tb"><thead><tr><th /><th>רשום עכשיו</th><th>מבקשים</th></tr></thead><tbody>
+          <tr><th scope="row">בחדר</th><td className="num">{r ? r.n : "לא דווח"}</td><td className="num">{x.n}</td></tr>
+          <tr><th scope="row">הגיעו</th><td className="num">{r ? r.came.length : "-"}</td><td className="num">{x.came.length}</td></tr>
+          <tr><th scope="row">אורחים</th><td className="num">{r ? r.guests : "-"}</td><td className="num">{x.guests}</td></tr>
+        </tbody></table>
+        {added.length > 0 && <p><Tag tone="green">מתווספים</Tag> {list(added)}</p>}
+        {removed.length > 0 && <p><Tag tone="red">יורדים</Tag> {list(removed)}</p>}
+        {no && <p role="alert"><b>{no}</b></p>}
+        <label className="col" style={{ gap: 6 }}><b>אם דוחים, למה</b><input type="text" value={why} maxLength={500} onChange={(e) => setWhy(e.target.value)} /></label>
+      </div>
+    </Sheet>
   );
 }
 /** סגירת תלונה או אירוע: מה נעשה, מתוך רשימה */

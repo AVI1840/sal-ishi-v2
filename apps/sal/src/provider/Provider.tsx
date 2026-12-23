@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { happened, rosterOn, session } from "@sal-ishi/engine/attendance";
 import { REPORT_DAYS } from "@sal-ishi/engine/checks";
 import { full, priceOf, runs, sessions, slot, tpl } from "@sal-ishi/engine/core";
@@ -76,12 +76,16 @@ function Ahead({ w, me }: { w: World; me: string }) {
 function Roll({ w, s }: { w: World; s: Service }) {
   const r = session(w, s.id, w.day);
   const [fix, setFix] = useState(false);
+  const [sent, setSent] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  // אחרי שליחה הכרטיס מתקצר. נשארים עליו, כדי לראות מה נשמר
+  useEffect(() => { if (sent && r) card.current?.scrollIntoView({ block: "center" }); }, [sent, r?.rev]);
   const n = rosterOn(w, s.id, w.day).length;
   return (
-    <section className="card pad col">
+    <section className="card pad col" ref={card}>
       <div className="row sp wrap"><div><h2>{tpl(s).name}, {s.hour}</h2><p className="mut">{w.nbs.length > 1 ? `${w.nbs.find((x) => x.id === s.nb)?.name}, ` : ""}{s.place}. {n} רשומים.</p></div>{r && <Tag tone="green">דווח</Tag>}</div>
-      {!r ? <Attendance w={w} svc={s.id} day={w.day} mode="report" /> : fix ? <Attendance key={r.rev} w={w} svc={s.id} day={w.day} mode="fix" done={() => setFix(false)} />
-        : <div className="row sp wrap"><p><b>{r.came.length} הגיעו</b>{r.guests > 0 && `, ${r.guests} אורחים`}. מי שלא הגיע פעמיים ברצף עובר אוטומטית למלווה.</p><Btn icon="Pencil" onClick={() => setFix(true)}>לתקן</Btn></div>}
+      {!r ? <Attendance w={w} svc={s.id} day={w.day} mode="report" done={() => setSent(true)} /> : fix ? <Attendance key={r.rev} w={w} svc={s.id} day={w.day} mode="fix" done={() => { setFix(false); setSent(true); }} />
+        : <div className="row sp wrap"><p><b>נשמר: {r.came.length} הגיעו</b>{r.guests > 0 && `, ${r.guests} אורחים`}. מי שלא הגיע פעמיים ברצף עובר אוטומטית למלווה.</p><Btn icon="Pencil" onClick={() => setFix(true)}>לתקן</Btn></div>}
     </section>
   );
 }

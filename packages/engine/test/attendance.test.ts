@@ -1,7 +1,7 @@
 // נוכחות: מדווחים כמה אנשים בחדר ואז מסמנים שמות, ותיקון מתקן גם את הכסף.
 import { describe, expect, it } from "vitest";
 import { view } from "../src/access";
-import { gaps, payments } from "../src/ops";
+import { gaps, jobs, payments } from "../src/ops";
 import type { Action, World } from "../src/types";
 import { monthStart } from "../src/util";
 import { DAY, enr, mk, run, USERS, type Uid } from "./fixture";
@@ -231,5 +231,20 @@ describe("אין שתי קבוצות באותה שעה", () => {
   it("גם לא דרך סיכום השיחה של המלווה", () => {
     const w = mk();
     no(w, "comp", { t: "talk", pid: "p1", note: "", barriers: [], fixes: [{ k: "add", svc: "s6" }], consent: "voice" }, /באותה שעה/);
+  });
+});
+
+describe("בקשת תיקון בתור של הרכזת", () => {
+  it("מופיעה בעבודה להיום עם לפני, אחרי והסיבה, ונעלמת אחרי ההחלטה", () => {
+    const w = mk();
+    ok(w, "vendor", report(["e1"]));
+    w.day = DAY + 1;
+    ok(w, "vendor", { t: "fixask", svc: "s1", day: DAY, n: 2, came: ["e1", "e4"], guests: 0, why: "שכחתי לסמן" });
+    const mine = () => jobs(view(w, USERS.coord)).filter((j) => j.kind === "fix");
+    const job = mine().find((j) => j.ask === w.ops.asks!.at(-1)!.id)!;
+    expect(job).toMatchObject({ when: 0, why: expect.stringMatching(/1 הגיעו.*2 הגיעו.*שכחתי לסמן/) });
+    expect(jobs(view(w, USERS.other)).some((j) => j.kind === "fix")).toBe(false);
+    ok(w, "coord", { t: "fixset", id: w.ops.asks!.at(-1)!.id, ok: true, why: "" });
+    expect(mine().some((j) => j.why.includes("שכחתי לסמן"))).toBe(false);
   });
 });

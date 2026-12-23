@@ -1,6 +1,6 @@
 // התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
 import { BASE, CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
-import { away, enrolled } from "./attendance";
+import { away, enrolled, session } from "./attendance";
 import { agreed, covered, sign } from "./billing";
 import { NOW, type Ctx } from "./version";
 import { active, capOf, compNow, everyone, live, priceOf, recorded, runs, sessions, svcOf, tpl } from "./core";
@@ -311,7 +311,7 @@ export function gates(w: World, nb: Neighborhood): Gate[] {
   ];
 }
 
-export type JobKind = "req" | "sug" | "price" | "fund" | "back" | "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure" | "case" | "order";
+export type JobKind = "req" | "sug" | "price" | "fund" | "back" | "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure" | "case" | "order" | "fix";
 export interface Job {
   key: string;
   kind: JobKind;
@@ -328,6 +328,8 @@ export interface Job {
   svc?: string;
   day?: number;
   case?: string;
+  /** בקשת תיקון נוכחות */
+  ask?: string;
   /** האדם שהמשימה עליו, לאישור אספקה */
   at?: { pid: string; eid: string };
 }
@@ -392,6 +394,12 @@ export function jobs(w: World, nb?: string): Job[] {
   const un = live(w).filter((n) => inNb(n.id)).map((n) => ({ n, k: w.people.filter((p) => p.nb === n.id && p.comp && p.goals.length && w.day - p.joined >= 14 && !p.meas.length).length })).filter((x) => x.k).sort((x, y) => y.k - x.k);
   const tot = un.reduce((x, y) => x + y.k, 0);
   if (tot >= 5) out.push({ key: "measure", kind: "measure", nb, when: 1, size: 18, title: `${tot} אנשים בלי מדידת כניסה`, why: `${un.slice(0, 3).map((x) => `${x.n.name} ${x.k}`).join(", ")}. בלי נקודת התחלה אי אפשר להראות תוצאה.`, go: `team${nb ? `_${nb}` : ""}`, goText: "לצוות" });
+  for (const x of w.ops.asks ?? []) {
+    const s = x.st === "open" ? w.services.find((y) => y.id === x.svc) : undefined;
+    if (!s || !inNb(s.nb)) continue;
+    const r = session(w, x.svc, x.day);
+    out.push({ key: `fix|${x.id}`, kind: "fix", nb: s.nb, when: 0, size: 70, ask: x.id, svc: x.svc, day: x.day, title: `בקשת תיקון נוכחות: ${tpl(s).short}, ${nm(s.nb)}`, why: `${dm(x.day)}: ${r ? `${r.came.length} הגיעו` : "לא דווח"}, ומבקשים לרשום ${x.came.length} הגיעו. ${s.provider}: ${x.why}` });
+  }
   return out.sort((a, b) => a.when - b.when || b.size - a.size);
 }
 
