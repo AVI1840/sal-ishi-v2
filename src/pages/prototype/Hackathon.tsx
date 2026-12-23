@@ -110,7 +110,7 @@ export default function Hackathon() {
           {/* KPIs */}
           <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
-              { num: "220K", label: "זכאי סיעוד",       sub: "בישראל" },
+              { num: "410K", label: "זכאי סיעוד",       sub: "נכון לדצמבר 2026" },
               { num: "80%",  label: "לשירותי בית",      sub: "לא למניעה" },
               { num: "54%",  label: "למניעה בפיילוט",   sub: "286 אזרחים, פ' זאב" },
               { num: "₪2B",  label: "חיסכון פוטנציאלי", sub: "הרחבה לאומית" },
