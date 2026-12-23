@@ -119,7 +119,7 @@ export function restart() {
   render();
 }
 
-const OPS = (u: User) => (u.hq ? "מטה" : u.fin ? "בקרה כספית" : u.prof ? "הגורם המקצועי" : "רכזת שכונה");
+const OPS = (u: User) => (u.hq ? "מטה" : u.id === "fin2" ? "חשבות" : u.fin ? "בקרה כספית" : u.prof ? "הגורם המקצועי" : "רכזת שכונה");
 const ROLE = { citizen: "אזרח", companion: "מלווה", provider: "מפעיל שירות", state: "מדינה" } as const;
 /** מי שאפשר להיכנס בשמו, לפי סדר העבודה ביום */
-export const roles = () => ["ronit", "studio", "ops-pz", "fin", "ops", "prof", "state", "haim"].map((id) => user(id)!).map((u) => ({ id: u.id, title: u.role === "ops" ? OPS(u) : ROLE[u.role], sub: u.name }));
+export const roles = () => ["ronit", "studio", "ops-pz", "fin", "fin2", "ops", "prof", "state", "haim"].map((id) => user(id)!).map((u) => ({ id: u.id, title: u.role === "ops" ? OPS(u) : ROLE[u.role], sub: u.name }));

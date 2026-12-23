@@ -41,7 +41,7 @@ export const REPORTS: Report[] = [
   },
   {
     id: "payments", name: "תשלומים למפעילים", about: "שורה לכל קבוצה: מפגשים, הגעות, סכום ומצב האישור", who: "חשבות, רכז שכונה", names: false,
-    rows: (w, { month }) => [["חודש", "מפעיל", "שכונה", "שירות", "מפגשים", "הגעות", "אי הגעות", "סכום בשקלים", "מפגשים בלי דיווח", "מצב", "אסמכתה"], ...payments(w, month).flatMap((r) => r.lines.map((l) => [iso(month).slice(0, 7), r.prov, nm(w, l.s.nb), tpl(l.s).name, l.sessions, l.came, l.missed, l.sum, l.gaps, r.paid ? (r.paid.st === "paid" ? "שולם" : r.paid.st === "failed" ? "חזר" : `אושר ${iso(r.paid.day)}`) : "ממתין", r.paid?.ref ?? ""]))],
+    rows: (w, { month }) => [["חודש", "מפעיל", "שכונה", "שירות", "מפגשים", "הגעות", "אי הגעות", "סכום בשקלים", "מפגשים בלי דיווח", "מצב", "אסמכתה"], ...payments(w, month).flatMap((r) => r.lines.map((l) => [iso(month).slice(0, 7), r.prov, nm(w, l.s.nb), tpl(l.s).name, l.sessions, l.came, l.missed, l.sum, l.gaps, r.paid ? (r.paid.st === "paid" ? "שולם" : r.paid.st === "failed" ? "חזר" : `אושר ${iso(r.paid.day)}`) : "ממתין", r.paid?.ref ?? ""]).concat(r.adj.map((x) => [iso(month).slice(0, 7), r.prov, "", `תיקון מ-${iso(x.month).slice(0, 7)}`, "", "", "", x.sum, "", "", ""])))],
   },
   {
     id: "groups", name: "שירותים ותפוסה", about: "כל הקבוצות: תפוסה, המתנה, דיווח וביטולים בארבעה שבועות", who: "רכז שכונה, מטה", names: false,

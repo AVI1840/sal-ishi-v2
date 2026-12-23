@@ -2,7 +2,7 @@
 import type { Action, BarrierId, DocId, GoalId, Intake, Person, Policy, Provider, World } from "@sal-ishi/engine/types";
 import { COMP_NAMES, LETTERS, NAMES, NBS, PLAN, priceFor, providerFor } from "./data";
 import { DEFAULT_RULES, T } from "@sal-ishi/engine/data";
-import { DOC_IDS, applyOps, payments, provOf } from "@sal-ishi/engine/ops";
+import { DOC_IDS, applyOps, approveRow, payments, provOf } from "@sal-ishi/engine/ops";
 import { LEAD, scripted } from "./simulate";
 import { apply, log, step } from "@sal-ishi/engine/world";
 import { assignRoute, setCare, suggestStage } from "@sal-ishi/engine/care";
@@ -94,7 +94,14 @@ export function create(policy?: Partial<Policy>, story?: Script): World {
   seedIntake(w);
   seedPolicy(w);
   seedCare(w);
+  seedPaid(w);
   return w;
+}
+
+/** אישורי התשלום של החודש הקודם. בסוף, אחרי כל שינוי בהיסטוריה, כי חשבון שאושר לא מחושב מחדש */
+function seedPaid(w: World) {
+  const pm = monthStart(-1 - 21);
+  for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps) { approveRow(w, r, "ניהול"); w.ops.pay[`${pm}|${r.prov}`]!.day = -12; }
 }
 
 /** מצב פתיחה של בקשות, הנחות, הצעות מהשטח ותקציב קהילה, בנתוני ההדגמה */
@@ -194,5 +201,4 @@ export function seedOps(w: World) {
   const g = w.services.find((s) => s.nb === "bh" && s.tpl === "gym")!;
   const gd = sessions(g, pm + 14, pm + 21)[0]!;
   for (const p of w.people) for (const e of p.enr) if (e.svc === g.id) { e.att = e.att.filter((a) => a[0] !== gd); p.led = p.led.filter((l) => !(l[0] === gd && l[2] === e.id)); }
-  for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps) w.ops.pay[`${pm}|${r.prov}`] = { sum: r.sum, day: -12, by: "ניהול" };
 }

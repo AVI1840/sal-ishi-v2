@@ -3,6 +3,9 @@
 import { BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
 import type { User } from "./access";
 import { countBlock, happened, sameCount, session } from "./attendance";
+import { handled } from "./billing";
+import { payBlock, payments } from "./ops";
+import { monthEnd, monthStart } from "./util";
 import { check, recorded, sessions } from "./core";
 import { CASE_IDS, CLOSES, NOPE, OVERS } from "./fit";
 import { DOC_IDS, gates, provOf, ready } from "./ops";
@@ -96,6 +99,8 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   nbadd: shape({ name: str(60, 1), n: int(1, 100000), opens: day, lang: str(30, 1) }, { copy: id, auth: str(60) }),
   nbcheck: shape({ nb: id, k: id, on: bool }),
   nbopen: shape({ nb: id }),
+  approve: shape({ month: day, prov: str(80, 1), sum: num(0, 1e9) }),
+  transfer: shape({ month: day, prov: str(80, 1), ok: bool, ref: str(80) }),
 };
 
 
@@ -140,6 +145,24 @@ const meeting = (w: World, sid: string, d: number): string | null => {
 };
 
 const RULES: { [K in Action["t"]]?: Rule<K> } = {
+  approve: (w, a, u) => {
+    if (a.month !== monthStart(a.month)) return GONE;
+    const r = payments(w, a.month).find((x) => x.prov === a.prov);
+    if (!r) return "אין חשבון למפעיל בחודש הזה";
+    if (r.paid && r.paid.st !== "failed") return "התשלום כבר אושר";
+    const no = payBlock(r, monthEnd(a.month) <= w.day);
+    if (no) return no;
+    if (handled(w, u.id, a.prov, a.month, r.adj)) return "מי שדיווח או תיקן מפגש בחשבון הזה לא יכול לאשר אותו";
+    return a.sum === r.due ? null : "הסכום השתנה. לרענן ולבדוק שוב";
+  },
+  transfer: (w, a, u) => {
+    const x = w.ops.pay[`${a.month}|${a.prov}`];
+    if (!x) return "החשבון עוד לא אושר";
+    if (x.st === "paid") return "כבר נרשם שהתשלום בוצע";
+    if (x.st === "failed") return "ההעברה חזרה. קודם מאשרים שוב";
+    if (x.by === u.id) return "מי שאישר לא רושם את ההעברה. צריך משתמש נוסף";
+    return a.ref.trim() ? null : "צריך לכתוב אסמכתה, או סיבת ההחזרה";
+  },
   report: (w, a, u) => {
     const no = meeting(w, a.svc, a.day);
     if (no) return no;
@@ -325,6 +348,8 @@ export function said(a: Action): string {
     case "report": case "fix": return a.came.length === 1 ? "נשמר, אחד הגיע" : `נשמר, ${a.came.length} הגיעו`;
     case "fixask": return "הבקשה נשלחה לרכזת";
     case "fixset": return a.ok ? "התיקון אושר" : "הבקשה נדחתה";
+    case "approve": return "אושר לתשלום";
+    case "transfer": return a.ok ? "נרשם שהתשלום בוצע" : "נרשם שהתשלום חזר";
     default: return "נשמר";
   }
 }

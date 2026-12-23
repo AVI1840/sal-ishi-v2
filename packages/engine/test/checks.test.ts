@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { SHAPES } from "../src/checks";
 import type { Action } from "../src/types";
+import { monthStart } from "../src/util";
 import { DAY, mk, run, type Uid } from "./fixture";
 
 type Kind = Action["t"];
@@ -44,8 +45,8 @@ const SAMPLES: Record<Kind, Sample> = {
   suggest: { u: "comp", a: { t: "suggest", nb: "n1", name: "חוג חדש", tpl: "new", note: "" } },
   welcome: { u: "comp", a: { t: "welcome", pid: "p3", goals: ["people"], barriers: [], a: [1, 1, 1, 1, 1, 1], channel: "phone" } },
   roll: { u: "vendor", a: { t: "roll", svc: "s1", came: ["e1"] }, want: "denied" },
-  pay: { u: "fin", a: { t: "pay", month: 0, prov: "מפעיל א", sum: 1 } },
-  payref: { u: "fin", a: { t: "payref", month: 0, prov: "מפעיל א", ok: true, ref: "1" } },
+  pay: { u: "fin", a: { t: "pay", month: 0, prov: "מפעיל א", sum: 1 }, want: "denied" },
+  payref: { u: "fin", a: { t: "payref", month: 0, prov: "מפעיל א", ok: true, ref: "1" }, want: "denied" },
   decide: { u: "state", a: { t: "decide", key: "open|n1|art", choice: "later" } },
   rules: { u: "state", a: { t: "rules", rules: { caseload: 70 }, label: "תקן" } },
   view: { u: "comp", a: { t: "view", pid: "p1" } },
@@ -71,6 +72,8 @@ const SAMPLES: Record<Kind, Sample> = {
   fix: { u: "coord", a: { t: "fix", svc: "s1", day: DAY - 7, rev: 0, n: 2, came: ["e1", "e4"], guests: 0, why: "טעות" } },
   fixask: { u: "vendor", a: { t: "fixask", svc: "s1", day: DAY - 7, n: 0, came: [], guests: 0, why: "טעות" } },
   fixset: { u: "coord", a: { t: "fixset", id: "f1", ok: true, why: "" } },
+  approve: { u: "fin", a: { t: "approve", month: monthStart(DAY - 31), prov: "מפעיל א", sum: 0 }, want: "rule" },
+  transfer: { u: "fin2", a: { t: "transfer", month: monthStart(DAY - 31), prov: "מפעיל א", ok: true, ref: "1" }, want: "rule" },
 };
 
 const finite = (x: unknown): boolean => (typeof x === "number" ? Number.isFinite(x) : x && typeof x === "object" ? Object.values(x).every(finite) : true);

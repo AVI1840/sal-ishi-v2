@@ -115,13 +115,18 @@ function Pay({ w, me }: { w: World; me: string }) {
   const rows = r0.lines.flatMap((l) => { const s = w.services.find((x) => x.id === l.id); return s ? [{ s, c: l.came, m: l.missed, sum: l.sum }] : []; });
   const tot = rows.reduce((a, r) => a + r.sum, 0);
   const pd = r0.paid;
-  const st = pd ? (pd.st === "paid" ? `שולם, אסמכתה ${pd.ref}` : pd.st === "failed" ? "ההעברה חזרה, בטיפול הרכז" : `אושר ב-${dm(pd.day)}, בדרך לתשלום`) : m === cur ? "החודש עוד פתוח" : r0.gaps ? `מעוכב: חסר דיווח על ${r0.gaps === 1 ? "מפגש אחד" : `${r0.gaps} מפגשים`}` : "מחכה לאישור הרכז";
+  const st = pd ? (pd.st === "paid" ? `שולם, אסמכתה ${pd.ref}` : pd.st === "failed" ? "ההעברה חזרה, בטיפול הבקרה" : `אושר ב-${dm(pd.day)}, בדרך לתשלום`) : m === cur ? "החודש עוד פתוח" : r0.gaps ? `מעוכב: חסר דיווח על ${r0.gaps === 1 ? "מפגש אחד" : `${r0.gaps} מפגשים`}` : "מחכה לאישור הבקרה";
   return (
     <>
-      <div className="row sp wrap"><div><h1>{num(tot)} ₪ {m === cur ? "עד היום ב" : "ב"}{MONTHS[date(m).getUTCMonth()]}</h1><p className="mut">{st}. התשלום לפי נוכחות שדווחה, במחיר המלא.</p></div><div className="chips" role="group" aria-label="חודש">{[prev, cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => setM(x)}>{monthName(x)}</button>)}</div></div>
+      <div className="row sp wrap"><div><h1>{num(r0.due)} ₪ {m === cur ? "עד היום ב" : "ב"}{MONTHS[date(m).getUTCMonth()]}</h1><p className="mut">{st}. התשלום לפי נוכחות שדווחה, במחיר המלא.</p></div><div className="chips" role="group" aria-label="חודש">{[prev, cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => setM(x)}>{monthName(x)}</button>)}</div></div>
       <div className="card xs"><table className="tb"><thead><tr><th>שירות</th><th>הגעות</th><th>אי הגעות</th><th>מחיר</th><th>סכום</th></tr></thead><tbody>
         {rows.map((r) => <tr key={r.s.id}><td><b>{tpl(r.s).name}</b><div className="sm mut">{r.s.hour ? `${r.s.days.map((d) => DOW[d]).join(", ")} ${r.s.hour}` : "ביקור אחד"}</div></td><td className="num">{num(r.c)}</td><td className="num">{num(r.m)}</td><td className="num">{priceOf(r.s)}</td><td className="num"><b>{num(r.sum)}</b></td></tr>)}
       </tbody></table></div>
+      {(r0.adj.length > 0 || r0.excluded > 0) && <ul className="card pad sessions">
+        <li><span>מפגשים בחודש</span><b className="num">{num(tot)} ₪</b></li>
+        {r0.adj.map((x) => <li key={x.id}><span>תיקון מ{monthName(x.month)}{x.svc ? `, מפגש ב-${dm(x.day)}` : ", יתרה שעברה"}</span><b className="num">{num(x.sum)} ₪</b></li>)}
+        {r0.excluded > 0 && <li><span>מחוץ לתקופת ההסכם, לא משולם: {r0.outside.map((x) => dm(x.day)).join(", ")}</span><b className="num">{num(r0.excluded)} ₪</b></li>}
+      </ul>}
     </>
   );
 }

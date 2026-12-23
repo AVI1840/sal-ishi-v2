@@ -326,7 +326,7 @@ describe("הרשאות לכללים החדשים", () => {
     const top = w.ops.req!.find((r) => r.at === "hq")!;
     expect([may(w, pz, { t: "reqset", id: mgr.id, ok: true }), may(w, pz, { t: "reqset", id: top.id, ok: true })]).toEqual([true, false]);
     expect([hq, prof].every((u) => may(w, u, { t: "reqset", id: top.id, ok: true }))).toBe(true);
-    const pay: Action = { t: "pay", month: 0, prov: "x", sum: 1 };
+    const pay: Action = { t: "approve", month: 0, prov: "x", sum: 1 };
     expect([pz, hq, fin, prof].map((u) => may(w, u, pay))).toEqual([false, true, true, false]);
     const cit: User = { id: "x", name: "", role: "citizen", pid: HAIM };
     for (const a of [{ t: "disc", pid: HAIM, pct: 5, why: "" }, { t: "meal", pid: HAIM, why: "" }, { t: "contrib", pid: HAIM, what: "led" }, { t: "exit", pid: HAIM, why: "asked" }] as Action[]) expect(may(w, cit, a)).toBe(false);

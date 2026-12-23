@@ -11,8 +11,8 @@ export type Sender = (m: { id: number; phone: string | null; to: string; text: s
 export function outgoing(w: World, a: Action): Out[] {
   switch (a.t) {
     case "nag": return [{ kind: "provider", to: a.who, text: a.text }];
-    case "pay": return [{ kind: "provider", to: a.prov, text: `התשלום של ${monthName(a.month)} אושר.` }];
-    case "payref": return a.ok ? [{ kind: "provider", to: a.prov, text: `התשלום של ${monthName(a.month)} הועבר. אסמכתה ${a.ref.trim()}.` }] : [];
+    case "approve": return [{ kind: "provider", to: a.prov, text: `התשלום של ${monthName(a.month)} אושר.` }];
+    case "transfer": return a.ok ? [{ kind: "provider", to: a.prov, text: `התשלום של ${monthName(a.month)} הועבר. אסמכתה ${a.ref.trim()}.` }] : [];
     case "propose": return [{ kind: "person", to: a.pid, text: "יש לך הצעה חדשה בסל האישי. אפשר לראות ולענות באפליקציה, או לחכות לשיחה." }];
     case "talk": return a.consent === "app" && a.fixes.length ? [{ kind: "person", to: a.pid, text: "אחרי השיחה שלנו מחכה לך הצעה בסל האישי. אפשר לענות באפליקציה." }] : [];
     case "svcset": return a.status === "closed" || a.status === "paused" ? w.people.filter((p) => p.enr.some((e) => e.svc === a.id && e.status === "active")).map((p) => ({ kind: "person" as const, to: p.id, text: "יש שינוי באחת הפעילויות שלך. נתקשר אליך בקרוב." })) : [];

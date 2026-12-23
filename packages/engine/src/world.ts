@@ -12,6 +12,7 @@ import { applyFit, NOPE, OVER, refuse } from "./fit";
 import type { Action, BarrierId, Enrollment, Fix, LogRow, Person, Role, Service, World, Pick } from "./types";
 import { NOW, type Ctx } from "./version";
 import { correct, record, session } from "./attendance";
+import { settle } from "./billing";
 import { charge, help } from "./money";
 import { dm, DOW, hash, rel, wd } from "./util";
 
@@ -403,7 +404,7 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
     }
     case "report": {
       const s = svcOf(w, a.svc);
-      record(w, a.svc, a.day, a, ctx.by, a.why);
+      settle(w, a.svc, a.day, () => record(w, a.svc, a.day, a, ctx.by, a.why));
       delete w.ops.nag[`gap|${s.id}|${a.day}`];
       log(w, { role: a.why ? "ops" : "provider", who: a.why ? "ניהול" : s.provider, kind: "act", text: `דיווח נוכחות: ${tpl(s).name}, ${dm(a.day)}. ${a.came.length} הגיעו.` });
       return;
@@ -411,7 +412,7 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
     case "fix": {
       const s = svcOf(w, a.svc);
       const before = session(w, a.svc, a.day)!.came.length;
-      correct(w, a.svc, a.day, a, ctx.by, a.why);
+      settle(w, a.svc, a.day, () => correct(w, a.svc, a.day, a, ctx.by, a.why));
       log(w, { role: "ops", who: "תיקון", kind: "act", text: `תיקון נוכחות: ${tpl(s).name}, ${dm(a.day)}. ${before} הגיעו, תוקן ל-${a.came.length}.` });
       return;
     }
@@ -429,8 +430,7 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
       x.doneBy = ctx.by;
       if (a.why.trim()) x.answer = a.why.trim();
       if (a.ok) {
-        if (x.rev < 0) record(w, x.svc, x.day, x, x.by, x.why);
-        else correct(w, x.svc, x.day, x, x.by, x.why);
+        settle(w, x.svc, x.day, () => (x.rev < 0 ? record(w, x.svc, x.day, x, x.by, x.why) : correct(w, x.svc, x.day, x, x.by, x.why)));
         delete w.ops.nag[`gap|${x.svc}|${x.day}`];
       }
       log(w, { role: "ops", who: "ניהול", kind: "decision", text: `${a.ok ? "אושר" : "נדחה"} תיקון נוכחות: ${tpl(s).name}, ${dm(x.day)}` });
@@ -503,7 +503,7 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
         else p.level = u.level as 1 | 2 | 3;
         log(w, { role: "system", who: "קובץ זכאות", pid: p.id, kind: "event", text: u.level >= 4 ? `עלייה לרמה ${u.level}. יציאה מהתוכנית.` : `שינוי רמה: מ-${was} ל-${u.level}` });
       }
-      const text = applyOps(w, a);
+      const text = applyOps(w, a, ctx);
       if (text) log(w, { role: "ops", who: "ניהול", kind: a.t === "nag" ? "act" : "decision", text });
     }
   }

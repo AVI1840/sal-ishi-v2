@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { live, recorded, tpl } from "@sal-ishi/engine/core";
 import { reqs, sugs } from "@sal-ishi/engine/policy";
+import { may } from "@sal-ishi/engine/access";
+import { refuse } from "@sal-ishi/engine/checks";
 import { gaps, seesPay, jobs, payBlock, payments, roster, team, type Job, type PayRow } from "@sal-ishi/engine/ops";
 import { REPORTS, CODEBOOK, csv } from "@sal-ishi/engine/reports";
 import { CLOSED, CLOSES, ready } from "@sal-ishi/engine/fit";
@@ -145,16 +147,26 @@ function Pay({ w }: { w: World }) {
   const rows = useCalc((x) => payments(x, m), [m]);
   const closed = monthEnd(m) <= w.day;
   const [o, setO] = useState<string | null>(null);
+  const [bulk, setBulk] = useState("");
+  const [ask, setAsk] = useState<PayRow | null>(null);
   const wait = rows.filter((r) => !r.paid || r.paid.st === "failed");
   const off = rows.reduce((a, r) => a + r.relief, 0);
-  const okNow = wait.filter((r) => !payBlock(r, closed));
-  const tot = rows.reduce((a, r) => a + r.sum, 0);
   const sees = seesPay(w);
+  // הסיבה מגיעה מאותו כלל שהאישור עצמו יעבור
+  const why = (r: PayRow) => (net.me ? refuse(w, { t: "approve", month: r.month, prov: r.prov, sum: r.due }, net.me) : null);
+  const okNow = wait.filter((r) => !why(r));
+  const tot = rows.reduce((a, r) => a + r.sum, 0);
+  const one = (r: PayRow) => act({ t: "approve", month: r.month, prov: r.prov, sum: r.due });
+  const all = () => {
+    const no = wait.filter((r) => why(r)).map((r) => `${r.prov}: ${why(r)}`);
+    okNow.forEach(one);
+    setBulk(`אושרו ${okNow.length}.${no.length ? ` לא אושרו ${no.length}. ${no.join(". ")}` : ""}`);
+  };
   return (
     <div className="page">
       <div className="row sp wrap">
         <div><h1>{!sees ? `תשלומי ${monthName(m)}` : closed ? (wait.length ? `${wait.length === 1 ? "מפעיל אחד מחכה" : `${wait.length} מפעילים מחכים`} לאישור` : `כל התשלומים של ${monthName(m)} אושרו`) : `${monthName(m)} עוד פתוח`}</h1><p className="mut">הסכום נבנה מהנוכחות שדווחה. מפגש בלי דיווח לא משולם.{!sees && " אישור התשלומים נעשה בבקרה הכספית."}</p></div>
-        <div className="chips" role="group" aria-label="חודש">{[prev, cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => setM(x)}>{monthName(x)}</button>)}</div>
+        <div className="chips" role="group" aria-label="חודש">{[prev, cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => { setM(x); setBulk(""); }}>{monthName(x)}</button>)}</div>
       </div>
       <dl className="kp">
         <div><dt>סך הכול</dt><dd className="num">{num(tot)} ₪<small>{off ? `${num(off)} ₪ מתוכם מתקציב הקהילה, על הנחות` : `${rows.length} מפעילים`}</small></dd></div>
@@ -162,38 +174,55 @@ function Pay({ w }: { w: World }) {
         <div><dt>חריגים</dt><dd className="num">{rows.reduce((a, r) => a + r.gaps, 0)}<small>מפגשים בלי דיווח</small></dd></div>
         <div><dt>עלות להגעה</dt><dd className="num">{num(tot / Math.max(1, rows.reduce((a, r) => a + r.came, 0)))} ₪<small>ממוצע לכל השירותים</small></dd></div>
       </dl>
-      {sees && okNow.length > 1 && <div><Btn v="main" onClick={() => okNow.forEach((r) => act({ t: "pay", month: m, prov: r.prov, sum: r.sum }))}>לאשר את {okNow.length} המפעילים בלי חריגים</Btn></div>}
-      <div className="card xs"><table className="tb"><thead><tr><th>מפעיל</th><th className="hide-m">מפגשים</th><th>הגעות</th><th className="hide-m">אי הגעות</th><th>סכום</th><th>מצב</th></tr></thead><tbody>
-        {rows.map((r) => <PayLine key={r.prov} sees={sees} w={w} r={r} closed={closed} open={o === r.prov} toggle={() => setO(o === r.prov ? null : r.prov)} />)}
+      {sees && okNow.length > 1 && <div><Btn v="main" onClick={all}>לאשר את {okNow.length} המפעילים בלי חריגים</Btn></div>}
+      {bulk && <p role="status" className="card pad">{bulk}</p>}
+      <div className="card xs"><table className="tb"><thead><tr><th>מפעיל</th><th className="hide-m">מפגשים</th><th>הגעות</th><th className="hide-m">אי הגעות</th><th>לתשלום</th><th>מצב</th></tr></thead><tbody>
+        {rows.map((r) => <PayLine key={r.prov} sees={sees} w={w} r={r} why={why(r)} closed={closed} open={o === r.prov} show={() => setO(r.prov)} toggle={() => setO(o === r.prov ? null : r.prov)} confirm={() => setAsk(r)} />)}
       </tbody></table></div>
-      {sees && <div className="row wrap"><Save name={`תשלומים-${monthName(m)}`} make={() => csv(REPORTS.find((r) => r.id === "payments")!.rows(w, { month: m }))}>קובץ לחשבות</Save><span className="sm mut">אישור כאן אומר שהסכום נבדק. הכסף עובר במערכת הכספים, ואחרי ההעברה רושמים כאן את האסמכתה.</span></div>}
+      {sees && <div className="row wrap"><Save name={`תשלומים-${monthName(m)}`} make={() => csv(REPORTS.find((r) => r.id === "payments")!.rows(w, { month: m }))}>קובץ לחשבות</Save><span className="sm mut">אישור כאן אומר שהסכום נבדק. הכסף עובר במערכת הכספים, ומשתמש אחר רושם כאן את האסמכתה.</span></div>}
+      {ask && <Sheet title="לאשר תשלום" onClose={() => setAsk(null)} foot={<Btn v="main" big wide onClick={() => { one(ask); setAsk(null); }}>לאשר {num(ask.due)} ₪</Btn>}>
+        <p>{ask.prov}, {monthName(ask.month)}: {num(ask.due)} ₪ על {num(ask.sessions)} מפגשים. אחרי האישור החשבון לא משתנה.</p>
+      </Sheet>}
     </div>
   );
 }
-function PayLine({ w, r, closed, open, toggle, sees }: { sees: boolean; w: World; r: PayRow; closed: boolean; open: boolean; toggle: () => void }) {
+function PayLine({ w, r, why, closed, open, show, toggle, confirm, sees }: { sees: boolean; w: World; r: PayRow; why: string | null; closed: boolean; open: boolean; show: () => void; toggle: () => void; confirm: () => void }) {
   const b = payBlock(r, closed);
   const gap = r.lines.find((l) => l.gaps);
   const [ref, setRef] = useState("");
+  const [said, setSaid] = useState("");
   const back = r.paid?.st === "failed";
+  const approved = !!r.paid && !back;
+  const nbName = (id: string) => w.nbs.find((n) => n.id === id)?.name ?? "";
+  const svcName = (id: string) => { const s = w.services.find((x) => x.id === id); return s ? `${tpl(s).name}, ${nbName(s.nb)}` : ""; };
+  const pad = { padding: "10px 12px 0" };
   return (
     <>
-      <tr><td><button type="button" className="lnk" aria-expanded={open} onClick={toggle}>{r.prov}</button></td><td className="num hide-m">{num(r.sessions)}</td><td className="num">{num(r.came)}</td><td className="num hide-m">{num(r.missed)}</td><td className="num"><b>{num(r.sum)}</b></td>
-        <td>{r.paid && !back ? <Tag tone={r.paid.st === "paid" ? "green" : "blue"}>{r.paid.st === "paid" ? "שולם" : `אושר ${dm(r.paid.day)}`}</Tag> : b ? <Tag tone={closed ? "red" : ""}>{b}</Tag> : !sees ? "דווח" : <Btn onClick={() => act({ t: "pay", month: r.month, prov: r.prov, sum: r.sum })}>{back ? "לאשר שוב" : "לאשר"}</Btn>}</td></tr>
-      {open && <tr className="sub"><td colSpan={6}><table className="tb"><tbody>{r.lines.map((l) => <tr key={l.s.id}><td>{tpl(l.s).name}, {w.nbs.find((n) => n.id === l.s.nb)!.name}</td><td className="num">{l.sessions} מפגשים</td><td className="num">{num(l.came)} הגעות</td><td className="num">{num(l.sum)} ₪</td><td>{l.gaps ? <Tag tone="red">{l.gaps} בלי דיווח</Tag> : ""}</td></tr>)}</tbody></table>{gap && closed && (!r.paid || back) && <FixGap w={w} svc={gap.s.id} month={r.month} />}
-        {r.relief > 0 && <p style={{ padding: "10px 12px 0" }}>{num(r.relief)} ₪ מתוך הסכום הם הנחות, מתקציב הקהילה.</p>}
-        {back && <p style={{ padding: "10px 12px 0" }}><Tag tone="red">חזר</Tag> {r.paid!.ref}</p>}
-        {r.paid?.st === "paid" && <p style={{ padding: "10px 12px 0" }}>אסמכתה {r.paid.ref}</p>}
-        {r.paid && !r.paid.st && <div className="row wrap" style={{ padding: "10px 12px 0" }}><label className="row"><span>תשובת הכספים</span><input type="text" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="אסמכתה, או סיבת ההחזרה" /></label><Btn v="main" disabled={!ref.trim()} onClick={() => act({ t: "payref", month: r.month, prov: r.prov, ok: true, ref })}>שולם</Btn><Btn disabled={!ref.trim()} onClick={() => act({ t: "payref", month: r.month, prov: r.prov, ok: false, ref })}>חזר</Btn></div>}</td></tr>}
+      <tr><td><button type="button" className="lnk" aria-expanded={open} onClick={toggle}>{r.prov}</button></td><td className="num hide-m">{num(r.sessions)}</td><td className="num">{num(r.came)}</td><td className="num hide-m">{num(r.missed)}</td><td className="num"><b>{num(r.due)}</b></td>
+        <td><div className="row wrap">{approved ? <Tag tone={r.paid!.st === "paid" ? "green" : "blue"}>{r.paid!.st === "paid" ? "שולם" : `אושר ${dm(r.paid!.day)}`}</Tag> : <>
+          {b && <Tag tone={closed ? "red" : ""}>{b}</Tag>}{!sees ? !b && "דווח" : <Btn onClick={() => { if (why) { setSaid(why); show(); } else confirm(); }}>{back ? "לאשר שוב" : "לאשר"}</Btn>}</>}</div></td></tr>
+      {open && <tr className="sub"><td colSpan={6}>
+        {said && why && !approved && <p style={pad} role="alert"><b>אי אפשר לאשר: {why}</b></p>}
+        <table className="tb"><tbody>{r.lines.map((l) => <tr key={l.s.id}><td>{tpl(l.s).name}, {nbName(l.s.nb)}</td><td className="num">{l.sessions} מפגשים</td><td className="num">{num(l.came)} הגעות</td><td className="num">{num(l.sum)} ₪</td><td>{l.gaps ? <Tag tone="red">{l.gaps} בלי דיווח</Tag> : ""}</td></tr>)}
+          {r.adj.map((x) => <tr key={x.id}><td colSpan={3}>תיקון מ{monthName(x.month)}{x.svc ? `: ${svcName(x.svc)}, ${dm(x.day)}` : ": יתרה שעברה"}</td><td className="num">{num(x.sum)} ₪</td><td /></tr>)}
+        </tbody></table>
+        {r.excluded > 0 && <p style={pad}>{num(r.excluded)} ₪ על {r.outside.length === 1 ? "מפגש אחד" : `${r.outside.length} מפגשים`} מחוץ לתקופת ההסכם לא נכנסים לתשלום: {r.outside.map((x) => dm(x.day)).join(", ")}.</p>}
+        {gap && closed && !approved && <FixGap w={w} svc={gap.s.id} month={r.month} />}
+        {r.relief > 0 && <p style={pad}>{num(r.relief)} ₪ מתוך הסכום הם הנחות, מתקציב הקהילה.</p>}
+        {back && <p style={pad}><Tag tone="red">חזר</Tag> {r.paid!.ref}</p>}
+        {r.paid?.st === "paid" && <p style={pad}>אסמכתה {r.paid.ref}</p>}
+        {sees && r.paid && !r.paid.st && (r.paid.by === net.me?.id ? <p style={pad}>אושר על ידך. את תשובת הכספים רושם משתמש אחר.</p> : <div className="row wrap" style={pad}><label className="row"><span>תשובת הכספים</span><input type="text" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="אסמכתה, או סיבת ההחזרה" /></label><Btn v="main" disabled={!ref.trim()} onClick={() => act({ t: "transfer", month: r.month, prov: r.prov, ok: true, ref })}>שולם</Btn><Btn disabled={!ref.trim()} onClick={() => act({ t: "transfer", month: r.month, prov: r.prov, ok: false, ref })}>חזר</Btn></div>)}</td></tr>}
     </>
   );
 }
-/** סגירת חריג ישירות ממסך התשלום */
+/** סגירת חריג ישירות ממסך התשלום. רק למי שמותר לו לרשום נוכחות בקבוצה */
 function FixGap({ w, svc, month }: { w: World; svc: string; month: number }) {
   const s = w.services.find((x) => x.id === svc)!;
   const [on, setOn] = useState(false);
   const day = useCalc((x) => gaps(x, month, Math.min(monthEnd(month), x.day)).find((g) => g.s.id === svc)?.day ?? null, [svc, month]);
   if (day === null) return null;
-  return <><p style={{ padding: "10px 12px 0" }}>חסר דיווח ל{tpl(s).short} ב-{dm(day)}. <Btn onClick={() => setOn(true)}>לרשום נוכחות</Btn></p>{on && <LateRoll w={w} j={{ key: "", kind: "gap", when: 0, size: 0, title: "", why: "", svc, day }} close={() => setOn(false)} />}</>;
+  const can = !!net.me && may(w, net.me, { t: "report", svc, day, n: 0, came: [], guests: 0 });
+  return <><p style={{ padding: "10px 12px 0" }}>חסר דיווח ל{tpl(s).short} ב-{dm(day)}. {can ? <Btn onClick={() => setOn(true)}>לרשום נוכחות</Btn> : `המפעיל שולח בקשה, ורכז השכונה מאשר.`}</p>{on && <LateRoll w={w} j={{ key: "", kind: "gap", when: 0, size: 0, title: "", why: "", svc, day }} close={() => setOn(false)} />}</>;
 }
 
 export function Save({ name, make, children }: { name: string; make: () => string; children: ReactNode }) {

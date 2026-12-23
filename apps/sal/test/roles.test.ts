@@ -28,7 +28,7 @@ beforeAll(async () => {
 const as = (id: string): World => (P.enter(id), net.world!);
 
 describe("כל אחד רואה רק את התפקיד שלו, ויש לו עבודה להיום", () => {
-  it("אפשר להיכנס בשמונה תפקידים", () => expect(P.roles().map((r) => r.id)).toEqual(["ronit", "studio", "ops-pz", "fin", "ops", "prof", "state", "haim"]));
+  it("אפשר להיכנס בתשעה תפקידים", () => expect(P.roles().map((r) => r.id)).toEqual(["ronit", "studio", "ops-pz", "fin", "fin2", "ops", "prof", "state", "haim"]));
   it("אזרח: רק התיק שלו", () => {
     const w = as("haim");
     expect(w.people.map((p) => p.id)).toEqual([U.haim!.pid]);

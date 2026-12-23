@@ -330,6 +330,8 @@ export interface Provider {
   name: string;
   /** עד איזה יום המסמך בתוקף. אין ערך: חסר */
   docs: Partial<Record<DocId, number>>;
+  /** תקופות ההסכם: מיום עד יום */
+  terms?: [number, number][];
 }
 export interface Batch {
   day: number;
@@ -338,10 +340,33 @@ export interface Batch {
   ok: number;
   bad: number;
 }
+/** זיכוי או חיוב שנוצר כשתוקן מפגש בחודש שכבר אושר */
+export interface Adj {
+  id: string;
+  prov: string;
+  /** חודש המקור */
+  month: number;
+  svc: string;
+  day: number;
+  sum: number;
+  at: number;
+  /** באיזה חודש נבלע */
+  used?: number;
+}
 export interface Payment {
+  /** מה שאושר לתשלום */
   sum: number;
   day: number;
   by: string;
+  /** מי רשם את תשובת הכספים */
+  refBy?: string;
+  /** מה שנשמר ברגע האישור. אין בחשבונות שאושרו לפני כן */
+  base?: number;
+  relief?: number;
+  excluded?: number;
+  outside?: { svc: string; day: number; sum: number }[];
+  adj?: Adj[];
+  lines?: { svc: string; came: number; missed: number; sum: number; days: { day: number; came: number; sum: number }[] }[];
   /** תשובת מערכת הכספים: שולם עם אסמכתה, או חזר */
   st?: "paid" | "failed";
   ref?: string;
@@ -386,6 +411,7 @@ export interface Ops {
   /** רשומות מפגש, לפי "קבוצה|יום" */
   ses?: Record<string, Session>;
   asks?: FixAsk[];
+  adj?: Adj[];
   prov: Provider[];
   /** אישורי תשלום: "חודש|מפעיל" */
   pay: Record<string, Payment>;
@@ -527,6 +553,8 @@ export type Action =
   | { t: "comm"; nb: string; sum: number; what: string }
   | { t: "compend"; comp: string }
   | { t: "payref"; month: number; prov: string; ok: boolean; ref: string }
+  | { t: "approve"; month: number; prov: string; sum: number }
+  | { t: "transfer"; month: number; prov: string; ok: boolean; ref: string }
   | { t: "assign"; moves: [pid: string, comp: string][] }
   | { t: "compadd"; nb: string; name: string }
   | { t: "away"; comp: string; until: number; cover: string }
