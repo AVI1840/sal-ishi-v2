@@ -56,7 +56,7 @@ const page = "file://" + path.resolve(__dirname, "../../../dist/sal-single/index
       return !!document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)?.closest(".said");
     }));
     if (covered) bad.push("ההודעה הצפה מכסה את לחצן השליחה");
-    await p.screenshot({ path: process.env.SHOTS + "/roll-sent-phone.png" });
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/roll-sent-phone.png" });
     await ctx.close();
   }
 
