@@ -47,6 +47,15 @@ const page = "file://" + path.resolve(__dirname, "../../../dist/sal-single/index
     if (!box || box.y < 0 || box.y + box.height > 844) bad.push("הכרטיס שנשלח לא נשאר על המסך");
     console.log(`נגיעה: ${here} מתוך ${total} ברשימה, ${taps} נגיעות ו-${String(here).length} הקלדות, ${((Date.now() - start) / 1000).toFixed(1)} שניות מכונה`);
     await wide(p, "אחרי שליחה");
+    // המונה בשורה אחת, וההודעה הצפה לא מכסה את השליחה של הקבוצה הבאה
+    const ys = await p.locator(".att .count").first().locator("button, input").evaluateAll((xs) => xs.map((x) => Math.round(x.getBoundingClientRect().top)));
+    if (Math.max(...ys) - Math.min(...ys) > 4) bad.push("המונה נשבר ליותר משורה: " + ys.join(","));
+    const covered = await p.evaluate(() => [...document.querySelectorAll(".att .send .btn")].some((b) => {
+      const q = b.getBoundingClientRect();
+      if (q.top < 0 || q.bottom > innerHeight) return false;
+      return !!document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)?.closest(".said");
+    }));
+    if (covered) bad.push("ההודעה הצפה מכסה את לחצן השליחה");
     await p.screenshot({ path: process.env.SHOTS + "/roll-sent-phone.png" });
     await ctx.close();
   }

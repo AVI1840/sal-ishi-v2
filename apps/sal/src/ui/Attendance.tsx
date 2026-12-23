@@ -34,7 +34,7 @@ export function Attendance({ w, svc, day, mode, done }: { w: World; svc: string;
   return (
     <div className="col att">
       <div className="row wrap"><label className="row" htmlFor={`room-${svc}-${day}`}><b>כמה אנשים בחדר</b></label>
-        <div className="row step"><Btn onClick={() => set((n ?? 0) - 1)} disabled={!n} aria-label="פחות אחד">-</Btn><input id={`room-${svc}-${day}`} className="inp num" type="number" inputMode="numeric" min={0} value={room} onChange={(e) => setRoom(e.target.value.replace(/\D/g, "").slice(0, 3))} /><Btn onClick={() => set((n ?? 0) + 1)} aria-label="עוד אחד">+</Btn></div>
+        <div className="row count"><Btn onClick={() => set((n ?? 0) - 1)} disabled={!n} aria-label="פחות אחד">-</Btn><input id={`room-${svc}-${day}`} className="inp num" type="number" inputMode="numeric" min={0} value={room} onChange={(e) => setRoom(e.target.value.replace(/\D/g, "").slice(0, 3))} /><Btn onClick={() => set((n ?? 0) + 1)} aria-label="עוד אחד">+</Btn></div>
       </div>
       <div className="names">
         {roster.map(({ p, e }) => {
