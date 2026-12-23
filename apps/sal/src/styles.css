@@ -193,10 +193,10 @@ textarea,input[type=text],input[type=search],select{border:1px solid var(--line2
 .rows{list-style:none;padding:0;margin:0}.rows li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}@media(min-width:701px){.rows.only-m{display:none}}
 /* כותרת: שורת נתוני תרגול ותפריט המשתמש */
 .top .demo{display:inline;font-size:13px;min-width:0;line-height:1.25}.top .day{margin-inline-start:auto}
-.who{position:relative}.who>summary{list-style:none;cursor:pointer;display:flex;gap:6px;align-items:center;min-height:36px;padding:0 11px;border-radius:8px;background:#274464;font-weight:600;font-size:14px}.who>summary::-webkit-details-marker{display:none}
-.who>div{position:absolute;inset-inline-end:0;top:42px;z-index:40;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:var(--sh);padding:6px;display:grid;gap:4px;min-width:170px}
+.top .who{position:relative}.top .who>summary{list-style:none;cursor:pointer;display:flex;gap:6px;align-items:center;min-height:36px;padding:0 11px;border-radius:8px;background:#274464;font-weight:600;font-size:14px}.top .who>summary::-webkit-details-marker{display:none}
+.top .who>div{position:absolute;inset-inline-end:0;top:42px;z-index:40;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:var(--sh);padding:6px;display:grid;gap:4px;min-width:170px}
 .top .day .who>div button{background:#fff;color:var(--ink);text-align:start;min-height:44px}.top .day .who>div button:hover{background:var(--tint)}
-@media(max-width:700px){.top .brand{display:flex}.top .brand span,.who>summary span{display:none}.top .demo{font-size:11.5px}.top{gap:8px;padding:0 10px}}
+@media(max-width:700px){.top .brand{display:flex}.top .brand span,.top .who>summary span{display:none}.top .demo{font-size:11.5px}.top{gap:8px;padding:0 10px}}
 /* כניסה */
 .gate.login{padding:24px 16px;place-items:start center}
 @media(min-width:900px){.gate.login .enter{grid-template-columns:1fr 1fr;gap:10px}}
