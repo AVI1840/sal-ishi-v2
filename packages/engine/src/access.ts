@@ -104,6 +104,8 @@ export function may(w: World, u: User, a: Action): boolean {
 }
 
 const sesOf = (w: World, ids: Set<string>) => Object.fromEntries(Object.entries(w.ops.ses ?? {}).filter(([, r]) => ids.has(r.svc)));
+/** להצגה בלבד: האם להציע למשתמש לרשום נוכחות בקבוצה. הפעולה עצמה עוברת ב-step, ושם נבדקת */
+export const canRecord = (w: World, u: User, svc: string) => may(w, u, { t: "report", svc, day: w.day, n: 0, came: [], guests: 0 });
 const bare = (w: World): World => ({ ...w, people: [], past: [], log: [], decisions: [], asked: {}, last: null, ops: { prov: [], pay: {}, batches: [], nag: {} } });
 /** תיק בלי פרטים אישיים: רק מה שצריך כדי לחשב תשלום */
 const slim = (p: Person, name = false): Person => ({

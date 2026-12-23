@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { live, recorded, tpl } from "@sal-ishi/engine/core";
 import { reqs, sugs } from "@sal-ishi/engine/policy";
-import { may } from "@sal-ishi/engine/access";
+import { canRecord } from "@sal-ishi/engine/access";
 import { refuse } from "@sal-ishi/engine/checks";
 import { gaps, seesPay, jobs, payBlock, payments, roster, team, type Job, type PayRow } from "@sal-ishi/engine/ops";
 import { REPORTS, CODEBOOK, csv } from "@sal-ishi/engine/reports";
@@ -221,7 +221,7 @@ function FixGap({ w, svc, month }: { w: World; svc: string; month: number }) {
   const [on, setOn] = useState(false);
   const day = useCalc((x) => gaps(x, month, Math.min(monthEnd(month), x.day)).find((g) => g.s.id === svc)?.day ?? null, [svc, month]);
   if (day === null) return null;
-  const can = !!net.me && may(w, net.me, { t: "report", svc, day, n: 0, came: [], guests: 0 });
+  const can = !!net.me && canRecord(w, net.me, svc);
   return <><p style={{ padding: "10px 12px 0" }}>חסר דיווח ל{tpl(s).short} ב-{dm(day)}. {can ? <Btn onClick={() => setOn(true)}>לרשום נוכחות</Btn> : `המפעיל שולח בקשה, ורכז השכונה מאשר.`}</p>{on && <LateRoll w={w} j={{ key: "", kind: "gap", when: 0, size: 0, title: "", why: "", svc, day }} close={() => setOn(false)} />}</>;
 }
 
