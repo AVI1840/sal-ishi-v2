@@ -1,5 +1,6 @@
 // התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
 import { BASE, CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
+import { away, enrolled } from "./attendance";
 import { active, capOf, compNow, everyone, live, priceOf, recorded, runs, sessions, svcOf, tpl } from "./core";
 import { CASE, cases, orders } from "./fit";
 import { byNb, scale, supply } from "./metrics";
@@ -37,12 +38,14 @@ export interface Gap {
   n: number;
 }
 export function gaps(w: World, from = w.day - 7, to = w.day): Gap[] {
-  const by = roster(w);
+  const by = new Map<string, { p: Person; e: Enrollment }[]>();
+  for (const p of everyone(w)) for (const e of p.enr) if (e.status === "active" || (e.end !== undefined && e.end >= from)) (by.get(e.svc) ?? by.set(e.svc, []).get(e.svc)!).push({ p, e });
   const out: Gap[] = [];
   for (const s of w.services) {
     if (!runs(w, s) || !s.hour) continue;
     for (const d of sessions(s, from, to)) {
-      const xs = (by.get(s.id) ?? []).filter((x) => x.e.start <= d && x.p.hospital === undefined);
+      if (w.ops.ses?.[`${s.id}|${d}`]) continue;
+      const xs = (by.get(s.id) ?? []).filter((x) => enrolled(x.e, d) && !away(x.p, d));
       if (xs.length && !xs.some((x) => x.e.att.some((a) => a[0] === d && a[1] !== "cancelled"))) out.push({ key: `gap|${s.id}|${d}`, s, day: d, n: xs.filter((x) => !recorded(x.e, d)).length });
     }
   }
@@ -415,19 +418,23 @@ export function applyOps(w: World, a: Action): string | null {
         const p = provOf(w, s.provider);
         if (p && !ready(w, p)) return "";
         s.status = undefined;
+        s.stopped = undefined;
         return `חודשה הפעילות: ${t}`;
       }
       if (a.status === "paused") {
         s.status = "paused";
+        s.stopped = w.day;
         return `הוקפאה הפעילות: ${t}. הנקודות השמורות חזרו`;
       }
       let k = 0;
       for (const p of w.people) for (const e of p.enr) if (e.svc === s.id && (e.status === "active" || e.status === "wait" || e.status === "proposed")) {
         if (e.status === "active") { p.lost = { tpl: s.tpl, day: w.day }; k++; }
+        if (e.status !== "active") e.never = true;
         e.status = "ended"; e.end = w.day; e.why = "השירות נסגר";
       }
       s.taken = 0;
       s.status = "closed";
+      s.stopped = w.day;
       return `נסגר השירות: ${t}. ${k} אנשים עברו למלוות שלהם כדי לקבל חלופה`;
     }
     case "nag":

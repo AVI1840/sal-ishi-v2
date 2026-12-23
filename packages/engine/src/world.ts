@@ -1,7 +1,7 @@
 // העולם: קידום יום אחרי יום, והפעולות שמשנות אותו.
 // הכול דטרמיניסטי: אותן פעולות באותו סדר נותנות תמיד אותה תוצאה.
 import { BARRIERS, CATS, DEFAULT_RULES, GOALS, GOAL_IDS, T } from "./data";
-import { active, capOf, charge, check, full, hits, lastCame, open, person, ptsOf, recorded, relief, say, svcOf, tpl, trailing } from "./core";
+import { active, capOf, check, full, hits, lastCame, open, person, ptsOf, recorded, relief, say, svcOf, tpl, trailing } from "./core";
 import { kept } from "./match";
 import { workdays } from "./triage";
 import { applyOps, spread } from "./ops";
@@ -11,6 +11,8 @@ import { reasonOf } from "./reason";
 import { applyFit, NOPE, OVER, refuse } from "./fit";
 import type { Action, BarrierId, Enrollment, Fix, LogRow, Person, Role, Service, World, Pick } from "./types";
 import { NOW, type Ctx } from "./version";
+import { correct, record, session } from "./attendance";
+import { charge, help } from "./money";
 import { dm, DOW, hash, rel, wd } from "./util";
 
 /** מה שמייצר נתוני תרגול ומצטרף לקידום היום. כשהנתונים אמיתיים (w.real) לא קוראים לו בכלל */
@@ -68,14 +70,10 @@ export function deliver(w: World, p: Person, e: Enrollment) {
   for (const b of p.barriers) if (t.helps.includes(b.id) && b.solved === undefined && t.key === "bars") b.solved = w.day;
 }
 
-/** ההנחה שאושרה לאדם נרשמת על תקציב הקהילה, כדי שהמפעיל יקבל את המחיר המלא */
-export function help(p: Person, s: Service, day: number, id: string) {
-  const n = relief(p, s);
-  if (n > 0) (p.sub ??= []).push([day, n, id]);
-}
-
 export function end(w: World, e: Enrollment, why: string) {
   if (e.status === "active") svcOf(w, e.svc).taken--;
+  // המתנה או הצעה שנסגרו: האדם אף פעם לא היה רשום
+  if (e.status !== "active") e.never = true;
   e.status = "ended";
   e.end = w.day;
   e.why = why;
@@ -403,8 +401,45 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
       log(w, { role: "provider", who: s.provider, kind: "act", text: `דיווח נוכחות: ${t.name}, ${dm(d)}. ${a.came.length} הגיעו.` });
       return;
     }
+    case "report": {
+      const s = svcOf(w, a.svc);
+      record(w, a.svc, a.day, a, ctx.by, a.why);
+      delete w.ops.nag[`gap|${s.id}|${a.day}`];
+      log(w, { role: a.why ? "ops" : "provider", who: a.why ? "ניהול" : s.provider, kind: "act", text: `דיווח נוכחות: ${tpl(s).name}, ${dm(a.day)}. ${a.came.length} הגיעו.` });
+      return;
+    }
+    case "fix": {
+      const s = svcOf(w, a.svc);
+      const before = session(w, a.svc, a.day)!.came.length;
+      correct(w, a.svc, a.day, a, ctx.by, a.why);
+      log(w, { role: "ops", who: "תיקון", kind: "act", text: `תיקון נוכחות: ${tpl(s).name}, ${dm(a.day)}. ${before} הגיעו, תוקן ל-${a.came.length}.` });
+      return;
+    }
+    case "fixask": {
+      const s = svcOf(w, a.svc);
+      (w.ops.asks ??= []).push({ id: `f${++w.seq}`, svc: a.svc, day: a.day, n: a.n, came: a.came, guests: a.guests, why: a.why, by: ctx.by, at: w.day, st: "open", rev: session(w, a.svc, a.day)?.rev ?? -1 });
+      log(w, { role: "provider", who: s.provider, kind: "act", text: `בקשת תיקון נוכחות: ${tpl(s).name}, ${dm(a.day)}` });
+      return;
+    }
+    case "fixset": {
+      const x = w.ops.asks!.find((y) => y.id === a.id)!;
+      const s = svcOf(w, x.svc);
+      x.st = a.ok ? "ok" : "no";
+      x.done = w.day;
+      x.doneBy = ctx.by;
+      if (a.why.trim()) x.answer = a.why.trim();
+      if (a.ok) {
+        if (x.rev < 0) record(w, x.svc, x.day, x, x.by, x.why);
+        else correct(w, x.svc, x.day, x, x.by, x.why);
+        delete w.ops.nag[`gap|${x.svc}|${x.day}`];
+      }
+      log(w, { role: "ops", who: "ניהול", kind: "decision", text: `${a.ok ? "אושר" : "נדחה"} תיקון נוכחות: ${tpl(s).name}, ${dm(x.day)}` });
+      return;
+    }
     case "hospital": {
       const p = person(w, a.pid);
+      // אשפוז נשמר כתקופה: אחרי שחוזרים הביתה עדיין אי אפשר לדווח על הימים האלה
+      if (!a.on && p.hospital !== undefined) (p.stays ??= []).push([p.hospital, w.day]);
       p.hospital = a.on ? w.day : undefined;
       if (!a.on) p.callback = w.day;
       log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: a.on ? "דווח אשפוז. המפגשים הוקפאו והנקודות חזרו." : "חזרה הביתה. המפגשים הופעלו, ונקבעה שיחה." });

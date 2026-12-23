@@ -1,6 +1,8 @@
 // כל פעולה נבדקת לפני שהיא נרשמת. קודם הצורה (סוג וטווח), ואחרי ההרשאה גם התוכן והמצב.
 // כל סוג פעולה חייב שורה כאן: סוג בלי בדיקה לא עובר typecheck.
 import { BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
+import type { User } from "./access";
+import { countBlock, happened, sameCount, session } from "./attendance";
 import { check, recorded, sessions } from "./core";
 import { CASE_IDS, CLOSES, NOPE, OVERS } from "./fit";
 import { DOC_IDS, gates, provOf, ready } from "./ops";
@@ -67,6 +69,10 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   suggest: shape({ nb: id, name: str(80, 1), tpl: id, note: TEXT }),
   welcome: shape({ pid: id, goals: GOALS, barriers: BARS, a: ANSWERS, channel: oneOf(["app", "phone"]) }, { avoid: bool, prefs: PREFS }),
   roll: shape({ svc: id, came: arr(id, 500) }, { day }),
+  report: shape({ svc: id, day, n: int(0, 2000), came: arr(id, 500), guests: int(0, 500) }, { why: TEXT }),
+  fix: shape({ svc: id, day, rev: int(0, 100000), n: int(0, 2000), came: arr(id, 500), guests: int(0, 500), why: TEXT }),
+  fixask: shape({ svc: id, day, n: int(0, 2000), came: arr(id, 500), guests: int(0, 500), why: TEXT }),
+  fixset: shape({ id, ok: bool, why: TEXT }),
   decide: shape({ key: str(200, 1), choice: str(80, 1) }),
   rules: shape({ rules: like(DEFAULT_RULES), label: str(200) }),
   view: shape({ pid: id }),
@@ -103,7 +109,7 @@ export function clean(a: unknown): Action | null {
 
 type Of<K extends Action["t"]> = Extract<Action, { t: K }>;
 /** null: אפשר להמשיך. אחרת: מה לא עבר ומה עושים */
-type Rule<K extends Action["t"]> = (w: World, a: Of<K>) => string | null;
+type Rule<K extends Action["t"]> = (w: World, a: Of<K>, u: User) => string | null;
 
 const GONE = "הנתון לא נמצא. לרענן ולנסות שוב";
 const who = (w: World, pid: string) => w.people.find((p) => p.id === pid);
@@ -122,7 +128,54 @@ const fits = (w: World, pid: string, sid: string, ignore?: string, wait = false)
   return b && !(wait && b.code === "full") ? b.text : null;
 };
 
+/** המפעיל מדווח לבד על היום ועל יומיים אחורה. אחרי זה מבקשים תיקון */
+export const REPORT_DAYS = 2;
+const WHY = "צריך לכתוב למה";
+/** מפגש שאפשר לדווח עליו: היה בלוח, לא בוטל וכבר הגיע יומו */
+const meeting = (w: World, sid: string, d: number): string | null => {
+  const s = svc(w, sid);
+  if (!s) return GONE;
+  if (d > w.day) return "המפגש עוד לא התקיים";
+  return happened(s, d) ? null : "אין מפגש של הקבוצה ביום הזה";
+};
+
 const RULES: { [K in Action["t"]]?: Rule<K> } = {
+  report: (w, a, u) => {
+    const no = meeting(w, a.svc, a.day);
+    if (no) return no;
+    if (u.role === "provider" && a.day < w.day - REPORT_DAYS) return "עברו יותר מיומיים. שולחים בקשת תיקון לרכזת";
+    if (u.role !== "provider" && !a.why?.trim()) return "צריך לכתוב למה רושמים במקום המפעיל";
+    if (session(w, a.svc, a.day)) return "המפגש כבר דווח. אפשר לתקן";
+    return countBlock(w, svc(w, a.svc)!, a.day, a);
+  },
+  fix: (w, a, u) => {
+    const no = meeting(w, a.svc, a.day);
+    if (no) return no;
+    const r = session(w, a.svc, a.day);
+    if (!r) return "המפגש עוד לא דווח. קודם מדווחים";
+    if (r.rev !== a.rev) return "מישהו עדכן בינתיים. לרענן ולבדוק שוב";
+    if (u.role === "provider" && a.day !== w.day) return "אחרי יום המפגש שולחים בקשת תיקון לרכזת";
+    if (!a.why.trim()) return WHY;
+    return sameCount(r, a) ? "אין שינוי מול מה שכבר רשום" : countBlock(w, svc(w, a.svc)!, a.day, a, r.came);
+  },
+  fixask: (w, a) => {
+    const no = meeting(w, a.svc, a.day);
+    if (no) return no;
+    if (w.ops.asks?.some((x) => x.svc === a.svc && x.day === a.day && x.st === "open")) return "כבר יש בקשה פתוחה על המפגש הזה";
+    if (!a.why.trim()) return WHY;
+    const r = session(w, a.svc, a.day);
+    if (r && a.day === w.day) return "היום אפשר לתקן ישירות, בלי בקשה";
+    if (r && sameCount(r, a)) return "אין שינוי מול מה שכבר רשום";
+    return countBlock(w, svc(w, a.svc)!, a.day, a, r?.came);
+  },
+  fixset: (w, a) => {
+    const x = w.ops.asks?.find((y) => y.id === a.id);
+    if (!x || x.st !== "open") return "הבקשה כבר טופלה";
+    if (!a.ok) return a.why.trim() ? null : "צריך לכתוב למה הבקשה נדחית";
+    const r = session(w, x.svc, x.day);
+    if ((r?.rev ?? -1) !== x.rev) return "הנתונים השתנו מאז הבקשה. לדחות אותה ולבקש בקשה חדשה";
+    return countBlock(w, svc(w, x.svc)!, x.day, x, r?.came);
+  },
   enroll: (w, a) => fits(w, a.pid, a.svc, undefined, true),
   propose: (w, a) => (a.eid && !enrol(who(w, a.pid), a.eid) ? GONE : fits(w, a.pid, a.svc, a.eid)),
   swap: (w, a) => (enrol(who(w, a.pid), a.eid)?.status === "active" ? fits(w, a.pid, a.svc, a.eid) : "השירות שרוצים להחליף כבר לא בסל"),
@@ -262,7 +315,16 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
   },
 };
 
-export function refuse(w: World, a: Action): string | null {
-  const f = RULES[a.t] as ((w: World, a: Action) => string | null) | undefined;
-  return f ? f(w, a) : null;
+export function refuse(w: World, a: Action, u: User): string | null {
+  const f = RULES[a.t] as ((w: World, a: Action, u: User) => string | null) | undefined;
+  return f ? f(w, a, u) : null;
+}
+/** מה אומרים למשתמש אחרי שהפעולה נשמרה */
+export function said(a: Action): string {
+  switch (a.t) {
+    case "report": case "fix": return a.came.length === 1 ? "נשמר, אחד הגיע" : `נשמר, ${a.came.length} הגיעו`;
+    case "fixask": return "הבקשה נשלחה לרכזת";
+    case "fixset": return a.ok ? "התיקון אושר" : "הבקשה נדחתה";
+    default: return "נשמר";
+  }
 }

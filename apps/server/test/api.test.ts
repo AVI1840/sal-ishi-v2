@@ -1,3 +1,4 @@
+import { happened, rosterOn } from "@sal-ishi/engine/attendance";
 import { check as fits } from "@sal-ishi/engine/core";
 import { execFileSync } from "node:child_process";
 import { createHash, createSign, generateKeyPairSync, randomUUID } from "node:crypto";
@@ -46,7 +47,7 @@ describe("אירועים", () => {
     const two = new Service(db, { demo: true, seed, secret: "k" });
     await two.start();
     const g = gaps(two.world, 0, 1).find((x) => x.s.nb === "pz")!;
-    await s.act({ id: "v", name: "מפעיל", role: "provider", prov: g.s.provider }, { t: "roll", svc: g.s.id, came: [] });
+    await s.act({ id: "v", name: "מפעיל", role: "provider", prov: g.s.provider }, { t: "report", svc: g.s.id, day: 0, n: 0, came: [], guests: 0 });
     await two.sync();
     const w = two.view(U.ronit!);
     const xs = w.people.filter((x) => x.hospital === undefined).flatMap((x) => x.enr.filter((e) => e.svc === g.s.id && e.status === "active"));
@@ -110,8 +111,8 @@ describe("הרשאות", () => {
     ["ronit", { t: "talk", pid: mine.id, note: "", barriers: [], fixes: [{ k: "add", svc: svc("tm") }], consent: "voice" }, "שירות משכונה אחרת"],
     ["ronit", { t: "assign", moves: [[other.id, "pz-c0"]] }, "לקחת אנשים"],
     ["ronit", { t: "pay", month: -21, prov: "x", sum: 1 }, "תשלום"],
-    ["studio", { t: "roll", svc: svc("pz", "עמותת שכנים"), came: [] }, "קבוצה של מפעיל אחר"],
-    ["studio", { t: "roll", svc: svc("pz", "סטודיו תנועה"), came: [], day: -9 }, "דיווח על עבר רחוק"],
+    ["studio", { t: "report", svc: svc("pz", "עמותת שכנים"), day: 0, n: 0, came: [], guests: 0 }, "קבוצה של מפעיל אחר"],
+    ["studio", { t: "roll", svc: svc("pz", "סטודיו תנועה"), came: [] }, "הפעולה הישנה סגורה"],
     ["studio", { t: "view", pid: mine.id }, "פתיחת תיק"],
     ["ops-pz", { t: "assign", moves: [[mine.id, "pz-c1"], [far.id, "tm-c0"]] }, "שכונה שלא באחריותו"],
     ["ops-pz", { t: "pay", month: -51, prov: "עמותת שכנים", sum: 1 }, "אישור תשלום"],
@@ -125,9 +126,16 @@ describe("הרשאות", () => {
   it("מה שכל תפקיד צריך, עובד", () => {
     expect(may(w, U.haim!, { t: "callback", pid: "pz-000" })).toBe(true);
     expect(may(w, U.ronit!, { t: "noanswer", pid: mine.id })).toBe(true);
-    expect(may(w, U.studio!, { t: "roll", svc: w.services.find((x) => x.nb !== "pz" && x.hour && x.provider === "סטודיו תנועה")!.id, came: [], day: -1 })).toBe(true);
+    expect(may(w, U.studio!, { t: "report", svc: w.services.find((x) => x.nb !== "pz" && x.hour && x.provider === "סטודיו תנועה")!.id, day: -1, n: 0, came: [], guests: 0 })).toBe(true);
     expect(may(w, U["ops-pz"]!, { t: "assign", moves: [[mine.id, "pz-c1"]] })).toBe(true);
     expect(may(w, U.state!, { t: "decide", key: "x", choice: "later" })).toBe(true);
+  });
+  // היה ברשימת ההרשאות. עכשיו ההרשאה לפי הקבוצה, והמועד הוא כלל עם הסבר
+  it("studio לא יכול לדווח על עבר רחוק", async () => {
+    const g = s.world.services.find((x) => x.nb === "pz" && x.hour && x.provider === "סטודיו תנועה")!;
+    let day = -9;
+    while (!happened(g, day)) day--;
+    await expect(s.act(U.studio!, { t: "report", svc: g.id, day, n: 0, came: [], guests: 0 })).rejects.toThrow("בקשת תיקון");
   });
   it("מה שיוצא מהשרת: רק מה ששייך לתפקיד", () => {
     const c = view(w, U.ronit!);
@@ -258,7 +266,7 @@ describe("יום ראשון בייצור", () => {
     expect(p.world.people.every((x) => x.enr.every((e) => !e.att.length))).toBe(true);
     const g = gaps(p.world)[0]!;
     expect(g.s.id).toBe(club.id);
-    await p.act({ id: "v", name: "מפעיל א", role: "ops" }, { t: "roll", svc: club.id, day: g.day, came: p.world.people.flatMap((x) => x.enr.map((e) => e.id)) });
+    await p.act({ id: "v", name: "מפעיל א", role: "ops" }, { t: "report", svc: club.id, day: g.day, n: rosterOn(p.world, club.id, g.day).length, came: rosterOn(p.world, club.id, g.day).map((m) => m.e.id), guests: 0, why: "המפעיל מסר בטלפון" });
     expect(gaps(p.world).length).toBe(0);
     await expect(p.act(hq, { t: "tick", days: 1 })).rejects.toThrow(Denied);
   });

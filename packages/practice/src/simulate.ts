@@ -1,8 +1,9 @@
 // הסימולציה של נתוני התרגול: מה שקורה "מעצמו" כשאין אנשים אמיתיים. לא חלק מהכללים.
 import type { DocId, Enrollment, Person, World } from "@sal-ishi/engine/types";
 import { MINUTES, setCare, slipping, suggestStage } from "@sal-ishi/engine/care";
-import { type Simulator, deliver, end, help, log, mark, newEnr, simulate, solve } from "@sal-ishi/engine/world";
-import { came, capOf, chance, charge, check, compNow, hits, open, ptsOf, recorded, say, sessions, tpl } from "@sal-ishi/engine/core";
+import { type Simulator, deliver, end, log, mark, newEnr, simulate, solve } from "@sal-ishi/engine/world";
+import { charge, help } from "@sal-ishi/engine/money";
+import { came, capOf, chance, check, compNow, hits, open, ptsOf, recorded, say, sessions, tpl } from "@sal-ishi/engine/core";
 import { flag } from "@sal-ishi/engine/triage";
 import { gaps } from "@sal-ishi/engine/ops";
 import { hash, wd } from "@sal-ishi/engine/util";

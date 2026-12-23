@@ -1,20 +1,24 @@
 import { useState } from "react";
-import { full, priceOf, recorded, runs, sessions, tpl } from "@sal-ishi/engine/core";
+import { happened, rosterOn, session } from "@sal-ishi/engine/attendance";
+import { REPORT_DAYS } from "@sal-ishi/engine/checks";
+import { full, priceOf, runs, sessions, slot, tpl } from "@sal-ishi/engine/core";
 import { CASE, CASE_IDS, orders } from "@sal-ishi/engine/fit";
 import { provPay } from "@sal-ishi/engine/ops";
 import { myProv } from "../me";
 import type { CaseId, Service, World } from "@sal-ishi/engine/types";
 import { DOW, date, dm, monthName, monthStart, MONTHS, num, rel, wd } from "@sal-ishi/engine/util";
 import { act, useCalc, useWorld } from "../store";
+import { Attendance, type Mode } from "../ui/Attendance";
 import { Btn, Empty, Icon, Sheet, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 
 const inNb = (w: World) => w.services.filter((s) => runs(w, s) && s.hour);
-const roll = (w: World, s: Service, d = w.day) => w.people.flatMap((p) => p.enr.filter((e) => e.svc === s.id && e.status === "active" && e.start <= d).map((e) => ({ p, e })));
 
 export function Provider({ view }: { view: string }) {
   const w = useWorld();
-  const today = inNb(w).filter((s) => s.days.includes(wd(w.day)) && !s.off?.includes(w.day)).sort((a, b) => a.hour.localeCompare(b.hour));
+  // קודם המפגש הקרוב לשעה הנוכחית
+  const now = new Date(), t = now.getHours() + now.getMinutes() / 60;
+  const today = inNb(w).filter((s) => happened(s, w.day)).sort((a, b) => Math.abs(slot(a) - t) - Math.abs(slot(b) - t));
   const me = myProv();
   return (
     <Shell base="provider" cur={view || "today"} who={{ name: me, role: "מפעיל שירות", first: me || "מ", last: "" }} items={[["today", "מפגשים היום", "ClipboardCheck"], ["pay", "תשלום", "Receipt"]]} foot="רק הקבוצות שלך. בלי מידע על קשיים או בריאות.">
@@ -30,6 +34,7 @@ function Today({ w, xs, me }: { w: World; xs: Service[]; me: string }) {
     <>
       <h1>יום {DOW[wd(w.day)]}, {date(w.day).getUTCDate()} ב{MONTHS[date(w.day).getUTCMonth()]}</h1>
       {xs.length ? xs.map((s) => <Roll key={s.id + w.day} w={w} s={s} />) : <Empty icon="CalendarOff" title="אין מפגשים היום">{next ? `המפגש הבא ${rel(next, w.day)}.` : "אין מפגשים בשבוע הקרוב."}</Empty>}
+      <Earlier w={w} me={me} />
       <Orders w={w} me={me} />
       <Ahead w={w} me={me} />
     </>
@@ -69,28 +74,37 @@ function Ahead({ w, me }: { w: World; me: string }) {
   );
 }
 function Roll({ w, s }: { w: World; s: Service }) {
-  const xs = roll(w, s);
-  const [off, setOff] = useState<string[]>([]);
-  const t = tpl(s);
-  const sent = xs.length > 0 && xs.every((x) => recorded(x.e, w.day));
-  const here = xs.filter((x) => !off.includes(x.e.id) && !recorded(x.e, w.day) && x.p.hospital === undefined);
-  const out = xs.filter((x) => recorded(x.e, w.day) || x.p.hospital !== undefined);
+  const r = session(w, s.id, w.day);
+  const [fix, setFix] = useState(false);
+  const n = rosterOn(w, s.id, w.day).length;
   return (
     <section className="card pad col">
-      <div className="row sp wrap"><div><h2>{t.name}, {s.hour}</h2><p className="mut">{w.nbs.length > 1 ? `${w.nbs.find((n) => n.id === s.nb)?.name}, ` : ""}{s.place}. {xs.length} רשומים.</p></div>{sent && <Tag tone="green">דווח</Tag>}</div>
-      {sent ? <p>{xs.filter((x) => x.e.att.some((a) => a[0] === w.day && a[1] === "came")).length} הגיעו. מי שלא הגיע פעמיים ברצף עובר אוטומטית למלווה.</p> : (
-        <>
-          <p className="sm mut">כולם מסומנים כהגיעו. להוריד את הסימון ממי שלא הגיע.</p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 8 }}>
-            {xs.map(({ p, e }) => { const dis = recorded(e, w.day) || p.hospital !== undefined; const on = !off.includes(e.id) && !dis; return (
-              <button type="button" key={e.id} role="checkbox" aria-checked={on} disabled={dis} className="opt sq" onClick={() => setOff(on ? [...off, e.id] : off.filter((x) => x !== e.id))}>
-                <i className="k">{on && <Icon n="Check" s={14} />}</i><b>{full(p)}</b>{(dis || e.buddy) && <span className="sm">{dis ? "הודיעו שלא יגיעו" : `מגיעים יחד עם ${e.buddy}`}</span>}
-              </button>); })}
-          </div>
-          <div className="row wrap"><Btn v="main" big onClick={() => act({ t: "roll", svc: s.id, came: here.map((x) => x.e.id) })}>לשלוח: {here.length} הגיעו</Btn>{out.length > 0 && <span className="mut sm">{out.length} הודיעו מראש</span>}</div>
-        </>
-      )}
+      <div className="row sp wrap"><div><h2>{tpl(s).name}, {s.hour}</h2><p className="mut">{w.nbs.length > 1 ? `${w.nbs.find((x) => x.id === s.nb)?.name}, ` : ""}{s.place}. {n} רשומים.</p></div>{r && <Tag tone="green">דווח</Tag>}</div>
+      {!r ? <Attendance w={w} svc={s.id} day={w.day} mode="report" /> : fix ? <Attendance key={r.rev} w={w} svc={s.id} day={w.day} mode="fix" done={() => setFix(false)} />
+        : <div className="row sp wrap"><p><b>{r.came.length} הגיעו</b>{r.guests > 0 && `, ${r.guests} אורחים`}. מי שלא הגיע פעמיים ברצף עובר אוטומטית למלווה.</p><Btn icon="Pencil" onClick={() => setFix(true)}>לתקן</Btn></div>}
     </section>
+  );
+}
+/** השבוע שעבר: דיווח שעוד אפשר לשלוח, ובקשת תיקון למה שננעל */
+function Earlier({ w, me }: { w: World; me: string }) {
+  const [o, setO] = useState<{ s: Service; d: number; mode: Mode } | null>(null);
+  const mine = w.services.filter((s) => s.provider === me && s.hour);
+  const xs = mine.flatMap((s) => [1, 2, 3, 4, 5, 6, 7].map((k) => w.day - k).filter((d) => happened(s, d) && rosterOn(w, s.id, d).length > 0).map((d) => ({ s, d }))).sort((a, b) => b.d - a.d || a.s.hour.localeCompare(b.s.hour));
+  if (!xs.length) return null;
+  const open = xs.filter(({ s, d }) => !session(w, s.id, d)).length;
+  return (
+    <details className="card fold" open={open > 0}><summary><h2>מפגשים קודמים</h2><span className="mut">{open ? `${open} בלי דיווח` : "הכול דווח"}</span><Icon n="ChevronDown" /></summary>
+      <ul className="pad sessions">{xs.map(({ s, d }) => {
+        const r = session(w, s.id, d);
+        const ask = [...(w.ops.asks ?? [])].reverse().find((x) => x.svc === s.id && x.day === d);
+        const can = !r && w.day - d <= REPORT_DAYS;
+        return (
+          <li key={s.id + d}><span><b>{tpl(s).name}, {DOW[wd(d)]} {dm(d)}</b><br /><span className="sm mut">{r ? `${r.came.length} הגיעו` : "לא דווח"}{ask?.st === "open" ? ". הבקשה מחכה לרכזת" : ask?.st === "no" ? `. הבקשה נדחתה: ${ask.answer}` : ask?.st === "ok" ? ". התיקון אושר" : ""}</span></span>
+            {ask?.st !== "open" && <Btn v={can ? "main" : "quiet"} onClick={() => setO({ s, d, mode: can ? "report" : "ask" })}>{can ? "לדווח" : "לבקש תיקון"}</Btn>}</li>
+        );
+      })}</ul>
+      {o && <Sheet title={`${tpl(o.s).name}, ${dm(o.d)}`} onClose={() => setO(null)}><Attendance w={w} svc={o.s.id} day={o.d} mode={o.mode} done={() => setO(null)} /></Sheet>}
+    </details>
   );
 }
 function Pay({ w, me }: { w: World; me: string }) {

@@ -1,4 +1,5 @@
 // מי רואה מה ומי יכול לעשות מה. קובץ אחד, בלי תלות בשרת או במסך, כדי שאפשר יהיה לבדוק את כולו.
+import { away, enrolled } from "./attendance";
 import { compNow, live, svcOf, trailing } from "./core";
 import { BARRIER_IDS, SMALL } from "./data";
 import { breadthOf, kpis, levels, routes, stages } from "./kpi";
@@ -43,6 +44,8 @@ const narrow = (u: User) => u.role === "ops" && !u.hq && !u.nbs?.length && (!!u.
 const own = (u: User, nb: string | undefined) => !!nb && (!u.nbs?.length || u.nbs.includes(nb));
 /** הרשאה לפעולה. מה שלא כתוב כאן, אסור */
 export function may(w: World, u: User, a: Action): boolean {
+  // נשארת רק כדי לבנות מחדש יומן ישן. נוכחות נרשמת ב-report
+  if (a.t === "roll") return false;
   if ("role" in a && a.role !== u.role) return false;
   const p = "pid" in a ? w.people.find((x) => x.id === a.pid) : undefined;
   if ("pid" in a && !p) return false;
@@ -70,7 +73,8 @@ export function may(w: World, u: User, a: Action): boolean {
       if (a.t === "svcoff") return nbOf(a.svc)?.provider === u.prov && a.day >= w.day;
       // המפעיל מדווח על אירוע בקבוצה שלו, בלי לנקוב באדם
       if (a.t === "case") return !a.pid && !!a.svc && nbOf(a.svc)?.provider === u.prov && nbOf(a.svc)?.nb === a.nb;
-      return a.t === "roll" && nbOf(a.svc)?.provider === u.prov && (a.day ?? w.day) <= w.day && (a.day ?? w.day) >= w.day - 2;
+      // מתי מותר, נבדק בכלל של הפעולה ולא כאן, כדי שהמפעיל ידע מה לעשות
+      return (a.t === "report" || a.t === "fix" || a.t === "fixask") && nbOf(a.svc)?.provider === u.prov;
     case "ops":
       if (narrow(u) && !(u.fin && (a.t === "pay" || a.t === "payref")) && !(u.prof && (a.t === "reqset" || a.t === "sugset"))) return false;
       switch (a.t) {
@@ -84,7 +88,8 @@ export function may(w: World, u: User, a: Action): boolean {
         case "away": case "back": return own(u, w.comps.find((c) => c.id === a.comp)?.nb);
         case "svcadd": return own(u, a.nb);
         case "svcset": return own(u, nbOf(a.id)?.nb);
-        case "roll": return own(u, nbOf(a.svc)?.nb) && (a.day ?? w.day) <= w.day;
+        case "report": case "fix": return own(u, nbOf(a.svc)?.nb);
+        case "fixset": { const x = w.ops.asks?.find((y) => y.id === a.id); return !!x && own(u, nbOf(x.svc)?.nb); }
         case "deliver": return own(u, p?.nb);
         case "svcoff": return own(u, nbOf(a.svc)?.nb) && a.day >= w.day;
         case "case": return own(u, a.nb) && (!p || p.nb === a.nb);
@@ -98,6 +103,7 @@ export function may(w: World, u: User, a: Action): boolean {
   }
 }
 
+const sesOf = (w: World, ids: Set<string>) => Object.fromEntries(Object.entries(w.ops.ses ?? {}).filter(([, r]) => ids.has(r.svc)));
 const bare = (w: World): World => ({ ...w, people: [], past: [], log: [], decisions: [], asked: {}, last: null, ops: { prov: [], pay: {}, batches: [], nag: {} } });
 /** תיק בלי פרטים אישיים: רק מה שצריך כדי לחשב תשלום */
 const slim = (p: Person, name = false): Person => ({
@@ -130,14 +136,16 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
       const ss = w.services.filter((s) => s.provider === u.prov);
       const mine = new Set(ss.map((s) => s.id));
       const ps = w.people.flatMap((p): Person[] => {
-        const enr = p.enr.filter((e) => mine.has(e.svc) && e.status === "active");
+        // כולל מי שעזב בשבוע האחרון: אפשר עדיין לדווח על מפגש שהיה בו
+        const enr = p.enr.filter((e) => mine.has(e.svc) && (e.status === "active" || enrolled(e, w.day - 7)));
         if (!enr.length) return [];
         // המפעיל יודע רק שהאדם לא מגיע היום, לא למה
-        const cut = p.hospital === undefined ? enr : enr.map((e) => ({ ...e, att: e.att.some((a) => a[0] === w.day) ? e.att : [...e.att, [w.day, "cancelled"] as [number, "cancelled"]] }));
+        const out = [w.day - 2, w.day - 1, w.day].filter((d) => away(p, d));
+        const cut = out.length ? enr.map((e) => ({ ...e, att: [...e.att, ...out.filter((d) => !e.att.some((a) => a[0] === d)).map((d): [number, "cancelled"] => [d, "cancelled"])].sort((x, y) => x[0] - y[0]) })) : enr;
         const eids = new Set(enr.map((e) => e.id));
         return [{ id: p.id, first: p.first, last: p.last.slice(0, 1), g: p.g, age: 0, level: 1, nb: p.nb, comp: "", lang: "", mobility: "walk", alone: false, morning: false, goals: [], barriers: [], channel: "phone", joined: p.joined, lastContact: 0, tries: 0, enr: cut.map((e) => ({ ...e, note: undefined, why: undefined, sel: undefined, fb: undefined })), led: p.led.filter((l) => eids.has(l[2])), dismissed: {}, share: false, meas: [] }];
       });
-      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov) }, agg: Object.fromEntries([monthStart(w.day), monthStart(monthStart(w.day) - 1)].map((m) => [`provpay|${u.prov}|${m}`, memo(`pay|${u.prov}|${m}`, () => provPay(w, u.prov ?? "", m))])) };
+      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov), ses: sesOf(w, mine), asks: w.ops.asks?.filter((x) => mine.has(x.svc)) ?? [] }, agg: Object.fromEntries([monthStart(w.day), monthStart(monthStart(w.day) - 1)].map((m) => [`provpay|${u.prov}|${m}`, memo(`pay|${u.prov}|${m}`, () => provPay(w, u.prov ?? "", m))])) };
     }
     case "ops": {
       if (narrow(u)) {
@@ -146,14 +154,15 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
         const people = u.fin ? w.people.map((p) => slim(p, ask.has(p.id))) : w.people.filter((p) => ask.has(p.id)).map((p) => ({ ...slim(p, true), enr: [], led: [], sub: undefined }));
         return {
           ...base, nbs: u.fin || u.prof ? live(w) : [], services: u.fin || u.prof ? w.services : [], people, past: u.fin ? (w.past ?? []).map((p) => slim(p)) : [],
-          ops: { ...base.ops, prov: u.fin ? w.ops.prov : [], pay: u.fin ? w.ops.pay : {}, req, sug: u.prof ? w.ops.sug : [] },
+          ops: { ...base.ops, prov: u.fin ? w.ops.prov : [], pay: u.fin ? w.ops.pay : {}, req, sug: u.prof ? w.ops.sug : [], ...(u.fin ? { ses: w.ops.ses ?? {}, asks: w.ops.asks ?? [] } : {}) },
         };
       }
       const nbs = w.nbs.filter((n) => own(u, n.id));
       const ok = new Set(nbs.map((n) => n.id));
       const ps = w.people.filter((p) => ok.has(p.nb)).map((p) => ({ ...p, dismissed: {}, family: undefined, limit: undefined }));
       const past = (w.past ?? []).filter((p) => ok.has(p.nb)).map((p) => ({ ...p, dismissed: {}, family: undefined, limit: undefined }));
-      return { ...base, past, nbs, comps: w.comps.filter((c) => ok.has(c.nb)), services: w.services.filter((s) => ok.has(s.nb)), people: ps, log: w.log.filter((l) => !l.pid), ops: u.hq ? w.ops : { ...w.ops, pay: u.fin ? w.ops.pay : {}, noPay: !u.fin, batches: w.ops.batches.filter((b) => ok.has(b.nb)), req: w.ops.req?.filter((x) => ok.has(x.nb)), sug: w.ops.sug?.filter((x) => ok.has(x.nb)), comm: w.ops.comm?.filter((x) => ok.has(x.nb)), cases: w.ops.cases?.filter((x) => ok.has(x.nb)), left: w.ops.left?.filter((x) => ok.has(x.nb)) }, agg: { "usage|": memo("usage", () => usage(w)) } };
+      const svcs = new Set(w.services.filter((s) => ok.has(s.nb)).map((s) => s.id));
+      return { ...base, past, nbs, comps: w.comps.filter((c) => ok.has(c.nb)), services: w.services.filter((s) => ok.has(s.nb)), people: ps, log: w.log.filter((l) => !l.pid), ops: u.hq ? w.ops : { ...w.ops, pay: u.fin ? w.ops.pay : {}, noPay: !u.fin, batches: w.ops.batches.filter((b) => ok.has(b.nb)), req: w.ops.req?.filter((x) => ok.has(x.nb)), sug: w.ops.sug?.filter((x) => ok.has(x.nb)), comm: w.ops.comm?.filter((x) => ok.has(x.nb)), cases: w.ops.cases?.filter((x) => ok.has(x.nb)), left: w.ops.left?.filter((x) => ok.has(x.nb)), ses: sesOf(w, svcs), asks: w.ops.asks?.filter((x) => svcs.has(x.svc)) ?? [] }, agg: { "usage|": memo("usage", () => usage(w)) } };
     }
     case "state": {
       const mask = (n: number) => (n > 0 && n < SMALL ? 1 : n);
@@ -171,7 +180,9 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
 /** האם פעולה יכולה לשנות משהו שהמשתמש רואה. חוסך רענון למי שהיא לא נוגעת אליו */
 export function touches(w: World, u: User, a: Action): boolean {
   const p = "pid" in a ? w.people.find((x) => x.id === a.pid) : undefined;
-  const s = "svc" in a ? w.services.find((x) => x.id === a.svc) : a.t === "svcset" ? w.services.find((x) => x.id === a.id) : undefined;
+  const ask = a.t === "fixset" ? w.ops.asks?.find((x) => x.id === a.id) : undefined;
+  const sid = "svc" in a ? a.svc : a.t === "svcset" ? a.id : ask?.svc;
+  const s = sid ? w.services.find((x) => x.id === sid) : undefined;
   const k = a.t === "caseset" ? w.ops.cases?.find((x) => x.id === a.id) : undefined;
   const nb = k?.nb ?? p?.nb ?? s?.nb ?? ("nb" in a ? a.nb : undefined);
   if (!nb) return a.t === "nag" ? u.role === "ops" : a.t === "prov" || a.t === "provdoc" || a.t === "pay" || a.t === "payref" ? u.role === "ops" || u.role === "provider" : true;

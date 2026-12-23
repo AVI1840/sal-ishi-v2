@@ -72,14 +72,6 @@ export function wallet(w: World, p: Person): Wallet {
   held = Math.min(held, total - used);
   return { total, used, held, free: total - used - held };
 }
-/** חיוב מפגש. בחודש ארוך, שבו המפגש האחרון עובר את הסל, נגבית רק היתרה. */
-export function charge(w: World, p: Person, day: number, n: number, id: string) {
-  const a = monthStart(day);
-  let used = 0;
-  for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= a; i--) used += p.led[i]![1];
-  const x = Math.min(n, grant(w, p, day) - used);
-  if (x > 0) p.led.push([day, x, id]);
-}
 /** איכות חיים לא נספרת במימוש. הרישומים שלה מתחילים ב-q */
 export const counts = (l: [number, number, string]) => l[2][0] !== "q";
 export const perMonth = (s: Service) => (tpl(s).kind === "product" ? ptsOf(s) : Math.round(s.days.length * 4.33 * ptsOf(s)));

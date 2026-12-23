@@ -1,6 +1,6 @@
 // השלב היחיד שבו פעולה נכנסת למערכת: צורה, הרשאה, תוכן, רישום, ביצוע ותשובה. הדפדפן והשרת קוראים לו, ולכן הכללים זהים.
 import { may, split, type User } from "./access";
-import { clean, refuse } from "./checks";
+import { clean, refuse, said } from "./checks";
 import type { Action, Role, World } from "./types";
 import { ENGINE, type Ctx } from "./version";
 import { apply } from "./world";
@@ -60,13 +60,13 @@ export function step(w: World, u: User, a: Action, book: Book<void | Promise<voi
   const x = clean(a);
   if (!x) return { ok: false, why: "shape", say: SAY.shape };
   if (!allowed(w, u, x, !!book.practice)) return { ok: false, why: "denied", say: SAY.denied };
-  const stop = refuse(w, x);
+  const stop = refuse(w, x, u);
   if (stop !== null) return { ok: false, why: "rule", say: stop };
   const { a: action, ids } = split(x);
   const entry: Entry = { actor: u.id, role: u.role, day: w.day, engine: ENGINE, rules: w.rules.version, action };
   const run = (): Outcome => {
     redo(w, entry, book.who);
-    return { ok: true, entry, say: "נשמר" };
+    return { ok: true, entry, say: said(x) };
   };
   const kept = book.record(entry, ids);
   return kept instanceof Promise ? kept.then(run) : run();

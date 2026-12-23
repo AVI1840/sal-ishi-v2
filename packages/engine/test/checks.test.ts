@@ -43,7 +43,7 @@ const SAMPLES: Record<Kind, Sample> = {
   contrib: { u: "comp", a: { t: "contrib", pid: "p1", what: "led" } },
   suggest: { u: "comp", a: { t: "suggest", nb: "n1", name: "חוג חדש", tpl: "new", note: "" } },
   welcome: { u: "comp", a: { t: "welcome", pid: "p3", goals: ["people"], barriers: [], a: [1, 1, 1, 1, 1, 1], channel: "phone" } },
-  roll: { u: "vendor", a: { t: "roll", svc: "s1", came: ["e1"] } },
+  roll: { u: "vendor", a: { t: "roll", svc: "s1", came: ["e1"] }, want: "denied" },
   pay: { u: "fin", a: { t: "pay", month: 0, prov: "מפעיל א", sum: 1 } },
   payref: { u: "fin", a: { t: "payref", month: 0, prov: "מפעיל א", ok: true, ref: "1" } },
   decide: { u: "state", a: { t: "decide", key: "open|n1|art", choice: "later" } },
@@ -67,6 +67,10 @@ const SAMPLES: Record<Kind, Sample> = {
   nbadd: { u: "hq", a: { t: "nbadd", name: "שכונה ג", n: 100, opens: DAY + 60, lang: "עברית" } },
   nbcheck: { u: "hq", a: { t: "nbcheck", nb: "n2", k: "deal", on: true } },
   nbopen: { u: "hq", a: { t: "nbopen", nb: "n2" }, want: "rule" },
+  report: { u: "vendor", a: { t: "report", svc: "s1", day: DAY, n: 2, came: ["e1", "e4"], guests: 0 } },
+  fix: { u: "coord", a: { t: "fix", svc: "s1", day: DAY - 7, rev: 0, n: 2, came: ["e1", "e4"], guests: 0, why: "טעות" } },
+  fixask: { u: "vendor", a: { t: "fixask", svc: "s1", day: DAY - 7, n: 0, came: [], guests: 0, why: "טעות" } },
+  fixset: { u: "coord", a: { t: "fixset", id: "f1", ok: true, why: "" } },
 };
 
 const finite = (x: unknown): boolean => (typeof x === "number" ? Number.isFinite(x) : x && typeof x === "object" ? Object.values(x).every(finite) : true);

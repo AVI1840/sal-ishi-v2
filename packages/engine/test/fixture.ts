@@ -54,6 +54,7 @@ export function mk(): World {
   w.ops.cases = [{ id: "k1", nb: "n1", k: "fall", day: DAY, by: "companion", pid: "p1" }, { id: "k0", nb: "n1", k: "fall", day: DAY - 9, by: "companion", done: DAY - 8, res: "care" }];
   w.ops.req = [{ id: "r1", pid: "p2", nb: "n1", k: "appeal", why: "ל", day: DAY, at: "hq", st: "open" }];
   w.ops.sug = [{ id: "u1", nb: "n1", by: "צוות", name: "ספק חדש", tpl: "club", note: "n", day: DAY, st: "open" }];
+  w.ops.asks = [{ id: "f1", svc: "s1", day: DAY - 14, n: 1, came: ["e1"], guests: 0, why: "לא נשלח בזמן", by: "vendor", at: DAY - 10, st: "open", rev: -1 }];
   Object.assign(w.rules.policy, { contrib: 10, contribCap: 50, mealWeeks: 4, meal12: 1, meal3: 1, discComp: 20, discMgr: 40 });
   return w;
 }

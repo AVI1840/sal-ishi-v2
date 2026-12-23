@@ -53,6 +53,8 @@ export interface Service {
   cap?: number;
   /** draft: ממתין לפתיחת שכונה. paused: הוקפא זמנית. closed: נסגר */
   status?: "draft" | "paused" | "closed";
+  /** מאיזה יום לא פועל, כשהוקפא או נסגר */
+  stopped?: number;
   /** מפגשים שהמפעיל ביטל מראש */
   off?: number[];
   /** שפות שמדברים בשירות, אם שונה משפת השכונה */
@@ -104,6 +106,8 @@ export interface Enrollment {
   by: Role;
   end?: number;
   why?: string;
+  /** נסגר לפני שהתחיל: המתנה או הצעה */
+  never?: boolean;
   /** למה זה בסל: נשמר ברגע הבחירה, ולא מחושב מחדש אחר כך */
   sel?: Pick;
   att: [number, AttKind][];
@@ -163,6 +167,8 @@ export interface Person {
   /** שיחה או ביקור שהמלווה קבעה */
   visit?: { day: number; k: "call" | "visit" };
   hospital?: number;
+  /** אשפוזים שהסתיימו: מיום עד יום */
+  stays?: [number, number][];
   snooze?: number;
   handled?: number;
   share: boolean;
@@ -341,7 +347,45 @@ export interface Payment {
   ref?: string;
 }
 /** התפעול: מה שלא שייך לאדם אחד */
+/** מפגש שדווח: כמה היו בחדר, מי הגיע, וכל שינוי */
+export interface Session {
+  svc: string;
+  day: number;
+  /** כמה אנשים היו בחדר, כולל אורחים */
+  n: number;
+  /** מזהי ההרשמה של מי שהגיעו */
+  came: string[];
+  guests: number;
+  rev: number;
+  by: string;
+  at: number;
+  /** נקודות למפגש ביום הדיווח. תיקון מחייב לפיהן */
+  price: number;
+  /** כמה ירד על כל הגעה: מהאדם, ומתקציב הקהילה */
+  charged: Record<string, [number, number]>;
+  log: { rev: number; by: string; at: number; n: number; came: number; guests: number; why?: string }[];
+}
+/** בקשת המפעיל לתקן מפגש שכבר ננעל. rev: הגרסה שעליה נשענה, או -1 כשלא דווח */
+export interface FixAsk {
+  id: string;
+  svc: string;
+  day: number;
+  n: number;
+  came: string[];
+  guests: number;
+  why: string;
+  by: string;
+  at: number;
+  rev: number;
+  st: "open" | "ok" | "no";
+  answer?: string;
+  done?: number;
+  doneBy?: string;
+}
 export interface Ops {
+  /** רשומות מפגש, לפי "קבוצה|יום" */
+  ses?: Record<string, Session>;
+  asks?: FixAsk[];
   prov: Provider[];
   /** אישורי תשלום: "חודש|מפעיל" */
   pay: Record<string, Payment>;
@@ -469,6 +513,10 @@ export type Action =
   | { t: "suggest"; nb: string; name: string; tpl: string; note: string }
   | { t: "welcome"; pid: string; goals: GoalId[]; barriers: BarrierId[]; a: number[]; channel: "app" | "phone"; avoid?: boolean; prefs?: Prefs }
   | { t: "roll"; svc: string; came: string[]; day?: number }
+  | { t: "report"; svc: string; day: number; n: number; came: string[]; guests: number; why?: string }
+  | { t: "fix"; svc: string; day: number; rev: number; n: number; came: string[]; guests: number; why: string }
+  | { t: "fixask"; svc: string; day: number; n: number; came: string[]; guests: number; why: string }
+  | { t: "fixset"; id: string; ok: boolean; why: string }
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }
   | { t: "view"; pid: string }

@@ -171,7 +171,9 @@ export class Service {
       await c.query("commit");
       this.seq = seq;
       this.wide.delete(u.id);
-      if (u.prov || clock) for (const k of this.kept.keys()) if (clock || k.startsWith(`pay|${u.prov}|`)) this.kept.delete(k);
+      // שינוי בנוכחות או בחשבון משנה את מה שהמפעיל רואה, גם כשמי שביצע הוא לא הוא
+      const money = ["report", "fix", "fixset", "approve", "transfer"].includes(a.t);
+      if (u.prov || clock || money) for (const k of this.kept.keys()) if (clock || (money ? k.startsWith("pay|") : k.startsWith(`pay|${u.prov}|`))) this.kept.delete(k);
       this.tell([r.entry.action]);
       return { seq, say: r.say };
     } catch (e) {

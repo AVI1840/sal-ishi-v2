@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { full, live, recorded, tpl } from "@sal-ishi/engine/core";
+import { live, recorded, tpl } from "@sal-ishi/engine/core";
 import { reqs, sugs } from "@sal-ishi/engine/policy";
-import { seesPay, jobs, payBlock, payments, roster, team, type Job, type PayRow } from "@sal-ishi/engine/ops";
+import { gaps, seesPay, jobs, payBlock, payments, roster, team, type Job, type PayRow } from "@sal-ishi/engine/ops";
 import { REPORTS, CODEBOOK, csv } from "@sal-ishi/engine/reports";
 import { CLOSED, CLOSES, ready } from "@sal-ishi/engine/fit";
 import type { CaseEnd, World } from "@sal-ishi/engine/types";
@@ -10,6 +10,7 @@ import { runs } from "@sal-ishi/engine/core";
 import { SAID, saveFile } from "../files";
 import { go } from "../nav";
 import { act, useCalc, useWorld } from "../store";
+import { Attendance } from "../ui/Attendance";
 import { Btn, Empty, Icon, Sheet, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 import { Intake } from "./Intake";
@@ -129,12 +130,10 @@ function Shut({ j, close }: { j: Job; close: () => void }) {
 }
 function LateRoll({ w, j, close }: { w: World; j: Job; close: () => void }) {
   const s = w.services.find((x) => x.id === j.svc)!;
-  const xs = w.people.flatMap((p) => p.enr.filter((e) => e.svc === s.id && e.status === "active" && e.start <= j.day! && !recorded(e, j.day!) && p.hospital === undefined).map((e) => ({ p, e })));
-  const [off, setOff] = useState<string[]>([]);
   return (
-    <Sheet title={`${tpl(s).name}, ${dm(j.day!)}`} onClose={close} foot={<Btn v="main" big wide onClick={() => { act({ t: "roll", svc: s.id, day: j.day, came: xs.filter((x) => !off.includes(x.e.id)).map((x) => x.e.id) }); close(); }}>לשמור: {xs.length - off.length} הגיעו</Btn>}>
-      <p className="mut" style={{ marginBottom: 12 }}>לפי שיחה עם {s.provider}. להוריד את מי שלא הגיע.</p>
-      <div className="chips">{xs.map(({ p, e }) => { const on = !off.includes(e.id); return <button type="button" key={e.id} role="checkbox" aria-checked={on} className="chip" onClick={() => setOff(on ? [...off, e.id] : off.filter((x) => x !== e.id))}>{on && <Icon n="Check" s={16} />}{full(p)}</button>; })}</div>
+    <Sheet title={`${tpl(s).name}, ${dm(j.day!)}`} onClose={close}>
+      <p className="mut" style={{ marginBottom: 12 }}>רושמים לפי שיחה עם {s.provider}.</p>
+      <Attendance w={w} svc={s.id} day={j.day!} mode="ops" done={close} />
     </Sheet>
   );
 }
@@ -192,7 +191,7 @@ function PayLine({ w, r, closed, open, toggle, sees }: { sees: boolean; w: World
 function FixGap({ w, svc, month }: { w: World; svc: string; month: number }) {
   const s = w.services.find((x) => x.id === svc)!;
   const [on, setOn] = useState(false);
-  const day = useCalc((x) => { const xs = x.people.flatMap((p) => p.enr.filter((e) => e.svc === svc && e.status === "active")); for (let d = month; d < monthEnd(month); d++) if (s.days.includes(wd(d)) && xs.some((e) => e.start <= d) && !xs.some((e) => recorded(e, d))) return d; return null; }, [svc, month]);
+  const day = useCalc((x) => gaps(x, month, Math.min(monthEnd(month), x.day)).find((g) => g.s.id === svc)?.day ?? null, [svc, month]);
   if (day === null) return null;
   return <><p style={{ padding: "10px 12px 0" }}>חסר דיווח ל{tpl(s).short} ב-{dm(day)}. <Btn onClick={() => setOn(true)}>לרשום נוכחות</Btn></p>{on && <LateRoll w={w} j={{ key: "", kind: "gap", when: 0, size: 0, title: "", why: "", svc, day }} close={() => setOn(false)} />}</>;
 }
