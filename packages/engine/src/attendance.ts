@@ -1,6 +1,6 @@
 // נוכחות: רשומה אחת לכל מפגש. כמה היו בחדר, מי מהרשומים הגיע, כמה אורחים, מי דיווח וכל תיקון.
 // כסף לא נמחק: תיקון מוסיף תנועה נגדית.
-import { everyone, ptsOf, recorded, slot, svcOf, tpl } from "./core";
+import { everyone, full, ptsOf, recorded, say, slot, svcOf, tpl } from "./core";
 import { charge, help } from "./money";
 import type { AttKind, Enrollment, Person, Service, Session, World } from "./types";
 import { wd } from "./util";
@@ -70,13 +70,13 @@ export function countBlock(w: World, s: Service, d: number, x: Count, known: str
       return "מי שסומן לא רשום לקבוצה";
     }
     const { p } = m;
-    const name = `${p.first} ${p.last}`.trim();
-    if (away(p, d)) return `${name || "אדם ברשימה"} לא מגיע ביום הזה, לפי המלווה`;
-    if (at(m.e, d) === "cancelled") return `${name || "אדם ברשימה"} הודיע מראש שלא יגיע. אם הגיע, להוסיף כאורח`;
+    const name = p.first ? full(p) : "אדם ברשימה";
+    if (away(p, d)) return `${name} ${say(p, "לא מגיע", "לא מגיעה")} ביום הזה, לפי המלווה`;
+    if (at(m.e, d) === "cancelled") return `${name} ${say(p, "הודיע מראש שלא יגיע. אם הגיע", "הודיעה מראש שלא תגיע. אם הגיעה")}, להוסיף כאורח`;
     const other = all.find((q) => q.id === p.id)!.enr.find((e) => e.svc !== s.id && at(e, d) === "came" && Math.abs(slot(svcOf(w, e.svc)) - slot(s)) < 1.25);
     if (other) {
       const o = svcOf(w, other.svc);
-      return `${name || "אדם ברשימה"} כבר סומן בקבוצה אחרת באותו זמן: ${tpl(o).short} ב-${o.hour}`;
+      return `${name} ${say(p, "כבר סומן", "כבר סומנה")} בקבוצה אחרת באותו זמן: ${tpl(o).short} ב-${o.hour}`;
     }
   }
   if (x.came.length + x.guests !== x.n) return `בחדר ${x.n}, סומנו ${x.came.length}${x.guests ? ` ועוד ${x.guests} אורחים` : ""}. צריך להתאים`;

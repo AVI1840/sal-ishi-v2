@@ -198,7 +198,7 @@ export function seedOps(w: World) {
   set("מנוע חשיבה", "staff", 21);
   const pm = monthStart(-1 - 21);
   // בנובמבר נשאר מפגש אחד בלי דיווח, ולכן התשלום של המפעיל הזה תקוע
-  const g = w.services.find((s) => s.nb === "bh" && s.tpl === "gym")!;
+  const g = w.services.find((s) => s.nb === "pz" && s.tpl === "gym")!;
   const gd = sessions(g, pm + 14, pm + 21)[0]!;
   for (const p of w.people) for (const e of p.enr) if (e.svc === g.id) { e.att = e.att.filter((a) => a[0] !== gd); p.led = p.led.filter((l) => !(l[0] === gd && l[2] === e.id)); }
 }

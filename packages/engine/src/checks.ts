@@ -232,6 +232,11 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
       if (f.k === "refer") continue;
       if (!svc(w, f.svc)) return GONE;
       if (f.k === "swap" && !enrol(p, f.eid)) return GONE;
+      // אותם תנאים כמו בהרשמה רגילה: בין היתר, לא שתי קבוצות באותה שעה
+      if (f.k === "add" || f.k === "swap") {
+        const no = fits(w, a.pid, f.svc, f.k === "swap" ? f.eid : undefined, true);
+        if (no) return no;
+      }
       if ((f.k === "buddy" || f.k === "escort" || f.k === "remind") && !p.enr.some((e) => e.svc === f.svc && (e.status === "active" || e.status === "proposed"))) return "השירות לא בסל, ולכן אין למה להוסיף";
       if (f.k === "escort" && !comp(w, p.comp)) return "אין מלווה משובצת";
     }

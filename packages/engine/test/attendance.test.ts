@@ -226,3 +226,10 @@ describe("מי רואה מה", () => {
     }
   });
 });
+
+describe("אין שתי קבוצות באותה שעה", () => {
+  it("גם לא דרך סיכום השיחה של המלווה", () => {
+    const w = mk();
+    no(w, "comp", { t: "talk", pid: "p1", note: "", barriers: [], fixes: [{ k: "add", svc: "s6" }], consent: "voice" }, /באותה שעה/);
+  });
+});
