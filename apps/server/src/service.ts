@@ -2,8 +2,11 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import pg from "pg";
-import { authsOf, may, split, touches, view, wide, type User } from "@sal-ishi/engine/access";
-import { apply, create, empty } from "@sal-ishi/engine/sim";
+import { authsOf, split, touches, view, wide, type User } from "@sal-ishi/engine/access";
+import { admit, ENGINE, record } from "@sal-ishi/engine/step";
+import { empty } from "@sal-ishi/engine/world";
+import { create } from "@sal-ishi/practice/generate";
+import { USERS } from "@sal-ishi/practice/users";
 import { csv, REPORTS } from "@sal-ishi/engine/reports";
 import type { Action, World } from "@sal-ishi/engine/types";
 import { EPOCH, monthStart } from "@sal-ishi/engine/util";
@@ -98,7 +101,7 @@ export class Service {
     if (x) Object.assign(p, { first: x.first, last: x.last, phone: x.phone });
   }
   private run(a: Action) {
-    apply(this.world, a);
+    record(this.world, a);
     if (a.t === "import") for (const p of this.world.people) if (p.ext && !p.first) this.name(p);
     this.world.agg = undefined;
   }
@@ -148,14 +151,14 @@ export class Service {
       }
       const clock = a.t === "tick";
       const setup = u === SYSTEM && a.t === "rules";
-      if (clock ? u !== SYSTEM && !(this.opt.demo && u.hq) : !setup && !may(this.world, u, a)) throw new Denied(a.t);
+      if (clock ? u !== SYSTEM && !(this.opt.demo && u.hq) : !setup && !admit(this.world, u, a).ok) throw new Denied(a.t);
       const out = outgoing(this.world, a);
       const { a: clean, ids } = split(a);
       for (const x of ids) {
         await c.query("insert into identities (ext, first, last, phone) values ($1,$2,$3,$4) on conflict (ext) do nothing", [x.ext, x.first, x.last, x.phone]);
         if (!this.names.has(x.ext)) this.names.set(x.ext, x);
       }
-      const { rows } = await c.query("insert into events (id, actor, role, rules_version, action) values ($1,$2,$3,$4,$5) returning seq", [id, u.id, u.role, this.world.rules.version, JSON.stringify(this.crypt.sealAction(clean))]);
+      const { rows } = await c.query("insert into events (id, actor, role, rules_version, engine, action) values ($1,$2,$3,$4,$5,$6) returning seq", [id, u.id, u.role, this.world.rules.version, ENGINE, JSON.stringify(this.crypt.sealAction(clean))]);
       for (const m of out) await c.query("insert into messages (event, kind, target, text) values ($1,$2,$3,$4) on conflict do nothing", [id, m.kind, m.to, m.text]);
       touched = true;
       this.run(clean);
@@ -264,17 +267,8 @@ const SCOPE = ["auth", "comp", "prov", "pid", "nbs", "hq", "research", "fin", "p
 const POLICY_ID = "00000000-0000-4000-8000-000000000001";
 /** מזהה קבוע ליום, כדי ששני עותקים של השרת לא יקדמו את השעון פעמיים */
 const dayId = (d: number) => `00000000-0000-4000-8000-${String(1e6 + d).padStart(12, "0")}`;
-export const DEMO_USERS: (User & { scope?: never })[] = [
-  { id: "ops", name: "ניהול ותפעול", role: "ops", hq: true, research: true, admin: true },
-  { id: "fin", name: "בקרה כספית", role: "ops", fin: true },
-  { id: "prof", name: "הגורם המקצועי", role: "ops", prof: true },
-  { id: "ops-pz", name: "רכזת פסגת זאב", role: "ops", nbs: ["pz"] },
-  { id: "ronit", name: "רונית", role: "companion", comp: "pz-c0" },
-  { id: "ilana", name: "אילנה", role: "companion", comp: "pz-c1" },
-  { id: "studio", name: "סטודיו תנועה", role: "provider", prov: "סטודיו תנועה" },
-  { id: "haim", name: "חיים", role: "citizen", pid: "pz-000" },
-  { id: "state", name: "מטה התוכנית", role: "state" },
-];
+/** משתמשי הבדיקה במצב תרגול. לא נוצרים בייצור */
+export const DEMO_USERS: (User & { scope?: never })[] = USERS;
 export async function seedUsers(db: pg.Pool, xs: User[]) {
   for (const { id, name, role, ...scope } of xs) await db.query("insert into public.users (id, name, role, scope) values ($1,$2,$3,$4) on conflict (id) do nothing", [id, name, role, JSON.stringify(scope)]);
 }

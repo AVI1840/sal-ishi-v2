@@ -2,26 +2,23 @@ import { useState } from "react";
 import { full, priceOf, recorded, runs, sessions, tpl } from "@sal-ishi/engine/core";
 import { CASE, CASE_IDS, orders } from "@sal-ishi/engine/fit";
 import { provPay } from "@sal-ishi/engine/ops";
-import { myNb, myProv } from "../me";
+import { myProv } from "../me";
 import type { CaseId, Service, World } from "@sal-ishi/engine/types";
 import { DOW, date, dm, monthName, monthStart, MONTHS, num, rel, wd } from "@sal-ishi/engine/util";
 import { act, useCalc, useWorld } from "../store";
 import { Btn, Empty, Icon, Sheet, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 
-const inNb = (w: World) => w.services.filter((s) => myNb(s.nb) && runs(w, s) && s.hour);
+const inNb = (w: World) => w.services.filter((s) => runs(w, s) && s.hour);
 const roll = (w: World, s: Service, d = w.day) => w.people.flatMap((p) => p.enr.filter((e) => e.svc === s.id && e.status === "active" && e.start <= d).map((e) => ({ p, e })));
 
 export function Provider({ view }: { view: string }) {
   const w = useWorld();
-  const names = [...new Set(w.services.filter((s) => myNb(s.nb)).map((s) => s.provider))];
   const today = inNb(w).filter((s) => s.days.includes(wd(w.day)) && !s.off?.includes(w.day)).sort((a, b) => a.hour.localeCompare(b.hour));
-  const [pick, setMe] = useState(today[0]?.provider ?? names[0] ?? "");
-  const me = myProv() ?? pick;
+  const me = myProv();
   return (
     <Shell base="provider" cur={view || "today"} who={{ name: me, role: "מפעיל שירות", first: me || "מ", last: "" }} items={[["today", "מפגשים היום", "ClipboardCheck"], ["pay", "תשלום", "Receipt"]]} foot="רק הקבוצות שלך. בלי מידע על קשיים או בריאות.">
       <div className="page">
-        {!myProv() && <label className="row wrap"><span className="mut">מחובר בתור</span><select style={{ width: 220 }} value={me} onChange={(e) => setMe(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>}
         {view === "pay" ? <Pay w={w} me={me} /> : <Today w={w} xs={today.filter((s) => s.provider === me)} me={me} />}
       </div>
     </Shell>
@@ -40,7 +37,7 @@ function Today({ w, xs, me }: { w: World; xs: Service[]; me: string }) {
 }
 /** מוצרים וביקורי בית שהוזמנו. נקודות ותשלום רק אחרי אישור אספקה */
 function Orders({ w, me }: { w: World; me: string }) {
-  const xs = orders(w, (s) => s.provider === me && myNb(s.nb));
+  const xs = orders(w, (s) => s.provider === me);
   if (!xs.length) return null;
   return (
     <section className="col">
@@ -101,7 +98,7 @@ function Pay({ w, me }: { w: World; me: string }) {
   const prev = monthStart(cur - 1);
   const [m, setM] = useState(cur);
   const r0 = useCalc((x) => provPay(x, me, m), [me, m]);
-  const rows = r0.lines.flatMap((l) => { const s = w.services.find((x) => x.id === l.id); return s && myNb(s.nb) ? [{ s, c: l.came, m: l.missed, sum: l.sum }] : []; });
+  const rows = r0.lines.flatMap((l) => { const s = w.services.find((x) => x.id === l.id); return s ? [{ s, c: l.came, m: l.missed, sum: l.sum }] : []; });
   const tot = rows.reduce((a, r) => a + r.sum, 0);
   const pd = r0.paid;
   const st = pd ? (pd.st === "paid" ? `שולם, אסמכתה ${pd.ref}` : pd.st === "failed" ? "ההעברה חזרה, בטיפול הרכז" : `אושר ב-${dm(pd.day)}, בדרך לתשלום`) : m === cur ? "החודש עוד פתוח" : r0.gaps ? `מעוכב: חסר דיווח על ${r0.gaps === 1 ? "מפגש אחד" : `${r0.gaps} מפגשים`}` : "מחכה לאישור הרכז";

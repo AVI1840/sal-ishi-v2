@@ -33,7 +33,9 @@
     "test:engine": "npm run test -w @sal-ishi/engine",
     "test:sal": "npm run test -w @sal-ishi/sal",
     "test:server": "npm run test -w @sal-ishi/server",
-    "typecheck:new": "npm run typecheck -w @sal-ishi/engine && npm run typecheck -w @sal-ishi/sal && npm run typecheck -w @sal-ishi/server"
+    "typecheck:new": "npm run typecheck -w @sal-ishi/engine && npm run typecheck -w @sal-ishi/practice && npm run typecheck -w @sal-ishi/sal && npm run typecheck -w @sal-ishi/server && npm run typecheck -w @sal-ishi/show",
+    "dev:show": "npm run dev -w @sal-ishi/show",
+    "build:show": "npm run build -w @sal-ishi/show"
   },
   "dependencies": {
     "@sal-ishi/core": "*",

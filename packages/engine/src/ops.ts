@@ -462,23 +462,4 @@ export function applyOps(w: World, a: Action): string | null {
   return null;
 }
 
-/** מצב פתיחה של התפעול בנתוני ההדגמה */
-export function seedOps(w: World) {
-  const names = [...new Set(w.services.map((s) => s.provider))];
-  w.ops.prov = names.map((name, i) => {
-    const docs: Provider["docs"] = {};
-    for (const d of DOC_IDS) docs[d] = 60 + Math.floor(hash("doc", name, d) * 260);
-    return { id: `v${i}`, name, docs };
-  });
-  const set = (name: string, d: DocId, u?: number) => { const p = provOf(w, name); if (p) { if (u === undefined) delete p.docs[d]; else p.docs[d] = u; } };
-  set("יד לשכן", "insurance", -2);
-  set("קול בשישים", "agreement", 9);
-  set("מנוע חשיבה", "staff", 21);
-  const pm = monthStart(-1 - 21);
-  // בנובמבר נשאר מפגש אחד בלי דיווח, ולכן התשלום של המפעיל הזה תקוע
-  const g = w.services.find((s) => s.nb === "bh" && s.tpl === "gym")!;
-  const gd = sessions(g, pm + 14, pm + 21)[0]!;
-  for (const p of w.people) for (const e of p.enr) if (e.svc === g.id) { e.att = e.att.filter((a) => a[0] !== gd); p.led = p.led.filter((l) => !(l[0] === gd && l[2] === e.id)); }
-  for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps) w.ops.pay[`${pm}|${r.prov}`] = { sum: r.sum, day: -12, by: "ניהול" };
-}
 export { workdays, DOW, wd, byNb, supply, svcOf, TPL, COST, live };

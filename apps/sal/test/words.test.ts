@@ -2,10 +2,11 @@ import fs from "fs";
 import { describe, expect, it } from "vitest";
 import { make } from "../src/citizen/text";
 import { AR, RU } from "../src/citizen/words";
+import "../src/practiceNames";
 import { BARRIERS, GOALS, TPL } from "@sal-ishi/engine/data";
 import { NOPE } from "@sal-ishi/engine/fit";
 import { recommend } from "@sal-ishi/engine/match";
-import { create } from "@sal-ishi/engine/sim";
+import { create } from "@sal-ishi/practice/story";
 import { DOW, MONTHS } from "@sal-ishi/engine/util";
 
 /** כל מה שמסך האזרח מציג, מתוך הקוד עצמו */

@@ -1,0 +1,19 @@
+{
+  "name": "@sal-ishi/show",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "מסלול שתי הדקות, בקישור נפרד. מסביר את הרעיון, ואינו חלק ממסכי העבודה",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@sal-ishi/engine": "*",
+    "@sal-ishi/practice": "*",
+    "lucide-react": "^0.462.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

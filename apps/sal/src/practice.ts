@@ -1,0 +1,108 @@
+// נתוני תרגול בדפדפן. נטען רק בבנייה שלא מחוברת לשרת.
+// אותם כללים ואותן הרשאות כמו בשרת: כל פעולה עוברת ב-perform, והמסך מקבל רק את מה שב-view.
+import { view, type User } from "@sal-ishi/engine/access";
+import { ENGINE, perform } from "@sal-ishi/engine/step";
+import type { Action, World } from "@sal-ishi/engine/types";
+import { world } from "@sal-ishi/practice/today";
+import { USERS } from "@sal-ishi/practice/users";
+import { net } from "./link";
+import "./practiceNames";
+import { attach, emit } from "./store";
+
+const KEY = "sal-field-1";
+/** שורה קבועה בכל מסך, כדי שאיש לא יחשוב שאלה אנשים אמיתיים */
+export const NOTE = "נתוני תרגול, האנשים בדויים";
+interface Saved { day: string; who: string; log: { u: string; a: Action; v: number }[] }
+/** היום לפי השעון של המכשיר, בצורה 2026-12-23 */
+const today = () => new Date().toLocaleDateString("sv");
+function read(): Saved {
+  try {
+    const x = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
+    // ביום חדש מתחילים מנתונים נקיים, כי התאריכים מחושבים לפי היום
+    if (x && x.day === today()) return x;
+    return { day: today(), who: x?.who ?? "", log: [] };
+  } catch {
+    return { day: today(), who: "", log: [] };
+  }
+}
+function write() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(saved));
+  } catch {
+    /* אין אחסון: ממשיכים בזיכרון */
+  }
+}
+
+let saved = read();
+let full: World | null = null;
+const user = (id: string): User | undefined => USERS.find((u) => u.id === id);
+
+/** בונה את העולם ומריץ עליו את הפעולות השמורות, לפי הסדר */
+function build() {
+  full = world();
+  const done: Saved["log"] = [];
+  for (const e of saved.log) {
+    const u = user(e.u);
+    if (!u || e.v > ENGINE || !perform(full, u, e.a).ok) break;
+    done.push(e);
+  }
+  if (done.length !== saved.log.length) {
+    // פעולה שלא עברה: מה שאחריה תלוי בה, ולכן בונים שוב רק עד אליה
+    saved.log = done;
+    write();
+    build();
+  }
+}
+function render() {
+  const me = user(saved.who) ?? null;
+  net.me = me;
+  net.world = me && full ? view(full, me) : null;
+  net.note = NOTE;
+  emit();
+}
+
+export function start() {
+  attach((a) => {
+    const me = user(saved.who);
+    if (!full || !me) return;
+    const r = perform(full, me, a);
+    if (r.ok) {
+      saved.log.push({ u: me.id, a, v: ENGINE });
+      write();
+    } else if (r.why === "failed") build();
+    net.error = r.ok ? "" : "הפעולה לא בוצעה";
+    render();
+  });
+  addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    saved = read();
+    if (full) build();
+    render();
+  });
+  if (saved.who) build();
+  render();
+}
+export function enter(id: string) {
+  saved.who = id;
+  net.error = "";
+  write();
+  if (!full) build();
+  render();
+}
+export function leave() {
+  saved.who = "";
+  write();
+  render();
+}
+export function restart() {
+  saved.log = [];
+  net.error = "";
+  write();
+  build();
+  render();
+}
+
+const OPS = (u: User) => (u.hq ? "מטה" : u.fin ? "בקרה כספית" : u.prof ? "הגורם המקצועי" : "רכזת שכונה");
+const ROLE = { citizen: "אזרח", companion: "מלווה", provider: "מפעיל שירות", state: "מדינה" } as const;
+/** מי שאפשר להיכנס בשמו, לפי סדר העבודה ביום */
+export const roles = () => ["ronit", "studio", "ops-pz", "fin", "ops", "prof", "state", "haim"].map((id) => user(id)!).map((u) => ({ id: u.id, title: u.role === "ops" ? OPS(u) : ROLE[u.role], sub: u.name }));

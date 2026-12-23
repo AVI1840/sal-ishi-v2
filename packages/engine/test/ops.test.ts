@@ -5,7 +5,7 @@ import { checkFile, parse, sample } from "../src/intake";
 import { byNb } from "../src/metrics";
 import { gaps, gates, jobs, payBlock, payments, provOf, ready, spread, team, unassigned } from "../src/ops";
 import { csv, REPORTS } from "../src/reports";
-import { apply, create, RONIT } from "../src/sim";
+import { apply, create, RONIT } from "@sal-ishi/practice/story";
 import { flag, queue } from "../src/triage";
 import type { World } from "../src/types";
 import { monthStart } from "../src/util";

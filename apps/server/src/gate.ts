@@ -57,7 +57,7 @@ export function gate(o: GateOptions) {
         const xs = await Promise.all([{ auth: "ארצי", url: o.nation }, ...o.parts].map(async (p) => ({ auth: p.auth, ...(await fetch(`${p.url}/healthz`, { signal: AbortSignal.timeout(3000) }).then((x) => x.json() as Promise<{ ok: boolean }>).catch(() => ({ ok: false }))) })));
         return send(xs.every((x) => x.ok) ? 200 : 503, { ok: xs.every((x) => x.ok), parts: xs });
       }
-      if (!path.startsWith("/api/")) return files(o.web, path, r);
+      if (!path.startsWith("/api/")) return files(o.web, path, r, q);
       const u = await who(q);
       if (!u) return pass(o.nation, q, r);
       const can = authsOf(u, all);

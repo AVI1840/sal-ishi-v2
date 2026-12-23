@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 // שכבת הרשת. כל בקשה: מי זה, מה מותר לו, ומה נרשם.
 import fs from "node:fs";
 import http from "node:http";
@@ -47,11 +48,16 @@ export function server(s: Service | Nation, o: Options) {
     q.on("error", no);
   });
   const srv = http.createServer((q, r) => {
-    const send = (code: number, x: unknown, h: Record<string, string> = {}) => { r.writeHead(code, { ...HEAD, "content-type": "application/json; charset=utf-8", ...h }); r.end(JSON.stringify(x)); };
+    const send = (code: number, x: unknown, h: Record<string, string> = {}) => {
+      const body = Buffer.from(JSON.stringify(x));
+      const zip = body.length > SMALL && accepts(q);
+      r.writeHead(code, { ...HEAD, "content-type": "application/json; charset=utf-8", vary: "accept-encoding", ...(zip ? { "content-encoding": "gzip" } : {}), ...h });
+      r.end(zip ? gzipSync(body, { level: 5 }) : body);
+    };
     void (async () => {
       const u = new URL(q.url ?? "/", "http://x");
       if (u.pathname === "/healthz") return send(200, await s.health());
-      if (!u.pathname.startsWith("/api/")) return files(o.web, u.pathname, r);
+      if (!u.pathname.startsWith("/api/")) return files(o.web, u.pathname, r, q);
       // בקשה שמשנה משהו חייבת להגיע מאותו אתר
       if (q.method === "POST" && !q.headers.authorization && q.headers.origin && new URL(q.headers.origin).host !== q.headers.host) return send(403, { error: "origin" });
       if (u.pathname === "/api/login" && q.method === "POST" && o.devLogin) {
@@ -122,9 +128,20 @@ export function server(s: Service | Nation, o: Options) {
   srv.keepAliveTimeout = 75_000;
   return srv;
 }
-export function files(root: string | undefined, p: string, r: http.ServerResponse) {
+/** מתחת לגודל הזה דחיסה לא משתלמת */
+const SMALL = 1024;
+const TEXT = new Set([".html", ".js", ".css", ".svg", ".json"]);
+const accepts = (q: http.IncomingMessage) => /\bgzip\b/.test(String(q.headers["accept-encoding"] ?? ""));
+/** קובצי המסכים נדחסים פעם אחת ונשמרים בזיכרון */
+const zipped = new Map<string, { at: number; body: Buffer }>();
+export function files(root: string | undefined, p: string, r: http.ServerResponse, q?: http.IncomingMessage) {
   const f = root && path.join(root, path.normalize(p === "/" ? "/index.html" : decodeURIComponent(p)));
   if (!root || !f || !f.startsWith(path.resolve(root)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404, HEAD); return void r.end(); }
-  r.writeHead(200, { ...HEAD, "content-type": TYPE[path.extname(f)] ?? "application/octet-stream", "cache-control": f.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" });
-  fs.createReadStream(f).pipe(r);
+  const stat = fs.statSync(f);
+  const zip = !!q && accepts(q) && TEXT.has(path.extname(f)) && stat.size > SMALL;
+  r.writeHead(200, { ...HEAD, "content-type": TYPE[path.extname(f)] ?? "application/octet-stream", "cache-control": f.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache", vary: "accept-encoding", ...(zip ? { "content-encoding": "gzip" } : {}) });
+  if (!zip) return void fs.createReadStream(f).pipe(r);
+  let x = zipped.get(f);
+  if (!x || x.at !== stat.mtimeMs) zipped.set(f, (x = { at: stat.mtimeMs, body: gzipSync(fs.readFileSync(f)) }));
+  r.end(x.body);
 }

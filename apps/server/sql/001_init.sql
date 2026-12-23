@@ -8,6 +8,8 @@ create table if not exists events (
   rules_version int not null,
   action jsonb not null
 );
+-- גרסת המנוע שרשמה את האירוע
+alter table events add column if not exists engine int not null default 1;
 create or replace function public.no_change() returns trigger language plpgsql as $$
 begin
   raise exception 'events are append-only';

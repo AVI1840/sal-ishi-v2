@@ -9,13 +9,15 @@ export interface Server {
   me: Me | null;
   world: World | null;
   demo: boolean;
+  /** שורה קבועה בכותרת, למשל שאלה נתוני תרגול */
+  note: string;
   /** פעולות שעוד לא אושרו בשרת */
   waiting: number;
   error: string;
   /** הרשויות שהמשתמש רשאי לעבור ביניהן, והרשות הפתוחה. ריק כשהמערכת לא מחולקת */
   auths: { all: string[]; cur: string };
 }
-export const net: Server = { me: null, world: null, demo: false, waiting: 0, error: "", auths: { all: [], cur: "" } };
+export const net: Server = { me: null, world: null, demo: false, note: "", waiting: 0, error: "", auths: { all: [], cur: "" } };
 
 const json = async <T>(r: Response): Promise<T> => {
   if (!r.ok) throw Object.assign(new Error(String(r.status)), { status: r.status });

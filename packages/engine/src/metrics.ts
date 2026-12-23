@@ -1,7 +1,7 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
 import { ASK, BASE, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
 import { active, came, capOf, counts, live, runs, svcOf, tpl } from "./core";
-import { cancelRate, waiting } from "./sim";
+import { cancelRate, waiting } from "./world";
 import { kept } from "./match";
 import { flag, REASON } from "./triage";
 import type { BarrierId, Cat, Decision, World } from "./types";

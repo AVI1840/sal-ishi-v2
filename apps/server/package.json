@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@sal-ishi/engine": "*",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "@sal-ishi/practice": "*"
   },
   "devDependencies": {
     "@types/pg": "^8.11.10"

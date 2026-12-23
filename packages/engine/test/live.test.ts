@@ -4,7 +4,7 @@ import { WALLET } from "../src/data";
 import { helpers, options } from "../src/fixes";
 import { byNb, cell, change, needs } from "../src/metrics";
 import { ranked, recommend } from "../src/match";
-import { apply, create, HAIM, RONIT, waiting } from "../src/sim";
+import { apply, create, HAIM, RONIT, waiting } from "@sal-ishi/practice/story";
 import { flag, queue } from "../src/triage";
 import type { Action, World } from "../src/types";
 

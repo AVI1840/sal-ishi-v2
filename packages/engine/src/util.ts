@@ -1,5 +1,5 @@
-// מחוללים דטרמיניסטיים ותאריכים. יום 0 הוא יום שלישי, 22.12.2026.
-export const EPOCH = Date.UTC(2026, 11, 22);
+// מחוללים דטרמיניסטיים ותאריכים. יום 0 הוא יום שלישי, כברירת מחדל 22.12.2026.
+export let EPOCH = Date.UTC(2026, 11, 22);
 export const wd = (d: number) => (((d + 2) % 7) + 7) % 7;
 export const date = (d: number) => new Date(EPOCH + d * 864e5);
 export const DOW = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
@@ -10,6 +10,13 @@ export const monthName = (d: number) => MONTHS[date(d).getUTCMonth()]!;
 /** היום הראשון של החודש שבו נמצא היום d, והיום הראשון של החודש הבא */
 const ms = new Map<number, number>();
 const me = new Map<number, number>();
+/** מזיז את יום 0 ליום שלישי אחר. רק לנתוני תרגול, ורק בשבועות שלמים */
+export function setEpoch(t: number) {
+  if ((t - EPOCH) % (7 * 864e5)) throw new Error("setEpoch: whole weeks only");
+  EPOCH = t;
+  ms.clear();
+  me.clear();
+}
 export function monthStart(d: number) {
   let v = ms.get(d);
   if (v === undefined) ms.set(d, (v = d - date(d).getUTCDate() + 1));

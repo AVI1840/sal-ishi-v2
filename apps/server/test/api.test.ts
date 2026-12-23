@@ -14,7 +14,7 @@ import { checkFile, sample } from "@sal-ishi/engine/intake";
 import { byNb, needs, works } from "@sal-ishi/engine/metrics";
 import { gaps, payments, spread, unassigned } from "@sal-ishi/engine/ops";
 import { monthStart } from "@sal-ishi/engine/util";
-import { create } from "@sal-ishi/engine/sim";
+import { create } from "@sal-ishi/practice/generate";
 import type { Action, Intake, World } from "@sal-ishi/engine/types";
 import { check, external, sign } from "../src/auth";
 import { server } from "../src/http";

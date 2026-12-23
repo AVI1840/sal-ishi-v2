@@ -153,7 +153,7 @@ function Change() {
           <div className="row sp wrap"><h2>מה השתנה אצל אנשים</h2><span className="row sm">{bars.map((b) => <span key={b[0]} className="row" style={{ gap: 5 }}><i style={{ width: 11, height: 11, borderRadius: 3, background: b[2] }} />{b[0]}</span>)}</span></div>
           {c.rows.map((r) => (
             <div key={r.q.id} className="chg"><span>{r.q.name}</span>
-              <div className="stack" role="img" aria-label={`${r.q.name}: השתפר ${pct(r.up)}, נשמר ${pct(r.same)}, ירד ${pct(r.down)}`}>{bars.map((b) => <i key={b[0]} style={{ width: pct(r[b[1]]), background: b[2] }}>{r[b[1]] > 0.09 && <em style={{ color: b[1] === "same" ? "#12203B" : "#fff" }}>{pct(r[b[1]])}</em>}</i>)}</div>
+              <div className="stack" role="img" aria-label={`${r.q.name}: השתפר ${pct(r.up)}, נשמר ${pct(r.same)}, ירד ${pct(r.down)}`}>{bars.map((b) => <i key={b[0]} style={{ width: pct(r[b[1]]), background: b[2] }}>{r[b[1]] > 0.09 && <em style={{ color: b[1] === "same" ? "#1A385B" : "#fff" }}>{pct(r[b[1]])}</em>}</i>)}</div>
             </div>
           ))}
         </section>
@@ -250,7 +250,7 @@ function Scale() {
   const [util, setU] = useState(0.7);
   const [hire, setH] = useState(20);
   const s = useCalc((x) => scale(x, { people, ratio, util, hire }), [people, ratio, util, hire]);
-  const parts: [string, number, string][] = [["שירותים שנצרכו", s.cost.used, "#12203B"], ["ליווי", s.cost.companion, "#2C8C7E"], ["תשתית קהילתית", s.cost.community, "#8CCFC3"], ["ניהול", s.cost.overhead, "#CFCBC0"]];
+  const parts: [string, number, string][] = [["שירותים שנצרכו", s.cost.used, "#1A385B"], ["ליווי", s.cost.companion, "#2C8C7E"], ["תשתית קהילתית", s.cost.community, "#8CCFC3"], ["ניהול", s.cost.overhead, "#CFCBC0"]];
   const tot = parts.reduce((a, x) => a + x[1], 0);
   const big = s.cats.slice().sort((a, b) => b.need - a.need)[0]!;
   return (

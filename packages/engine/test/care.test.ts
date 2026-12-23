@@ -5,7 +5,7 @@ import { util30 } from "../src/core";
 import { routes, stages } from "../src/kpi";
 import { reqs } from "../src/policy";
 import { csv, REPORTS } from "../src/reports";
-import { apply, create, HAIM, RONIT } from "../src/sim";
+import { apply, create, HAIM, RONIT } from "@sal-ishi/practice/story";
 import { flag } from "../src/triage";
 import type { Action, Person, StageN, World } from "../src/types";
 

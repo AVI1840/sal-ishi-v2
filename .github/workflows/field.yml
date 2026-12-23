@@ -31,3 +31,4 @@ jobs:
         env: { TEST_DATABASE_URL: "postgres://sal:sal@localhost:5432/sal_test" }
       - run: npm run build:sal
       - run: npm run build:field-server
+      - run: npm run build:show
