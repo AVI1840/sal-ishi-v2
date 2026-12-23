@@ -273,6 +273,11 @@ const SCOPE = ["auth", "comp", "prov", "pid", "nbs", "hq", "research", "fin", "p
 const POLICY_ID = "00000000-0000-4000-8000-000000000001";
 /** מזהה קבוע ליום, כדי ששני עותקים של השרת לא יקדמו את השעון פעמיים */
 const dayId = (d: number) => `00000000-0000-4000-8000-${String(1e6 + d).padStart(12, "0")}`;
+/** שמות המשתמשים, כדי להציג מי דיווח ומי אישר. בלי אזרחים */
+export async function staffNames(db: pg.Pool): Promise<Record<string, string>> {
+  const { rows } = await db.query("select id, name from public.users where role <> 'citizen'");
+  return Object.fromEntries((rows as { id: string; name: string }[]).map((x) => [x.id, x.name]));
+}
 export async function seedUsers(db: pg.Pool, xs: User[]) {
   for (const { id, name, role, ...scope } of xs) await db.query("insert into public.users (id, name, role, scope) values ($1,$2,$3,$4) on conflict (id) do nothing", [id, name, role, JSON.stringify(scope)]);
 }

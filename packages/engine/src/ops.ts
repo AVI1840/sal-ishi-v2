@@ -1,9 +1,9 @@
 // התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
 import { BASE, CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
-import { away, enrolled, session } from "./attendance";
+import { away, enrolled, sesKey, session } from "./attendance";
 import { agreed, covered, sign } from "./billing";
 import { NOW, type Ctx } from "./version";
-import { active, capOf, compNow, everyone, live, priceOf, recorded, runs, sessions, svcOf, tpl } from "./core";
+import { active, capOf, compNow, everyone, live, priceOf, ptsOf, recorded, runs, sessions, svcOf, tpl } from "./core";
 import { CASE, cases, orders } from "./fit";
 import { byNb, scale, supply } from "./metrics";
 import { fund, outliers, reqs, reqText, sugs, sugType } from "./policy";
@@ -109,7 +109,10 @@ export function movable(w: World, comp: string, k: number): Person[] {
   return w.people.filter((p) => p.comp === comp && !flag(w, p)).sort((a, b) => b.joined - a.joined).slice(0, k);
 }
 
-export interface PayDay { day: number; came: number; sum: number }
+/** כמה הגעות, וכמה כסף */
+export type Part = [n: number, sum: number];
+/** full: מחיר מלא. part: הסל לא כיסה את הכול. late: ביטול מאוחר */
+export interface PayDay { day: number; came: number; sum: number; full?: Part; part?: Part; late?: Part }
 export interface PayLine { s: Service; sessions: number; came: number; missed: number; sum: number; gaps: number; days: PayDay[] }
 export interface PayRow {
   prov: string;
@@ -152,35 +155,46 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
   for (const s of xs) m.set(s.id, { s, sessions: 0, came: 0, missed: 0, sum: 0, gaps: 0, days: [], relief: 0, by: new Map(), prov: provOf(w, s.provider) });
   const outside = new Map<string, { svc: string; day: number; sum: number }>();
   const dayOf = (l: { by: Map<number, PayDay> }, d: number) => l.by.get(d) ?? l.by.set(d, { day: d, came: 0, sum: 0 }).get(d)!;
+  /** מה קרה להרשמה ביום אחד: הגיעו או לא, וכמה ירד */
+  interface Cell { eid: string; d: number; pts: number; sub: number; came: boolean }
   /** כסף של מפגש: לשורה אם יש הסכם ביום הזה, ואחרת לרשימה הנפרדת */
-  const put = (id: string, d: number, n: number, help: boolean) => {
+  const put = (id: string, c: Cell) => {
     const l = m.get(id);
     if (!l) return;
-    if (!covered(l.prov, d)) {
-      const k = `${id}|${d}`;
-      const x = outside.get(k) ?? outside.set(k, { svc: id, day: d, sum: 0 }).get(k)!;
+    const n = c.pts + c.sub;
+    if (!covered(l.prov, c.d)) {
+      if (!n) return;
+      const k = `${id}|${c.d}`;
+      const x = outside.get(k) ?? outside.set(k, { svc: id, day: c.d, sum: 0 }).get(k)!;
       x.sum += n;
       return;
     }
     l.sum += n;
-    if (help) l.relief += n;
-    dayOf(l, d).sum += n;
+    l.relief += c.sub;
+    const day = dayOf(l, c.d);
+    day.sum += n;
+    if (!c.came && !n) return;
+    const kind = !c.came ? "late" : c.pts >= (w.ops.ses?.[sesKey(id, c.d)]?.price ?? ptsOf(l.s)) ? "full" : "part";
+    const [k, sum] = day[kind] ?? [0, 0];
+    day[kind] = [k + 1, sum + n];
   };
   for (const p of everyone(w)) {
     const own = new Map<string, string>();
+    const cells = new Map<string, Cell>();
+    const cell = (eid: string, d: number) => cells.get(`${eid}|${d}`) ?? cells.set(`${eid}|${d}`, { eid, d, pts: 0, sub: 0, came: false }).get(`${eid}|${d}`)!;
     for (const e of p.enr) {
       own.set(e.id, e.svc);
       const l = m.get(e.svc);
       if (!l) continue;
       for (const [d, k] of e.att) if (d >= month && d < to && (k === "came" || k === "missed")) {
-        if (k === "came") l.came++;
-        else l.missed++;
         const x = dayOf(l, d);
-        if (k === "came") x.came++;
+        if (k === "came") { l.came++; x.came++; cell(e.id, d).came = true; }
+        else l.missed++;
       }
     }
-    for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= month; i--) { const l = p.led[i]!; if (l[0] < to) put(own.get(l[2]) ?? "", l[0], l[1], false); }
-    for (const l of p.sub ?? []) if (l[0] >= month && l[0] < to) put(own.get(l[2]) ?? "", l[0], l[1], true);
+    for (let i = p.led.length - 1; i >= 0 && p.led[i]![0] >= month; i--) { const l = p.led[i]!; if (l[0] < to) cell(l[2], l[0]).pts += l[1]; }
+    for (const l of p.sub ?? []) if (l[0] >= month && l[0] < to) cell(l[2], l[0]).sub += l[1];
+    for (const c of cells.values()) put(own.get(c.eid) ?? "", c);
   }
   for (const g of gaps(w, month, to)) { const l = m.get(g.s.id); if (l) l.gaps++; }
   const out = new Map<string, PayRow>();
@@ -212,13 +226,14 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
   }).sort((a, b) => b.sum - a.sum);
 }
 /** מה שהמפעיל רואה על התשלום של החודש: סכומים בלבד, כולל מה ששילם תקציב הקהילה, בלי לומר על מי */
-export interface ProvPay { paid?: Payment; gaps: number; due: number; excluded: number; outside: PayRow["outside"]; adj: Adj[]; lines: { id: string; came: number; missed: number; sum: number }[] }
+export interface ProvPay { paid?: Payment; /** מפגשים בלי דיווח, שבגללם החשבון מעוכב */ missing: { svc: string; day: number }[]; gaps: number; due: number; excluded: number; outside: PayRow["outside"]; adj: Adj[]; lines: { id: string; came: number; missed: number; sum: number }[] }
 export function provPay(w: World, prov: string, month: number): ProvPay {
   const ready = w.agg?.[`provpay|${prov}|${month}`] as ProvPay | undefined;
   if (ready) return ready;
   const r = payments(w, month).find((x) => x.prov === prov);
   const paid = r?.paid && { sum: r.paid.sum, day: r.paid.day, by: "", st: r.paid.st, ref: r.paid.ref };
-  return { paid, gaps: r?.gaps ?? 0, due: r?.due ?? 0, excluded: r?.excluded ?? 0, outside: r?.outside ?? [], adj: r?.adj ?? [], lines: (r?.lines ?? []).map((l) => ({ id: l.s.id, came: l.came, missed: l.missed, sum: l.sum })) };
+  const missing = !r || (r.paid && r.paid.st !== "failed") ? [] : gaps(w, month, Math.min(monthEnd(month), w.day)).filter((g) => g.s.provider === prov).map((g) => ({ svc: g.s.id, day: g.day })).sort((a, b) => a.day - b.day);
+  return { paid, missing, gaps: r?.gaps ?? 0, due: r?.due ?? 0, excluded: r?.excluded ?? 0, outside: r?.outside ?? [], adj: r?.adj ?? [], lines: (r?.lines ?? []).map((l) => ({ id: l.s.id, came: l.came, missed: l.missed, sum: l.sum })) };
 }
 export const payBlock = (r: PayRow, closed: boolean) =>
   r.paid && r.paid.st !== "failed" ? ""
@@ -398,7 +413,7 @@ export function jobs(w: World, nb?: string): Job[] {
     const s = x.st === "open" ? w.services.find((y) => y.id === x.svc) : undefined;
     if (!s || !inNb(s.nb)) continue;
     const r = session(w, x.svc, x.day);
-    out.push({ key: `fix|${x.id}`, kind: "fix", nb: s.nb, when: 0, size: 70, ask: x.id, svc: x.svc, day: x.day, title: `בקשת תיקון נוכחות: ${tpl(s).short}, ${nm(s.nb)}`, why: `${dm(x.day)}: ${r ? `${r.came.length} הגיעו` : "לא דווח"}, ומבקשים לרשום ${x.came.length} הגיעו. ${s.provider}: ${x.why}` });
+    out.push({ key: `fix|${x.id}`, kind: "fix", nb: s.nb, when: 0, size: 70, ask: x.id, svc: x.svc, day: x.day, title: `${r ? "בקשת תיקון נוכחות" : "בקשה לדווח באיחור"}: ${tpl(s).short}, ${nm(s.nb)}`, why: `${dm(x.day)}: ${r ? `${r.came.length} הגיעו` : "לא דווח"}, ומבקשים לרשום ${x.came.length} הגיעו. ${s.provider}: ${x.why}` });
   }
   return out.sort((a, b) => a.when - b.when || b.size - a.size);
 }

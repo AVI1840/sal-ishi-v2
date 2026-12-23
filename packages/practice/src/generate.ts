@@ -56,7 +56,8 @@ function makePeople(w: World) {
   }
 }
 
-export function create(policy?: Partial<Policy>, story?: Script): World {
+/** ahead: כמה ימים אחרי יום העוגן נמצא "היום". כשניתן, "החודש הקודם" נקבע לפיו, ואישורי התשלום נזרעים אחר כך */
+export function create(policy?: Partial<Policy>, story?: Script, ahead?: number): World {
   const w: World = {
     day: START, nbs: structuredClone(NBS), ops: { prov: [], pay: {}, batches: [], nag: {} }, comps: [], services: [], people: [], log: [], rules: structuredClone(DEFAULT_RULES), decisions: [], asked: {}, last: null, seq: 0,
   };
@@ -90,17 +91,19 @@ export function create(policy?: Partial<Policy>, story?: Script): World {
     }
   w.log = w.log.filter((l) => !!l.pid && scripted(l.pid));
   story?.history(w);
-  seedOps(w);
+  seedOps(w, ahead);
   seedIntake(w);
   seedPolicy(w);
   seedCare(w);
-  seedPaid(w);
+  if (ahead === undefined) seedPaid(w);
   return w;
 }
 
+const lastMonth = (ahead?: number) => (ahead === undefined ? monthStart(-1 - 21) : monthStart(monthStart(ahead) - 1));
+
 /** אישורי התשלום של החודש הקודם. בסוף, אחרי כל שינוי בהיסטוריה, כי חשבון שאושר לא מחושב מחדש */
-function seedPaid(w: World) {
-  const pm = monthStart(-1 - 21);
+export function seedPaid(w: World, ahead?: number) {
+  const pm = lastMonth(ahead);
   for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps) { approveRow(w, r, "ניהול"); w.ops.pay[`${pm}|${r.prov}`]!.day = -12; }
 }
 
@@ -185,7 +188,7 @@ function seedIntake(w: World) {
 }
 
 /** מצב פתיחה של התפעול בנתוני ההדגמה */
-export function seedOps(w: World) {
+export function seedOps(w: World, ahead?: number) {
   const names = [...new Set(w.services.map((s) => s.provider))];
   w.ops.prov = names.map((name, i) => {
     const docs: Provider["docs"] = {};
@@ -196,7 +199,7 @@ export function seedOps(w: World) {
   set("יד לשכן", "insurance", -2);
   set("קול בשישים", "agreement", 9);
   set("מנוע חשיבה", "staff", 21);
-  const pm = monthStart(-1 - 21);
+  const pm = lastMonth(ahead);
   // בנובמבר נשאר מפגש אחד בלי דיווח, ולכן התשלום של המפעיל הזה תקוע
   const g = w.services.find((s) => s.nb === "pz" && s.tpl === "gym")!;
   const gd = sessions(g, pm + 14, pm + 21)[0]!;

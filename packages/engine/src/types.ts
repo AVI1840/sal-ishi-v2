@@ -495,6 +495,8 @@ export interface World {
   last: { day: number; sessions: number; came: number; points: number; notes: string[] } | null;
   seq: number;
   ops: Ops;
+  /** שמות המשתמשים שמדווחים ומאשרים. מצורפים למה שנשלח למסך, ואינם חלק מהנתונים */
+  staff?: Record<string, string>;
   /** מצב ייצור: הזמן מתקדם בלי סימולציה, וכל נוכחות ומדידה מגיעות מאנשים */
   real?: boolean;
   /** בשרת בלבד: תוצאות שחושבו שם, כדי שהמסך יקבל סיכומים ולא תיקים */

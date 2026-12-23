@@ -6,7 +6,7 @@ import { breadthOf, kpis, levels, routes, stages } from "./kpi";
 import { fair, overs, ready } from "./fit";
 import { keptAll } from "./match";
 import { byNb, change, needs, outcome, supply, trend, usage, works } from "./metrics";
-import { provPay } from "./ops";
+import { provPay, type ProvPay } from "./ops";
 import { pals } from "./world";
 import { monthStart } from "./util";
 import type { Action, Person, Role, Service, World } from "./types";
@@ -137,9 +137,13 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
     case "provider": {
       const ss = w.services.filter((s) => s.provider === u.prov);
       const mine = new Set(ss.map((s) => s.id));
+      const months = [monthStart(w.day), monthStart(monthStart(w.day) - 1)];
+      const pays = new Map(months.map((m) => [m, memo(`pay|${u.prov}|${m}`, () => provPay(w, u.prov ?? "", m))]));
+      // מפגש חסר שמעכב תשלום: צריך את מי שהיה רשום אז, גם אם עזב מאז
+      const owed = [...pays.values()].flatMap((x) => (x as ProvPay).missing);
       const ps = w.people.flatMap((p): Person[] => {
         // כולל מי שעזב בשבוע האחרון: אפשר עדיין לדווח על מפגש שהיה בו
-        const enr = p.enr.filter((e) => mine.has(e.svc) && (e.status === "active" || enrolled(e, w.day - 7)));
+        const enr = p.enr.filter((e) => mine.has(e.svc) && (e.status === "active" || enrolled(e, w.day - 7) || owed.some((g) => g.svc === e.svc && enrolled(e, g.day))));
         if (!enr.length) return [];
         // המפעיל יודע רק שהאדם לא מגיע היום, לא למה
         const out = [w.day - 2, w.day - 1, w.day].filter((d) => away(p, d));
@@ -147,7 +151,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
         const eids = new Set(enr.map((e) => e.id));
         return [{ id: p.id, first: p.first, last: p.last.slice(0, 1), g: p.g, age: 0, level: 1, nb: p.nb, comp: "", lang: "", mobility: "walk", alone: false, morning: false, goals: [], barriers: [], channel: "phone", joined: p.joined, lastContact: 0, tries: 0, enr: cut.map((e) => ({ ...e, note: undefined, why: undefined, sel: undefined, fb: undefined })), led: p.led.filter((l) => eids.has(l[2])), dismissed: {}, share: false, meas: [] }];
       });
-      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov), ses: sesOf(w, mine), asks: w.ops.asks?.filter((x) => mine.has(x.svc)) ?? [], adj: w.ops.adj?.filter((x) => x.prov === u.prov) ?? [] }, agg: Object.fromEntries([monthStart(w.day), monthStart(monthStart(w.day) - 1)].map((m) => [`provpay|${u.prov}|${m}`, memo(`pay|${u.prov}|${m}`, () => provPay(w, u.prov ?? "", m))])) };
+      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov), ses: sesOf(w, mine), asks: w.ops.asks?.filter((x) => mine.has(x.svc)) ?? [], adj: w.ops.adj?.filter((x) => x.prov === u.prov) ?? [] }, agg: Object.fromEntries(months.map((m) => [`provpay|${u.prov}|${m}`, pays.get(m)])) };
     }
     case "ops": {
       if (narrow(u)) {

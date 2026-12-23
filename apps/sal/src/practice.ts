@@ -19,10 +19,19 @@ function read(): Saved {
   try {
     const x = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
     // ביום חדש מתחילים מנתונים נקיים, כי התאריכים מחושבים לפי היום
-    if (x && x.day === today()) return x;
-    return { day: today(), who: x?.who ?? "", log: [] };
+    if (x && x.day === today()) return { ...x, who: whoHere() };
+    return { day: today(), who: whoHere(), log: [] };
   } catch {
-    return { day: today(), who: "", log: [] };
+    return { day: today(), who: whoHere(), log: [] };
+  }
+}
+/** מי נכנס נשמר לכל חלון בנפרד, והנתונים משותפים: כך אפשר לעבוד בשני תפקידים זה לצד זה */
+function whoHere(who?: string): string {
+  try {
+    if (who !== undefined) sessionStorage.setItem(KEY, who);
+    return sessionStorage.getItem(KEY) ?? "";
+  } catch {
+    return who ?? "";
   }
 }
 function write() {
@@ -36,6 +45,7 @@ function write() {
 let saved = read();
 let full: World | null = null;
 const user = (id: string): User | undefined => USERS.find((u) => u.id === id);
+const STAFF = Object.fromEntries(USERS.filter((u) => u.role !== "citizen").map((u) => [u.id, u.name]));
 
 /** השמות מקליטת קבצים נשמרים בנפרד מהרישום, כמו בשרת */
 const names = new Map<string, Identity>();
@@ -68,7 +78,8 @@ function build() {
 function render() {
   const me = user(saved.who) ?? null;
   net.me = me;
-  net.world = me && full ? view(full, me) : null;
+  // שמות המשתמשים, כדי להציג מי דיווח ומי תיקן
+  net.world = me && full ? { ...view(full, me), staff: STAFF } : null;
   net.note = NOTE;
   emit();
 }
@@ -101,6 +112,7 @@ export function start() {
 }
 export function enter(id: string) {
   saved.who = id;
+  whoHere(id);
   answer(true, "");
   write();
   if (!full) build();
@@ -108,7 +120,7 @@ export function enter(id: string) {
 }
 export function leave() {
   saved.who = "";
-  write();
+  whoHere("");
   render();
 }
 export function restart() {

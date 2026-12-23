@@ -7,7 +7,7 @@ import type { User } from "@sal-ishi/engine/access";
 import type { Action } from "@sal-ishi/engine/types";
 import { begin, check, external, finish, sign, type Flow, type Oidc } from "./auth";
 import type { Nation } from "./nation";
-import { Denied, Refused, type Service } from "./service";
+import { Denied, Refused, type Service, staffNames } from "./service";
 
 export interface Options {
   key: string;
@@ -92,7 +92,7 @@ export function server(s: Service | Nation, o: Options) {
       if (u.pathname === "/api/world") {
         await s.sync();
         await s.seen(me, "world");
-        return send(200, { seq: s.seq, demo: s.opt.demo, world: s.view(me) });
+        return send(200, { seq: s.seq, demo: s.opt.demo, world: { ...s.view(me), staff: me.role === "ops" ? await staffNames(s.db) : undefined } });
       }
       if (u.pathname === "/api/actions" && q.method === "POST") {
         const { id, a } = (await body(q)) as { id?: string; a?: Action };

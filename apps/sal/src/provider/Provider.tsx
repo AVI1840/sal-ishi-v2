@@ -104,7 +104,7 @@ function Earlier({ w, me }: { w: World; me: string }) {
         const can = !r && w.day - d <= REPORT_DAYS;
         return (
           <li key={s.id + d}><span><b>{tpl(s).name}, {DOW[wd(d)]} {dm(d)}</b><br /><span className="sm mut">{r ? `${r.came.length} הגיעו` : "לא דווח"}{ask?.st === "open" ? ". הבקשה מחכה לרכזת" : ask?.st === "no" ? `. הבקשה נדחתה: ${ask.answer}` : ask?.st === "ok" ? ". התיקון אושר" : ""}</span></span>
-            {ask?.st !== "open" && <Btn v={can ? "main" : "quiet"} onClick={() => setO({ s, d, mode: can ? "report" : "ask" })}>{can ? "לדווח" : "לבקש תיקון"}</Btn>}</li>
+            {ask?.st !== "open" && <Btn v={can ? "main" : "quiet"} onClick={() => setO({ s, d, mode: can ? "report" : "ask" })}>{can ? "לדווח" : r ? "לבקש תיקון" : "לבקש לדווח"}</Btn>}</li>
         );
       })}</ul>
       {o && <Sheet title={`${tpl(o.s).name}, ${dm(o.d)}`} onClose={() => setO(null)}><Attendance w={w} svc={o.s.id} day={o.d} mode={o.mode} done={() => setO(null)} /></Sheet>}
@@ -115,6 +115,7 @@ function Pay({ w, me }: { w: World; me: string }) {
   const cur = monthStart(w.day);
   const prev = monthStart(cur - 1);
   const [m, setM] = useState(cur);
+  const [late, setLate] = useState<{ s: Service; d: number } | null>(null);
   const r0 = useCalc((x) => provPay(x, me, m), [me, m]);
   const rows = r0.lines.flatMap((l) => { const s = w.services.find((x) => x.id === l.id); return s ? [{ s, c: l.came, m: l.missed, sum: l.sum }] : []; });
   const tot = rows.reduce((a, r) => a + r.sum, 0);
@@ -123,6 +124,13 @@ function Pay({ w, me }: { w: World; me: string }) {
   return (
     <>
       <div className="row sp wrap"><div><h1>{num(r0.due)} ₪ {m === cur ? "עד היום ב" : "ב"}{MONTHS[date(m).getUTCMonth()]}</h1><p className="mut">{st}. התשלום לפי נוכחות שדווחה, במחיר המלא.</p></div><div className="chips" role="group" aria-label="חודש">{[prev, cur].map((x) => <button type="button" className="chip" key={x} aria-pressed={m === x} onClick={() => setM(x)}>{monthName(x)}</button>)}</div></div>
+      {(r0.missing?.length ?? 0) > 0 && <ul className="card pad sessions">{r0.missing.map(({ svc, day }) => {
+        const s = w.services.find((x) => x.id === svc);
+        const ask = [...(w.ops.asks ?? [])].reverse().find((x) => x.svc === svc && x.day === day);
+        return s && <li key={svc + day}><span><b>{tpl(s).name}, {DOW[wd(day)]} {dm(day)}</b><br /><span className="sm mut">לא דווח{ask?.st === "open" ? ". הבקשה מחכה לרכזת" : ask?.st === "no" ? `. הבקשה נדחתה: ${ask.answer}` : ""}</span></span>
+          {ask?.st !== "open" && <Btn onClick={() => setLate({ s, d: day })}>{w.day - day <= REPORT_DAYS ? "לדווח" : "לבקש לדווח"}</Btn>}</li>;
+      })}</ul>}
+      {late && <Sheet title={`${tpl(late.s).name}, ${dm(late.d)}`} onClose={() => setLate(null)}><Attendance w={w} svc={late.s.id} day={late.d} mode={w.day - late.d <= REPORT_DAYS ? "report" : "ask"} done={() => setLate(null)} /></Sheet>}
       <div className="card xs"><table className="tb"><thead><tr><th>שירות</th><th>הגעות</th><th>אי הגעות</th><th>מחיר</th><th>סכום</th></tr></thead><tbody>
         {rows.map((r) => <tr key={r.s.id}><td><b>{tpl(r.s).name}</b><div className="sm mut">{r.s.hour ? `${r.s.days.map((d) => DOW[d]).join(", ")} ${r.s.hour}` : "ביקור אחד"}</div></td><td className="num">{num(r.c)}</td><td className="num">{num(r.m)}</td><td className="num">{priceOf(r.s)}</td><td className="num"><b>{num(r.sum)}</b></td></tr>)}
       </tbody></table></div>
