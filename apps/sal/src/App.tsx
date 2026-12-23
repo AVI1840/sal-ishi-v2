@@ -52,7 +52,7 @@ function Work({ w, view, role, local }: { w: World; view: string; role: string; 
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>לתוכן</a>
       <header className="top">
         <span className="brand"><Mark s={28} /><span>הסל האישי</span></span>
-        <span className="demo" role="status">{net.error || (net.waiting ? "שומר..." : net.note || (net.demo ? "נתוני תרגול" : ""))}</span>
+        <span className="demo" role="status">{net.waiting ? "שומר..." : net.note || (net.demo ? "נתוני תרגול" : "")}</span>
         {net.auths.all.length > 1 && <label className="auth"><span className="sr">רשות</span><select value={net.auths.cur} disabled={net.waiting > 0} onChange={(e) => void toAuth(e.target.value, emit)}>{net.auths.all.map((x) => <option key={x}>{x}</option>)}</select></label>}
         <div className="day">
           <span className="dt num">{DOWS[wd(w.day)]} {dm(w.day)}</span>
@@ -66,10 +66,28 @@ function Work({ w, view, role, local }: { w: World; view: string; role: string; 
           </details>
         </div>
       </header>
+      <Said />
       <div className="stage"><main id="main" tabIndex={-1}>
         {me.role === "citizen" ? <div className="cst"><div className="phone"><Citizen pid={myPid()} /></div></div> : me.role === "companion" ? <Companion view={v} /> : me.role === "provider" ? <Provider view={v} /> : me.role === "ops" ? <Manage view={v} /> : <State view={v} />}
       </main></div>
       {help && <Help role={me.role} close={() => setHelp(false)} />}
+    </div>
+  );
+}
+
+/** התשובה לפעולה האחרונה. הצלחה נעלמת לבד, תקלה נשארת עד שסוגרים */
+function Said() {
+  const [shown, setShown] = useState(net.said);
+  const bad = !!net.error;
+  const text = net.error || net.done;
+  useEffect(() => {
+    if (bad || !net.done) return;
+    const t = setTimeout(() => setShown(net.said), 4000);
+    return () => clearTimeout(t);
+  }, [net.said, bad]);
+  return (
+    <div className="said" role={bad ? "alert" : "status"} data-bad={bad || undefined}>
+      {text && shown !== net.said && <p><span>{text}</span><button type="button" className="ic" aria-label="לסגור" onClick={() => setShown(net.said)}><Icon n="X" s={16} /></button></p>}
     </div>
   );
 }

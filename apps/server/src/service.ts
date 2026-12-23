@@ -3,7 +3,7 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import pg from "pg";
 import { authsOf, touches, view, wide, type User } from "@sal-ishi/engine/access";
-import { named, redo, step, SYSTEM, type Book, type Who } from "@sal-ishi/engine/step";
+import { named, redo, step, SYSTEM, type Book, type Who, type Why } from "@sal-ishi/engine/step";
 import { empty } from "@sal-ishi/engine/world";
 import { csv, REPORTS } from "@sal-ishi/engine/reports";
 import type { Action, World } from "@sal-ishi/engine/types";
@@ -24,6 +24,10 @@ export function today(now = new Date()): number {
   return Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 864e5);
 }
 export class Denied extends Error {}
+/** פעולה שנדחתה: למה, ומה לומר למשתמש */
+export class Refused extends Denied {
+  constructor(public why: Why, public say: string) { super(say); }
+}
 /** רשות אחת מתוך כמה. לכל אחת סכמה משלה במסד, תהליך משלה וטווח מזהים משלה */
 export interface Part {
   auth: string;
@@ -97,10 +101,10 @@ export class Service {
   private who: Who = (ext) => this.names.get(ext);
   /** אירועים שנרשמו בעותק אחר של השרת */
   private async catchUp(db: pg.Pool | pg.PoolClient) {
-    const { rows } = await db.query("select seq, action from events where seq > $1 order by seq", [this.seq]);
+    const { rows } = await db.query("select seq, actor, engine, action from events where seq > $1 order by seq", [this.seq]);
     if (rows.some((r) => r.action.t === "import")) await this.identify(db);
     for (const r of rows) {
-      redo(this.world, this.crypt.openAction(r.action), this.who);
+      redo(this.world, { actor: r.actor, engine: r.engine, action: this.crypt.openAction(r.action) }, this.who);
       this.seq = r.seq;
     }
     if (rows.length) this.tell(rows.map((r) => r.action));
@@ -120,13 +124,17 @@ export class Service {
 
   /** רישום פעולה. אותו id פעמיים נרשם פעם אחת, ולכן מותר לנסות שוב אחרי ניתוק */
   async act(u: User, a: Action, id: string = randomUUID()): Promise<number> {
+    return (await this.actSay(u, a, id)).seq;
+  }
+  /** כמו act, ועם המשפט שהמשתמש רואה */
+  async actSay(u: User, a: Action, id: string = randomUUID()): Promise<{ seq: number; say: string }> {
     // שכונה חדשה שייכת תמיד לרשות שבה היא הוקמה
     if (a.t === "nbadd" && this.opt.part) a = { ...a, auth: this.opt.part.auth };
     const job = this.busy.then(() => this.write(u, a, id));
     this.busy = job.catch(() => {});
     return job;
   }
-  private async write(u: User, a: Action, id: string): Promise<number> {
+  private async write(u: User, a: Action, id: string): Promise<{ seq: number; say: string }> {
     const c = await this.db.connect();
     let touched = false;
     try {
@@ -137,7 +145,7 @@ export class Service {
       if (old) {
         await c.query("commit");
         if (old.actor !== u.id) throw new Denied("id in use");
-        return old.seq;
+        return { seq: old.seq, say: "נשמר" };
       }
       const clock = a.t === "tick";
       const out = outgoing(this.world, a);
@@ -158,14 +166,14 @@ export class Service {
         },
       };
       const r = await step(this.world, u, a, book);
-      if (!r.ok) throw new Denied(a.t);
+      if (!r.ok) throw new Refused(r.why, r.say);
       if (seq % SNAP === 0) await c.query("insert into snapshots values ($1, $2) on conflict do nothing", [seq, JSON.stringify({ sealed: this.crypt.seal(JSON.stringify(this.stripped())) })]);
       await c.query("commit");
       this.seq = seq;
       this.wide.delete(u.id);
       if (u.prov || clock) for (const k of this.kept.keys()) if (clock || k.startsWith(`pay|${u.prov}|`)) this.kept.delete(k);
       this.tell([r.entry.action]);
-      return seq;
+      return { seq, say: r.say };
     } catch (e) {
       await c.query("rollback").catch(() => {});
       if (touched) await this.load();

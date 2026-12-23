@@ -10,6 +10,7 @@ import { applyPolicy, leaveProgram } from "./policy";
 import { reasonOf } from "./reason";
 import { applyFit, NOPE, OVER, refuse } from "./fit";
 import type { Action, BarrierId, Enrollment, Fix, LogRow, Person, Role, Service, World, Pick } from "./types";
+import { NOW, type Ctx } from "./version";
 import { dm, DOW, hash, rel, wd } from "./util";
 
 /** מה שמייצר נתוני תרגול ומצטרף לקידום היום. כשהנתונים אמיתיים (w.real) לא קוראים לו בכלל */
@@ -241,7 +242,7 @@ function accept(w: World, p: Person, s: Service, old?: Enrollment, sel?: Pick) {
   return newEnr(w, p, s, "active", "companion", w.day + 1, sel);
 }
 
-export function apply(w: World, a: Action): void {
+export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
   switch (a.t) {
     case "tick": {
       const agg = { day: w.day, sessions: 0, came: 0, points: 0, notes: [] as string[] };

@@ -1,0 +1,268 @@
+// כל פעולה נבדקת לפני שהיא נרשמת. קודם הצורה (סוג וטווח), ואחרי ההרשאה גם התוכן והמצב.
+// כל סוג פעולה חייב שורה כאן: סוג בלי בדיקה לא עובר typecheck.
+import { BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
+import { check, recorded, sessions } from "./core";
+import { CASE_IDS, CLOSES, NOPE, OVERS } from "./fit";
+import { DOC_IDS, gates, provOf, ready } from "./ops";
+import { canLight, CONTRIB, contribLeft, discLevel, EXITS, fund, mealBlock } from "./policy";
+import { arr, BAD, bool, by, day, id, int, nullable, num, obj, oneOf, pair, str, type Sch } from "./shape";
+import type { Action, Person, World } from "./types";
+
+const ROLE = oneOf(["citizen", "companion", "state", "provider", "ops"]);
+const NOPES = oneOf(Object.keys(NOPE));
+const OVER = oneOf(OVERS);
+const GOALS = arr(oneOf(GOAL_IDS), GOAL_IDS.length);
+const BARS = arr(oneOf(BARRIER_IDS), BARRIER_IDS.length);
+const TEXT = str(500);
+const PREFS = obj({}, { when: oneOf(["am", "pm"]), small: bool });
+const ANSWERS = arr(int(0, 10), 20, 1);
+const FIX = by("k", {
+  buddy: obj({ k: str(10), svc: id, buddy: str(80, 1) }),
+  escort: obj({ k: str(10), svc: id }),
+  remind: obj({ k: str(10), svc: id }),
+  swap: obj({ k: str(10), eid: id, svc: id }),
+  add: obj({ k: str(10), svc: id }),
+  refer: obj({ k: str(10), to: str(80, 1) }),
+});
+const ROW = obj({ ext: id, first: str(60), last: str(60), g: oneOf(["m", "f"]), age: int(0, 130), level: oneOf([1, 2, 3]), lang: str(30), phone: str(30), alone: bool, mobility: oneOf(["walk", "walker", "home"]) });
+/** ערכי הכללים: אותם שדות כמו בברירת המחדל. ריק (null) מותר במה שעוד לא הוכרע */
+const like = (x: unknown): Sch => (x && typeof x === "object" ? obj({}, Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "halfTo" ? oneOf(["full", "light", null]) : like(v)]))) : typeof x === "boolean" ? bool : nullable(num(0, 1e6)));
+
+
+const shape = (fields: Record<string, Sch>, optional: Record<string, Sch> = {}) => obj({ t: str(20), ...fields }, optional);
+
+export const SHAPES: { [K in Action["t"]]: Sch } = {
+  tick: shape({ days: int(1, 366) }),
+  enroll: shape({ pid: id, svc: id, role: ROLE }, { rec: bool, over: OVER }),
+  limit: shape({ pid: id, st: oneOf(["none", "ask", "ok", "no"]) }),
+  leave: shape({ pid: id, eid: id, role: ROLE }, { why: NOPES }),
+  cancel: shape({ pid: id, eid: id, day, role: ROLE }),
+  answer: shape({ pid: id, eid: id, yes: bool }, { why: NOPES }),
+  swap: shape({ pid: id, eid: id, svc: id, role: ROLE }, { why: NOPES, over: OVER }),
+  prefs: shape({ pid: id, prefs: PREFS, role: ROLE }),
+  felt: shape({ pid: id, eid: id, day, v: oneOf([0, 1, 2]) }, { bad: bool, why: NOPES }),
+  book: shape({ pid: id, day, k: oneOf(["call", "visit"]) }),
+  case: shape({ nb: id, k: oneOf(CASE_IDS), role: ROLE }, { pid: id, svc: id }),
+  caseset: shape({ id, res: oneOf(CLOSES) }),
+  deliver: shape({ pid: id, eid: id, role: ROLE }),
+  svcoff: shape({ svc: id, day, role: ROLE }),
+  callback: shape({ pid: id }),
+  goals: shape({ pid: id, goals: GOALS, barriers: BARS, role: ROLE }, { call: bool }),
+  family: shape({ pid: id, on: bool }),
+  noanswer: shape({ pid: id }),
+  talk: shape({ pid: id, note: TEXT, barriers: BARS, fixes: arr(FIX, 10), consent: oneOf(["app", "voice"]) }),
+  dismiss: shape({ pid: id, tpl: id, why: TEXT }),
+  asked: shape({ pid: id, tpl: id }),
+  propose: shape({ pid: id, svc: id }, { over: OVER, eid: id }),
+  measure: shape({ pid: id, a: ANSWERS }, { sat: int(0, 10) }),
+  review: shape({ pid: id, res: oneOf(["adapt", "light", "pause"]), why: TEXT }),
+  track: shape({ pid: id, k: oneOf(["full", "light"]) }, { why: TEXT }),
+  stage: shape({ pid: id, n: oneOf([1, 2, 3, 4]) }, { lead: bool, note: TEXT }),
+  spent: shape({ pid: id, k: oneOf(["call", "visit", "meet", "coord"]), min: num(1, 480) }),
+  exit: shape({ pid: id, why: oneOf(Object.keys(EXITS)) }),
+  disc: shape({ pid: id, pct: num(1, 100), why: TEXT }),
+  appeal: shape({ pid: id, why: TEXT, role: ROLE }),
+  meal: shape({ pid: id, why: TEXT }),
+  contrib: shape({ pid: id, what: oneOf(Object.keys(CONTRIB)) }),
+  suggest: shape({ nb: id, name: str(80, 1), tpl: id, note: TEXT }),
+  welcome: shape({ pid: id, goals: GOALS, barriers: BARS, a: ANSWERS, channel: oneOf(["app", "phone"]) }, { avoid: bool, prefs: PREFS }),
+  roll: shape({ svc: id, came: arr(id, 500) }, { day }),
+  decide: shape({ key: str(200, 1), choice: str(80, 1) }),
+  rules: shape({ rules: like(DEFAULT_RULES), label: str(200) }),
+  view: shape({ pid: id }),
+  import: shape({ nb: id, file: str(200), rows: arr(ROW, 5000), bad: int(0, 100000) }, { upd: arr(obj({ ext: id, level: int(1, 9) }), 5000) }),
+  reqset: shape({ id, ok: bool }),
+  sugset: shape({ id, res: oneOf(["ok", "no", "committee"]), why: TEXT }),
+  comm: shape({ nb: id, sum: num(1, 1e7), what: str(200, 1) }),
+  compend: shape({ comp: id }),
+  payref: shape({ month: day, prov: str(80, 1), ok: bool, ref: str(80, 1) }),
+  assign: shape({ moves: arr(pair(id, id), 5000, 1) }),
+  compadd: shape({ nb: id, name: str(60, 1) }),
+  away: shape({ comp: id, until: day, cover: id }),
+  back: shape({ comp: id }),
+  prov: shape({ name: str(80, 1) }),
+  provdoc: shape({ id, doc: oneOf(DOC_IDS), until: nullable(day) }),
+  svcadd: shape({ nb: id, tpl: id, provider: str(80, 1), days: arr(int(0, 6), 7), hour: str(5), place: str(120), walk: int(0, 120), cap: int(1, 500), start: day }, { price: num(0, 2000) }),
+  svcset: shape({ id }, { status: oneOf(["open", "paused", "closed"]), cap: int(1, 500) }),
+  hospital: shape({ pid: id, on: bool }),
+  nag: shape({ key: str(120, 1), who: str(80, 1), text: str(300, 1) }),
+  pay: shape({ month: day, prov: str(80, 1), sum: num(0, 1e9) }),
+  nbadd: shape({ name: str(60, 1), n: int(1, 100000), opens: day, lang: str(30, 1) }, { copy: id, auth: str(60) }),
+  nbcheck: shape({ nb: id, k: id, on: bool }),
+  nbopen: shape({ nb: id }),
+};
+
+
+/** עותק נקי של הפעולה, או null אם הצורה לא תקינה */
+export function clean(a: unknown): Action | null {
+  const k = a && typeof a === "object" ? (a as { t?: unknown }).t : undefined;
+  if (typeof k !== "string" || !Object.hasOwn(SHAPES, k)) return null;
+  const x = SHAPES[k as Action["t"]](a);
+  return x === BAD ? null : (x as Action);
+}
+
+type Of<K extends Action["t"]> = Extract<Action, { t: K }>;
+/** null: אפשר להמשיך. אחרת: מה לא עבר ומה עושים */
+type Rule<K extends Action["t"]> = (w: World, a: Of<K>) => string | null;
+
+const GONE = "הנתון לא נמצא. לרענן ולנסות שוב";
+const who = (w: World, pid: string) => w.people.find((p) => p.id === pid);
+const svc = (w: World, sid: string) => w.services.find((s) => s.id === sid);
+const enrol = (p: Person | undefined, eid: string) => p?.enr.find((e) => e.id === eid);
+const comp = (w: World, cid: string) => w.comps.find((c) => c.id === cid);
+const nbOf = (w: World, nid: string) => w.nbs.find((n) => n.id === nid);
+const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** תוקף מסמך: עד חמש שנים קדימה */
+const DOC_AHEAD = 5 * 366;
+
+const fits = (w: World, pid: string, sid: string, ignore?: string, wait = false): string | null => {
+  const p = who(w, pid), s = svc(w, sid);
+  if (!p || !s) return GONE;
+  const b = check(w, p, s, ignore);
+  return b && !(wait && b.code === "full") ? b.text : null;
+};
+
+const RULES: { [K in Action["t"]]?: Rule<K> } = {
+  enroll: (w, a) => fits(w, a.pid, a.svc, undefined, true),
+  propose: (w, a) => (a.eid && !enrol(who(w, a.pid), a.eid) ? GONE : fits(w, a.pid, a.svc, a.eid)),
+  swap: (w, a) => (enrol(who(w, a.pid), a.eid)?.status === "active" ? fits(w, a.pid, a.svc, a.eid) : "השירות שרוצים להחליף כבר לא בסל"),
+  leave: (w, a) => { const e = enrol(who(w, a.pid), a.eid); return e && e.status !== "ended" ? null : "השירות כבר לא בסל"; },
+  cancel: (w, a) => {
+    const e = enrol(who(w, a.pid), a.eid), s = e && svc(w, e.svc);
+    if (!e || !s || e.status !== "active") return "השירות כבר לא בסל";
+    if (a.day < w.day || !sessions(s, a.day, a.day + 1).length) return "אין מפגש ביום הזה";
+    return recorded(e, a.day) ? "המפגש הזה כבר דווח או בוטל" : null;
+  },
+  answer: (w, a) => (enrol(who(w, a.pid), a.eid)?.status === "proposed" ? null : "ההצעה כבר לא פתוחה"),
+  felt: (w, a) => (enrol(who(w, a.pid), a.eid)?.att.some((x) => x[0] === a.day && x[1] === "came") ? null : "אפשר לספר איך היה רק על מפגש שהגעת אליו"),
+  book: (w, a) => (a.day >= w.day ? null : "אי אפשר לקבוע לתאריך שעבר"),
+  case: (w, a) => {
+    if (!nbOf(w, a.nb)) return GONE;
+    if (a.svc && svc(w, a.svc)?.nb !== a.nb) return GONE;
+    return a.pid && who(w, a.pid)?.nb !== a.nb ? GONE : null;
+  },
+  caseset: (w, a) => (w.ops.cases?.some((c) => c.id === a.id && c.done === undefined) ? null : "האירוע כבר נסגר"),
+  deliver: (w, a) => { const e = enrol(who(w, a.pid), a.eid); return e?.status === "active" && e.order !== undefined ? null : "אין הזמנה שמחכה לאספקה"; },
+  svcoff: (w, a) => {
+    const s = svc(w, a.svc);
+    if (!s) return GONE;
+    if (s.off?.includes(a.day)) return "המפגש כבר בוטל";
+    return a.day >= w.day && sessions(s, a.day, a.day + 1).length ? null : "אין מפגש ביום הזה";
+  },
+  family: (w, a) => (who(w, a.pid)?.family ? null : "לא רשום בן משפחה"),
+  talk: (w, a) => {
+    const p = who(w, a.pid)!;
+    for (const f of a.fixes) {
+      if (f.k === "refer") continue;
+      if (!svc(w, f.svc)) return GONE;
+      if (f.k === "swap" && !enrol(p, f.eid)) return GONE;
+      if ((f.k === "buddy" || f.k === "escort" || f.k === "remind") && !p.enr.some((e) => e.svc === f.svc && (e.status === "active" || e.status === "proposed"))) return "השירות לא בסל, ולכן אין למה להוסיף";
+      if (f.k === "escort" && !comp(w, p.comp)) return "אין מלווה משובצת";
+    }
+    return null;
+  },
+  dismiss: (_, a) => (Object.hasOwn(T, a.tpl) ? null : GONE),
+  asked: (_, a) => (Object.hasOwn(T, a.tpl) ? null : GONE),
+  track: (w, a) => {
+    const p = who(w, a.pid)!;
+    return a.k === "light" && p.track?.k !== "light" && !canLight(w, p) ? "עוד אי אפשר לעבור לליווי מצומצם" : null;
+  },
+  disc: (w, a) => {
+    const p = who(w, a.pid)!;
+    return discLevel(w, p, a.pct) !== "comp" && w.ops.req?.some((r) => r.pid === p.id && r.k === "disc" && r.st === "open") ? "כבר יש בקשת הנחה פתוחה" : null;
+  },
+  appeal: (w, a) => (w.ops.req?.some((r) => r.pid === a.pid && r.k === "appeal" && r.st === "open") ? "כבר יש ערר פתוח" : null),
+  meal: (w, a) => mealBlock(w, who(w, a.pid)!) || null,
+  contrib: (w, a) => {
+    const p = who(w, a.pid)!;
+    const n = Math.min(contribLeft(w, p) ?? 0, w.rules.policy.contrib ?? 0);
+    return n > 0 && fund(w, p.nb).free >= n ? null : "אין כרגע נקודות תרומה: הכלל לא פעיל, התקרה מלאה או תקציב הקהילה נגמר";
+  },
+  suggest: (w, a) => (nbOf(w, a.nb) && (a.tpl === "new" || Object.hasOwn(T, a.tpl)) ? null : GONE),
+  decide: (w, a) => {
+    const [kind, nb, tpl] = a.key.split("|");
+    if (a.choice === "later") return null;
+    if (kind === "open") return nbOf(w, nb ?? "") && Object.hasOwn(T, tpl ?? "") ? null : GONE;
+    if (kind === "load" || kind === "cancel") return nbOf(w, nb ?? "") ? null : GONE;
+    return kind === "learn" ? null : GONE;
+  },
+  view: (w, a) => (w.log.some((l) => l.day === w.day && l.kind === "view" && l.pid === a.pid) ? "" : null),
+  hospital: (w, a) => {
+    const p = who(w, a.pid)!;
+    if (a.on) return p.hospital === undefined ? null : "האשפוז כבר רשום";
+    return p.hospital !== undefined ? null : "לא רשום אשפוז";
+  },
+  import: (w, a) => {
+    if (!nbOf(w, a.nb)) return GONE;
+    const have = new Set(w.people.map((p) => p.ext).filter(Boolean));
+    if (new Set(a.rows.map((r) => r.ext)).size !== a.rows.length) return "אותו מזהה מופיע בקובץ יותר מפעם אחת";
+    return a.rows.some((r) => !have.has(r.ext)) || a.upd?.some((u) => have.has(u.ext)) ? null : "אין בקובץ אנשים חדשים או שינויים";
+  },
+  reqset: (w, a) => (w.ops.req?.some((r) => r.id === a.id && r.st === "open" && who(w, r.pid)) ? null : "הבקשה כבר טופלה"),
+  sugset: (w, a) => {
+    const x = w.ops.sug?.find((y) => y.id === a.id);
+    if (!x || x.st === "ok" || x.st === "no") return "ההצעה כבר טופלה";
+    return a.res === "ok" && x.tpl === "new" && x.st !== "committee" ? "סוג שירות חדש עובר קודם לוועדת הסל" : null;
+  },
+  comm: (w, a) => (nbOf(w, a.nb) && a.sum <= fund(w, a.nb).free ? null : "הסכום גדול ממה שנשאר בתקציב הקהילה"),
+  compend: (w, a) => (comp(w, a.comp) ? null : GONE),
+  assign: (w, a) => (a.moves.every(([pid, cid]) => who(w, pid) && comp(w, cid)?.nb === who(w, pid)!.nb) ? null : "אפשר לשבץ רק למלווה מאותה שכונה"),
+  compadd: (w, a) => (nbOf(w, a.nb) ? null : GONE),
+  away: (w, a) => {
+    const c = comp(w, a.comp), v = comp(w, a.cover);
+    if (!c || !v || c === v) return "צריך לבחור מחליפה אחרת";
+    return a.until >= w.day ? null : "תאריך החזרה כבר עבר";
+  },
+  back: (w, a) => (comp(w, a.comp)?.away ? null : "לא רשומה היעדרות"),
+  prov: (w, a) => (provOf(w, a.name) ? "כבר יש מפעיל בשם הזה" : null),
+  provdoc: (w, a) => {
+    const p = w.ops.prov.find((x) => x.id === a.id);
+    if (!p) return GONE;
+    if (a.until === null) return p.docs[a.doc] === undefined ? "אין מסמך לבטל" : null;
+    return a.until <= w.day + DOC_AHEAD && a.until >= w.day - DOC_AHEAD ? null : "התאריך רחוק מדי. תוקף עד חמש שנים";
+  },
+  svcadd: (w, a) => {
+    const p = provOf(w, a.provider), n = nbOf(w, a.nb), k = Object.hasOwn(T, a.tpl) ? T[a.tpl] : undefined;
+    if (!p || !n || !k) return GONE;
+    if (!n.setup && !ready(w, p)) return "למפעיל חסרים מסמכים בתוקף";
+    if (!(HOUR.test(a.hour) || (k.kind === "product" && a.hour === ""))) return "השעה לא תקינה";
+    if (k.kind !== "product" && !a.days.length) return "צריך לבחור יום";
+    if (new Set(a.days).size !== a.days.length) return "אותו יום נבחר פעמיים";
+    return !n.setup && a.start < w.day ? "אי אפשר לפתוח קבוצה בתאריך שעבר" : null;
+  },
+  svcset: (w, a) => {
+    const s = svc(w, a.id);
+    if (!s) return GONE;
+    if ((a.status === undefined) === (a.cap === undefined)) return "צריך לבחור שינוי אחד";
+    if (a.cap !== undefined) return a.cap >= s.taken ? null : `יש ${s.taken} רשומים. אי אפשר לרדת מתחת לזה`;
+    if (a.status === "open") {
+      if (!s.status) return "הקבוצה כבר פעילה";
+      const p = provOf(w, s.provider);
+      return p && !ready(w, p) ? "למפעיל חסרים מסמכים בתוקף" : null;
+    }
+    return s.status === a.status || s.status === "closed" ? "הקבוצה כבר במצב הזה" : null;
+  },
+  nbadd: (w, a) => {
+    if (w.nbs.some((n) => n.name === a.name)) return "כבר יש שכונה בשם הזה";
+    if (a.copy && !nbOf(w, a.copy)) return GONE;
+    return a.opens > w.day ? null : "תאריך הפתיחה צריך להיות בעתיד";
+  },
+  nbcheck: (w, a) => {
+    const n = nbOf(w, a.nb);
+    if (!n?.setup) return "השכונה כבר נפתחה";
+    const g = gates(w, n).find((x) => x.k === a.k);
+    if (!g?.manual) return "התנאי הזה מחושב לבד ולא מאושר ידנית";
+    return (n.setup.checks[a.k] !== undefined) === a.on ? "אין שינוי" : null;
+  },
+  nbopen: (w, a) => {
+    const n = nbOf(w, a.nb);
+    if (!n?.setup) return "השכונה כבר נפתחה";
+    const g = gates(w, n).find((x) => !x.done);
+    return g ? `עוד לא אפשר לפתוח: ${g.name}. ${g.now}` : null;
+  },
+};
+
+export function refuse(w: World, a: Action): string | null {
+  const f = RULES[a.t] as ((w: World, a: Action) => string | null) | undefined;
+  return f ? f(w, a) : null;
+}

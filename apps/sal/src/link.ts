@@ -13,14 +13,21 @@ export interface Server {
   note: string;
   /** פעולות שעוד לא אושרו בשרת */
   waiting: number;
+  /** מה לא עבר ומה עושים. ריק כשאין תקלה */
   error: string;
+  /** מה בוצע בפעולה האחרונה, ומונה כדי שאותו משפט יוצג שוב */
+  done: string;
+  said: number;
   /** הרשויות שהמשתמש רשאי לעבור ביניהן, והרשות הפתוחה. ריק כשהמערכת לא מחולקת */
   auths: { all: string[]; cur: string };
 }
-export const net: Server = { me: null, world: null, demo: false, note: "", waiting: 0, error: "", auths: { all: [], cur: "" } };
+export const net: Server = { me: null, world: null, demo: false, note: "", waiting: 0, error: "", done: "", said: 0, auths: { all: [], cur: "" } };
 
 const json = async <T>(r: Response): Promise<T> => {
-  if (!r.ok) throw Object.assign(new Error(String(r.status)), { status: r.status });
+  if (!r.ok) {
+    const b = (await r.json().catch(() => ({}))) as { say?: string };
+    throw Object.assign(new Error(String(r.status)), { status: r.status, say: b.say });
+  }
   return (await r.json()) as T;
 };
 export const users = () => fetch("/api/dev-users").then((r) => (r.ok ? (r.json() as Promise<{ id: string; name: string; role: string }[]>) : []));
@@ -33,6 +40,13 @@ const LEFT = "sal-left";
 const queue: { id: string; a: Action; u?: string }[] = (() => { try { return JSON.parse(sessionStorage.getItem(LEFT) ?? "[]"); } catch { return []; } })();
 const keep = () => { try { if (queue.length) sessionStorage.setItem(LEFT, JSON.stringify(queue)); else sessionStorage.removeItem(LEFT); } catch { /* בלי אחסון: נשאר בזיכרון */ } };
 let going = false;
+
+/** התשובה לפעולה: מה בוצע, או מה לא עבר. say ריק: אין מה לומר */
+export function answer(ok: boolean, say: string) {
+  net.error = ok ? "" : say;
+  net.done = ok ? say : "";
+  net.said++;
+}
 
 /** נשלח לפי הסדר. ניתוק: ממתין ומנסה שוב עם אותו מזהה, ולכן פעולה לא נרשמת פעמיים */
 export function sendRemote(a: Action, changed: () => void) {
@@ -50,12 +64,14 @@ async function drain(changed: () => void) {
     // מישהו אחר נכנס באותו מכשיר: פעולות של הקודם לא נשלחות בשמו
     if (x.u && x.u !== net.me?.id) { queue.shift(); keep(); continue; }
     try {
-      await json(await fetch("/api/actions", { method: "POST", body: JSON.stringify({ id: x.id, a: x.a }) }));
+      const res = await fetch("/api/actions", { method: "POST", body: JSON.stringify({ id: x.id, a: x.a }) });
+      const out = (await res.clone().json().catch(() => ({}))) as { say?: string };
+      await json(res);
       queue.shift();
-      net.error = "";
+      answer(true, out.say ?? "");
     } catch (e) {
       const st = (e as { status?: number }).status;
-      if (st === 403 || st === 400) { queue.shift(); net.error = "הפעולה לא מותרת לתפקיד הזה"; }
+      if (st === 403 || st === 400 || st === 422) { queue.shift(); answer(false, (e as { say?: string }).say ?? "הפעולה לא בוצעה"); }
       else if (st === 401) { net.me = null; break; }
       else { net.error = "אין חיבור. הפעולות נשמרות ויישלחו לבד"; changed(); await new Promise((r) => setTimeout(r, 2500)); }
     }

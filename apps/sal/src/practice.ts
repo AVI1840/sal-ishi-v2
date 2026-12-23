@@ -1,11 +1,11 @@
 // נתוני תרגול בדפדפן. נטען רק בבנייה שלא מחוברת לשרת.
-// אותם כללים ואותן הרשאות כמו בשרת: כל פעולה עוברת ב-perform, והמסך מקבל רק את מה שב-view.
+// אותם כללים ואותן הרשאות כמו בשרת: כל פעולה עוברת ב-step, והמסך מקבל רק את מה שב-view.
 import { view, type User } from "@sal-ishi/engine/access";
 import { ENGINE, step, type Book, type Identity } from "@sal-ishi/engine/step";
 import type { Action, World } from "@sal-ishi/engine/types";
 import { world } from "@sal-ishi/practice/today";
 import { USERS } from "@sal-ishi/practice/users";
-import { net } from "./link";
+import { answer, net } from "./link";
 import "./practiceNames";
 import { attach, emit } from "./store";
 
@@ -40,8 +40,8 @@ const user = (id: string): User | undefined => USERS.find((u) => u.id === id);
 /** השמות מקליטת קבצים נשמרים בנפרד מהרישום, כמו בשרת */
 const names = new Map<string, Identity>();
 const book: Book = { who: (x) => names.get(x), record: (_, ids) => { for (const i of ids) if (!names.has(i.ext)) names.set(i.ext, i); } };
-/** false: הפעולה לא עברה. זריקה: הביצוע נקטע, וצריך לבנות מחדש */
-const doIt = (w: World, u: User, a: Action) => step(w, u, a, book).ok;
+/** זריקה: הביצוע נקטע, וצריך לבנות מחדש */
+const doIt = (w: World, u: User, a: Action) => step(w, u, a, book);
 
 /** בונה את העולם ומריץ עליו את הפעולות השמורות, לפי הסדר */
 function build() {
@@ -52,7 +52,7 @@ function build() {
     const u = user(e.u);
     if (!u || e.v > ENGINE) break;
     try {
-      if (!doIt(full, u, e.a)) break;
+      if (!doIt(full, u, e.a).ok) break;
     } catch {
       break;
     }
@@ -77,17 +77,17 @@ export function start() {
   attach((a) => {
     const me = user(saved.who);
     if (!full || !me) return;
-    let ok = false;
     try {
-      ok = doIt(full, me, a);
-      if (ok) {
+      const r = doIt(full, me, a);
+      if (r.ok) {
         saved.log.push({ u: me.id, a, v: ENGINE });
         write();
       }
+      answer(r.ok, r.say);
     } catch {
       build();
+      answer(false, "הפעולה לא בוצעה. לנסות שוב");
     }
-    net.error = ok ? "" : "הפעולה לא בוצעה";
     render();
   });
   addEventListener("storage", (e) => {
@@ -101,7 +101,7 @@ export function start() {
 }
 export function enter(id: string) {
   saved.who = id;
-  net.error = "";
+  answer(true, "");
   write();
   if (!full) build();
   render();
@@ -113,7 +113,7 @@ export function leave() {
 }
 export function restart() {
   saved.log = [];
-  net.error = "";
+  answer(true, "");
   write();
   build();
   render();

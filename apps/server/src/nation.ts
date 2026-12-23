@@ -48,6 +48,9 @@ export class Nation {
     this.last = { at: Date.now(), seq: this.seq, cost: performance.now() - t, w };
     return w;
   }
+  async actSay(u: User, a: Action, id: string = randomUUID()): Promise<{ seq: number; say: string }> {
+    return { seq: await this.act(u, a, id), say: "נשמר" };
+  }
   /** החלטה על שכונה נרשמת ברשות שלה. כלל ארצי נרשם בכל הרשויות, עם אותו מזהה, ולכן ניסיון חוזר משלים רק מה שחסר */
   async act(u: User, a: Action, id: string = randomUUID()): Promise<number> {
     if (u.role !== "state" || (a.t !== "decide" && a.t !== "rules")) throw new Denied(a.t);

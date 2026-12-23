@@ -1,3 +1,4 @@
+import { check as fits } from "@sal-ishi/engine/core";
 import { execFileSync } from "node:child_process";
 import { createHash, createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -237,7 +238,7 @@ describe("יום ראשון בייצור", () => {
     expect(kept.every((r) => r.engine === ENGINE)).toBe(true);
     expect(p.world.people.map((x) => x.phone)).toEqual(xs.map((r) => r.phone));
     await go({ t: "assign", moves: spread(p.world, unassigned(p.world)) });
-    await go({ t: "nbopen", nb });
+    await expect(go({ t: "nbopen", nb })).rejects.toThrow("עוד לא אפשר לפתוח");
     expect(p.world.nbs[0]!.setup).toBeDefined();
     for (const k of ["deal", "privacy", "train", "drill"]) await go({ t: "nbcheck", nb, k, on: true });
     await go({ t: "nbopen", nb });
@@ -295,7 +296,9 @@ describe("טקסט חופשי, הודעות והרשאות", () => {
     expect(y.print()).toBe(x.print());
   }, 60_000);
   it("הודעה נכתבת עם הפעולה, נשלחת פעם אחת, וכישלון חוזר לתור ואז מסומן", async () => {
-    const g = x.world.services.find((s) => s.nb === "pz" && !s.status && !x.world.people.find((p) => p.id === "pz-000")!.enr.some((e) => e.svc === s.id))!;
+    const me = x.world.people.find((p) => p.id === "pz-000")!;
+    // קבוצה שאפשר באמת להציע. הצעה שנדחית לא נרשמת ולא שולחת הודעה
+    const g = x.world.services.find((s) => s.nb === "pz" && !me.enr.some((e) => e.svc === s.id) && !fits(x.world, me, s))!;
     await x.act(U.ronit!, { t: "propose", pid: "pz-000", svc: g.id });
     const m = (await db.query("select text, target from messages")).rows;
     expect(m.length).toBe(1);

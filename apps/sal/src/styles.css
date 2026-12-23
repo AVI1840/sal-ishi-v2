@@ -200,3 +200,6 @@ textarea,input[type=text],input[type=search],select{border:1px solid var(--line2
 /* כניסה */
 .gate.login{padding:24px 16px;place-items:start center}
 @media(min-width:900px){.gate.login .enter{grid-template-columns:1fr 1fr;gap:10px}}
+
+.said{position:fixed;inset-inline:0;bottom:max(78px,env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:50;pointer-events:none}.said p{pointer-events:auto;display:flex;gap:10px;align-items:center;margin:0 12px;padding:8px 8px 8px 16px;border-radius:12px;background:#10233B;color:#fff;box-shadow:var(--sh);max-width:640px;font-weight:600}.said[data-bad] p{background:#8C2F39}.said .ic{background:transparent;border:0;color:#fff;min-width:36px;min-height:36px}
+@media(min-width:1001px){.said{bottom:24px}}

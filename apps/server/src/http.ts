@@ -7,7 +7,7 @@ import type { User } from "@sal-ishi/engine/access";
 import type { Action } from "@sal-ishi/engine/types";
 import { begin, check, external, finish, sign, type Flow, type Oidc } from "./auth";
 import type { Nation } from "./nation";
-import { Denied, type Service } from "./service";
+import { Denied, Refused, type Service } from "./service";
 
 export interface Options {
   key: string;
@@ -96,8 +96,8 @@ export function server(s: Service | Nation, o: Options) {
       }
       if (u.pathname === "/api/actions" && q.method === "POST") {
         const { id, a } = (await body(q)) as { id?: string; a?: Action };
-        if (!a || typeof a.t !== "string" || (id && !/^[0-9a-f-]{36}$/.test(id))) return send(400, { error: "shape" });
-        return send(200, { seq: await s.act(me, a, id) });
+        if (!a || typeof a.t !== "string" || (id && !/^[0-9a-f-]{36}$/.test(id))) return send(400, { error: "shape", say: "הבקשה לא תקינה. לרענן ולנסות שוב" });
+        return send(200, await s.actSay(me, a, id));
       }
       const rep = /^\/api\/reports\/([a-z]+)\.csv$/.exec(u.pathname);
       if (rep) {
@@ -118,6 +118,7 @@ export function server(s: Service | Nation, o: Options) {
       send(404, { error: "path" });
     })().catch((e: unknown) => {
       if (r.headersSent) return void r.end();
+      if (e instanceof Refused) return send({ shape: 400, denied: 403, rule: 422 }[e.why], { error: e.why, say: e.say });
       if (e instanceof Denied) return send(403, { error: "denied" });
       if (e instanceof SyntaxError) return send(400, { error: "json" });
       if (e instanceof RangeError) return send(413, { error: "large" });

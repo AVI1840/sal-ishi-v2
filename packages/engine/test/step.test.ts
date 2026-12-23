@@ -32,7 +32,7 @@ describe("שלב אחד לכל פעולה", () => {
     const w = empty(0);
     const { b, entries } = book();
     const before = JSON.stringify(w);
-    expect(step(w, vendor, add, b)).toEqual({ ok: false, why: "denied" });
+    expect(step(w, vendor, add, b)).toMatchObject({ ok: false, why: "denied", say: expect.stringMatching(/[א-ת]/) });
     expect(JSON.stringify(w)).toBe(before);
     expect(entries).toEqual([]);
   });
