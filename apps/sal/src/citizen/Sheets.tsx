@@ -4,7 +4,7 @@ import { check, costNow, extraOf, open, perMonth, ptsOf, sessions, svcOf, tpl, w
 import { BARRIERS } from "@sal-ishi/engine/data";
 import { alternatives, NOPE, NOPES, swaps } from "@sal-ishi/engine/fit";
 import { match } from "@sal-ishi/engine/match";
-import { lateFee } from "@sal-ishi/engine/sim";
+import { lateFee } from "@sal-ishi/engine/rules";
 import type { BarrierId, NopeId, Service } from "@sal-ishi/engine/types";
 import { DOW, rel } from "@sal-ishi/engine/util";
 import { act } from "../store";
@@ -49,7 +49,7 @@ export function Detail({ w, p, s, rec, close, done }: S & { s: Service; rec?: bo
       }
     >
       <div className="col cz-sheet">
-        <img src={imgOf(p.id, t)} alt="" className="hero" />
+        <img src={imgOf(t)} alt="" className="hero" />
         <p className="whyl big">{x.b(m.why)}</p>
         <p>{x(t.desc)}</p>
         {outs.length > 0 && (
@@ -126,7 +126,7 @@ export function Change({ w, p, eid, from, day, close, done }: S & { eid: string;
             <h3>{x("אפשר במקום")}</h3>
             {xs.map((m) => (
               <div key={m.s.id} className="alt">
-                <img src={imgOf(p.id, tpl(m.s))} alt="" />
+                <img src={imgOf(tpl(m.s))} alt="" />
                 <div><b>{x(tpl(m.s).name)}</b><span className="sm mut">{daysText(x, m.s)}{m.s.walk ? `. ${x("{n} דקות הליכה", { n: m.s.walk })}` : ""}</span><Btn v="ok" onClick={() => take(m.s)} aria-label={`${x("להחליף לזה")}: ${x(tpl(m.s).name)}`}>{x("להחליף לזה")}</Btn></div>
               </div>
             ))}

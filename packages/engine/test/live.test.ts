@@ -4,7 +4,8 @@ import { WALLET } from "../src/data";
 import { helpers, options } from "../src/fixes";
 import { byNb, cell, change, needs } from "../src/metrics";
 import { ranked, recommend } from "../src/match";
-import { apply, create, HAIM, RONIT, waiting } from "../src/sim";
+import { apply, create, HAIM, RONIT } from "@sal-ishi/practice/sim";
+import { waiting } from "../src/rules";
 import { flag, queue } from "../src/triage";
 import type { Action, World } from "../src/types";
 
@@ -151,6 +152,6 @@ describe("מסלול מודרך", () => {
     apply(w, { t: "guide", k: "slip" });
     expect(active(h)[0]!.att.slice(-2).every((a) => a[1] === "missed")).toBe(true);
     apply(w, { t: "guide", k: "end" });
-    expect(w.guided).toBe(false);
+    expect((w as { guided?: boolean }).guided).toBe(false);
   });
 });

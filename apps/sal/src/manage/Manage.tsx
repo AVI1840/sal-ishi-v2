@@ -18,15 +18,14 @@ import { Services } from "./Services";
 import { Asks } from "./Asks";
 import { Team } from "./Team";
 import { Users } from "./Users";
-import { net } from "../link";
+import { net, REMOTE } from "../link";
 
 const TABS = ["today", "asks", "intake", "team", "services", "pay", "launch", "reports", "users"];
-/** מה פתוח למי שמחובר. בהדגמה הכול פתוח, חוץ מניהול המשתמשים שקיים רק בשרת */
+/** מה פתוח למי שמחובר. ניהול המשתמשים קיים רק מול השרת */
 function tabs(): string[] {
-  const m = net.me;
-  if (!m) return TABS.slice(0, -1);
+  const m = net.me!;
   const one = !m.hq && !m.nbs?.length && (m.fin || m.prof || m.admin);
-  return TABS.filter((t) => (t === "users" ? m.admin : !one || (m.fin && t === "pay") || (m.prof && t === "asks")));
+  return TABS.filter((t) => (t === "users" ? REMOTE && m.admin : !one || (m.fin && t === "pay") || (m.prof && t === "asks")));
 }
 
 /** ניהול ותפעול: מה דורש טיפול היום, ומי עושה אותו */
@@ -39,7 +38,7 @@ export function Manage({ view }: { view: string }) {
   const n = useCalc((x) => jobs(x).filter((j) => j.when === 0 && j.sent === undefined).length);
   const k = useCalc((x) => reqs(x).length + sugs(x).length);
   return (
-    <Shell base="manage" cur={v} who={{ name: net.me?.name ?? "ניהול ותפעול", role: net.me ? "ניהול ותפעול" : "רכזי שכונות ומטה", first: "נ", last: "" }}
+    <Shell base="manage" cur={v} who={{ name: net.me!.name, role: "ניהול ותפעול", first: net.me!.name, last: "" }}
       items={([["today", "היום", "ListChecks", n || undefined], ["asks", "בקשות", "Inbox", k || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "תמונה ודוחות", "FileDown"], ["users", "משתמשים", "KeyRound"]] as [string, string, string, number?][]).filter((x) => mine.includes(x[0]))}
       foot="כל פעולה כאן נרשמת ביומן, עם שם ותאריך.">
       {v === "users" ? <Users w={w} /> : v === "asks" ? <Asks w={w} nb={nb} /> : v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
@@ -50,6 +49,7 @@ export function Manage({ view }: { view: string }) {
 /** בחירת שכונה, אותו רכיב בכל המסכים */
 export function Pick({ w, base, nb, all = true, setup = false }: { w: World; base: string; nb?: string; all?: boolean; setup?: boolean }) {
   const xs = setup ? w.nbs : live(w);
+  if (xs.length < 2) return null;
   return (
     <div className="chips pick" role="group" aria-label="שכונה">
       {all && <button type="button" className="chip" aria-pressed={!nb} onClick={() => go(`manage-${base}`)}>הכול</button>}

@@ -1,8 +1,8 @@
-// לאן נשמרות הפעולות. שלושה מקומות, ממשק אחד: הדפדפן הזה, יומן משותף בין מכשירים, או השרת.
+// מי מחובר ומה הוא רואה, והקשר עם השרת. בגרסת הקישור אותו מצב מגיע מ-local.ts.
 import type { User } from "@sal-ishi/engine/access";
 import type { Action, World } from "@sal-ishi/engine/types";
 
-/** בנייה לייצור (VITE_API=1) עובדת רק מול השרת, ולא כוללת נתוני הדגמה */
+/** בנייה לייצור (VITE_API=1) עובדת רק מול השרת, ולא כוללת נתוני תרגול */
 export const REMOTE = import.meta.env.VITE_API === "1";
 export interface Me extends User {}
 export interface Server {
@@ -18,7 +18,7 @@ export interface Server {
 export const net: Server = { me: null, world: null, demo: false, waiting: 0, error: "", auths: { all: [], cur: "" } };
 
 const json = async <T>(r: Response): Promise<T> => {
-  if (!r.ok) throw Object.assign(new Error(String(r.status)), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(String(r.status)), { status: r.status, why: ((await r.json().catch(() => ({}))) as { why?: string }).why });
   return (await r.json()) as T;
 };
 export const users = () => fetch("/api/dev-users").then((r) => (r.ok ? (r.json() as Promise<{ id: string; name: string; role: string }[]>) : []));
@@ -27,7 +27,7 @@ export interface Row { id: string; name: string; role: string; scope: Record<str
 export const listUsers = () => fetch("/api/users").then((r) => json<Row[]>(r));
 export const saveUser = (x: Row) => fetch("/api/users", { method: "POST", body: JSON.stringify(x) }).then((r) => json<object>(r));
 /** פעולות שעוד לא נשלחו נשמרות עד סגירת הלשונית, כך שרענון או קריסה באמצע ניתוק לא מאבדים אותן */
-const LEFT = "sal-left";
+export const LEFT = "sal-ishi-field-left";
 const queue: { id: string; a: Action; u?: string }[] = (() => { try { return JSON.parse(sessionStorage.getItem(LEFT) ?? "[]"); } catch { return []; } })();
 const keep = () => { try { if (queue.length) sessionStorage.setItem(LEFT, JSON.stringify(queue)); else sessionStorage.removeItem(LEFT); } catch { /* בלי אחסון: נשאר בזיכרון */ } };
 let going = false;
@@ -52,8 +52,8 @@ async function drain(changed: () => void) {
       queue.shift();
       net.error = "";
     } catch (e) {
-      const st = (e as { status?: number }).status;
-      if (st === 403 || st === 400) { queue.shift(); net.error = "הפעולה לא מותרת לתפקיד הזה"; }
+      const { status: st, why } = e as { status?: number; why?: string };
+      if (st === 403 || st === 400) { queue.shift(); net.error = why ?? "הפעולה לא נקלטה"; }
       else if (st === 401) { net.me = null; break; }
       else { net.error = "אין חיבור. הפעולות נשמרות ויישלחו לבד"; changed(); await new Promise((r) => setTimeout(r, 2500)); }
     }

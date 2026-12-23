@@ -154,7 +154,7 @@ function Today({ w, p, open: set, go, done }: P & { open: Set; go: (t: Tab) => v
       )}
       {nx ? (
         <section className="next" aria-label={x("הפעילות הבאה")}>
-          <img src={imgOf(p.id, tpl(nx.s))} alt="" />
+          <img src={imgOf(tpl(nx.s))} alt="" />
           <div className="b">
             <div>
               <div className="when">{x("{d} ב-{h}", { d: x(rel(nx.d, w.day)), h: nx.s.hour })}</div>
@@ -230,7 +230,7 @@ function Offer({ w, p, e, open: set, done }: P & { e: Enrollment; open: Set; don
   return (
     <section className="offer" aria-label={`${x("הצעה")}: ${x(t.name)}`}>
       <div className="h"><Icon n="MessageCircle" />{e.by === "state" ? x("התפנה מקום בשבילך") : x("הצעה מ{c}", { c: comp })}</div>
-      <img src={imgOf(p.id, t)} alt="" />
+      <img src={imgOf(t)} alt="" />
       <div className="b">
         <div><h2>{x(t.name)}</h2>{e.sel && <p className="whyl">{x.b(whyMine(e.sel, comp, "proposed"))}</p>}</div>
         <ul className="facts">
@@ -252,7 +252,7 @@ export function SvcCard({ p, m, swap, onClick }: { p: Person; m: Match; swap?: b
   const t = tpl(m.s);
   return (
     <button type="button" className="svc" onClick={onClick}>
-      <img src={imgOf(p.id, t)} alt="" />
+      <img src={imgOf(t)} alt="" />
       <span className="t">
         <b>{x(t.name)}</b>
         <span className="sm mut">{daysText(x, m.s)}</span>

@@ -3,7 +3,7 @@ name: Field checks
 # בדיקות לגרסת השטח, מול Postgres אמיתי. לא מפרסם דבר.
 on:
   pull_request:
-    paths: ["apps/**", "packages/**", "scripts/frozen.*", "package.json", "package-lock.json", ".github/workflows/field.yml"]
+    paths: ["apps/**", "packages/**", "scripts/frozen.*", "scripts/clean.mjs", "package.json", "package-lock.json", ".github/workflows/field.yml"]
 
 permissions:
   contents: read
@@ -31,3 +31,6 @@ jobs:
         env: { TEST_DATABASE_URL: "postgres://sal:sal@localhost:5432/sal_test" }
       - run: npm run build:sal
       - run: npm run build:field-server
+      - run: npm run build:show
+      # מה שנבנה הוא מה שנבדק: בלי דמויות הדגמה, בורר תפקידים, הזזת זמן או פס הסבר
+      - run: npm run check:clean

@@ -5,7 +5,7 @@ import { AR, RU } from "../src/citizen/words";
 import { BARRIERS, GOALS, TPL } from "@sal-ishi/engine/data";
 import { NOPE } from "@sal-ishi/engine/fit";
 import { recommend } from "@sal-ishi/engine/match";
-import { create } from "@sal-ishi/engine/sim";
+import { create } from "@sal-ishi/practice/sim";
 import { DOW, MONTHS } from "@sal-ishi/engine/util";
 
 /** כל מה שמסך האזרח מציג, מתוך הקוד עצמו */
@@ -34,9 +34,9 @@ describe("ערבית ורוסית, טיוטה", () => {
     }
   });
   it("משפט שהמנוע הרכיב מתורגם חלק אחר חלק", () => {
-    expect(make("ru").b("רונית הציעה, כי חשוב לך לפגוש אנשים. אישרת.")).not.toMatch(/[א-ת]/);
+    expect(make("ru").b("המערכת הציעה, כי חשוב לך לפגוש אנשים. אישרת.")).not.toMatch(/[א-ת]/);
     const w = create();
     for (const p of w.people.slice(0, 40)) for (const m of recommend(w, p, 3)) for (const l of ["ar", "ru"] as const) expect(make(l).b(m.why)).not.toMatch(/[א-ת]/);
-    expect(make("he").b("רונית הציעה.")).toBe("רונית הציעה.");
+    expect(make("he").b("המערכת הציעה.")).toBe("המערכת הציעה.");
   });
 });

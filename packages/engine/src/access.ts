@@ -6,7 +6,7 @@ import { fair, overs, ready } from "./fit";
 import { keptAll } from "./match";
 import { byNb, change, needs, outcome, supply, trend, usage, works } from "./metrics";
 import { provPay } from "./ops";
-import { pals } from "./sim";
+import { pals } from "./rules";
 import { monthStart } from "./util";
 import type { Action, Person, Role, Service, World } from "./types";
 

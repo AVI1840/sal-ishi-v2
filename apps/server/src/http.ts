@@ -2,6 +2,8 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { promisify } from "node:util";
+import zlib from "node:zlib";
 import type { User } from "@sal-ishi/engine/access";
 import type { Action } from "@sal-ishi/engine/types";
 import { begin, check, external, finish, sign, type Flow, type Oidc } from "./auth";
@@ -47,11 +49,11 @@ export function server(s: Service | Nation, o: Options) {
     q.on("error", no);
   });
   const srv = http.createServer((q, r) => {
-    const send = (code: number, x: unknown, h: Record<string, string> = {}) => { r.writeHead(code, { ...HEAD, "content-type": "application/json; charset=utf-8", ...h }); r.end(JSON.stringify(x)); };
+    const send = (code: number, x: unknown, h: Record<string, string> = {}) => reply(q, r, code, { ...HEAD, "content-type": "application/json; charset=utf-8", ...h }, JSON.stringify(x));
     void (async () => {
       const u = new URL(q.url ?? "/", "http://x");
       if (u.pathname === "/healthz") return send(200, await s.health());
-      if (!u.pathname.startsWith("/api/")) return files(o.web, u.pathname, r);
+      if (!u.pathname.startsWith("/api/")) return files(o.web, u.pathname, q, r);
       // בקשה שמשנה משהו חייבת להגיע מאותו אתר
       if (q.method === "POST" && !q.headers.authorization && q.headers.origin && new URL(q.headers.origin).host !== q.headers.host) return send(403, { error: "origin" });
       if (u.pathname === "/api/login" && q.method === "POST" && o.devLogin) {
@@ -86,7 +88,7 @@ export function server(s: Service | Nation, o: Options) {
       if (u.pathname === "/api/world") {
         await s.sync();
         await s.seen(me, "world");
-        return send(200, { seq: s.seq, demo: s.opt.demo, world: s.view(me) });
+        return send(200, { seq: s.seq, demo: !!s.opt.demo, world: s.view(me) });
       }
       if (u.pathname === "/api/actions" && q.method === "POST") {
         const { id, a } = (await body(q)) as { id?: string; a?: Action };
@@ -98,8 +100,7 @@ export function server(s: Service | Nation, o: Options) {
         const t = s.report(me, rep[1]!, Number(u.searchParams.get("month") ?? s.world.day));
         if (t === null) return send(403, { error: "report" });
         await s.seen(me, `report ${rep[1]}`);
-        r.writeHead(200, { ...HEAD, "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${rep[1]}.csv"` });
-        return void r.end(t);
+        return reply(q, r, 200, { ...HEAD, "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${rep[1]}.csv"` }, t);
       }
       if (u.pathname === "/api/stream") {
         r.writeHead(200, { ...HEAD, "content-type": "text/event-stream", connection: "keep-alive" });
@@ -112,19 +113,38 @@ export function server(s: Service | Nation, o: Options) {
       send(404, { error: "path" });
     })().catch((e: unknown) => {
       if (r.headersSent) return void r.end();
-      if (e instanceof Denied) return send(403, { error: "denied" });
-      if (e instanceof SyntaxError) return send(400, { error: "json" });
-      if (e instanceof RangeError) return send(413, { error: "large" });
+      if (e instanceof Denied) return void send(403, { error: "denied", why: e.why });
+      if (e instanceof SyntaxError) return void send(400, { error: "json" });
+      if (e instanceof RangeError) return void send(413, { error: "large" });
       console.error(JSON.stringify({ at: new Date().toISOString(), url: q.url?.split("?")[0], error: String(e) }));
-      send(500, { error: "server" });
+      void send(500, { error: "server" });
     });
   });
   srv.keepAliveTimeout = 75_000;
   return srv;
 }
-export function files(root: string | undefined, p: string, r: http.ServerResponse) {
+/** הדחיסה שהדפדפן מקבל. brotli קטן יותר, ו-gzip קיים בכל מקום */
+const packs = (q: http.IncomingMessage) => { const x = String(q.headers["accept-encoding"] ?? ""); return /\bbr\b/.test(x) ? "br" : /\bgzip\b/.test(x) ? "gzip" : undefined; };
+const [br, gz] = [promisify(zlib.brotliCompress) as (b: Buffer, o: zlib.BrotliOptions) => Promise<Buffer>, promisify(zlib.gzip) as (b: Buffer) => Promise<Buffer>];
+/** תשובה דחוסה. מתחת לקילו הדחיסה לא חוסכת דבר */
+async function reply(q: http.IncomingMessage, r: http.ServerResponse, code: number, h: Record<string, string>, text: string) {
+  const raw = Buffer.from(text);
+  const how = raw.length > 1024 ? packs(q) : undefined;
+  const out = how === "br" ? await br(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }) : how ? await gz(raw) : raw;
+  r.writeHead(code, { ...h, vary: "accept-encoding", "content-length": String(out.length), ...(how ? { "content-encoding": how } : {}) });
+  r.end(out);
+}
+/** קובצי המסכים נדחסים פעם אחת ונשמרים בזיכרון */
+const packed = new Map<string, Promise<Buffer>>();
+export async function files(root: string | undefined, p: string, q: http.IncomingMessage, r: http.ServerResponse) {
   const f = root && path.join(root, path.normalize(p === "/" ? "/index.html" : decodeURIComponent(p)));
   if (!root || !f || !f.startsWith(path.resolve(root)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404, HEAD); return void r.end(); }
-  r.writeHead(200, { ...HEAD, "content-type": TYPE[path.extname(f)] ?? "application/octet-stream", "cache-control": f.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" });
-  fs.createReadStream(f).pipe(r);
+  const how = /\.(html|js|css|svg|json)$/.test(f) ? packs(q) : undefined;
+  const h = { ...HEAD, "content-type": TYPE[path.extname(f)] ?? "application/octet-stream", "cache-control": f.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache", vary: "accept-encoding" };
+  if (!how) { r.writeHead(200, h); return void fs.createReadStream(f).pipe(r); }
+  const key = `${f}|${fs.statSync(f).mtimeMs}|${how}`;
+  if (!packed.has(key)) packed.set(key, fs.promises.readFile(f).then((b) => (how === "br" ? br(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : gz(b))));
+  const out = await packed.get(key)!;
+  r.writeHead(200, { ...h, "content-encoding": how, "content-length": String(out.length) });
+  r.end(out);
 }

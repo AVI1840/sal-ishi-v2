@@ -8,7 +8,7 @@ FROM node:22-slim
 WORKDIR /app
 ENV NODE_ENV=production WEB_DIR=/app/web
 RUN npm init -y >/dev/null && npm install --omit=dev --ignore-scripts pg@8.13.1
-COPY --from=build /src/dist/server/server.mjs ./server.mjs
+COPY --from=build /src/dist/server ./
 COPY --from=build /src/dist/sal-app ./web
 USER node
 EXPOSE 8080

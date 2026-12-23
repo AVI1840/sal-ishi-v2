@@ -5,9 +5,10 @@ import { checkFile, parse, sample } from "../src/intake";
 import { byNb } from "../src/metrics";
 import { gaps, gates, jobs, payBlock, payments, provOf, ready, spread, team, unassigned } from "../src/ops";
 import { csv, REPORTS } from "../src/reports";
-import { apply, create, RONIT } from "../src/sim";
+import { apply, create, RONIT } from "@sal-ishi/practice/sim";
+import { apply as rule } from "../src/rules";
 import { flag, queue } from "../src/triage";
-import type { World } from "../src/types";
+import type { Action, World } from "../src/types";
 import { monthStart } from "../src/util";
 
 let base = "";
@@ -93,7 +94,7 @@ describe("מפעילים ותשלום", () => {
     const p = provOf(w, "יד לשכן")!;
     expect(ready(w, p)).toBe(false);
     const n = w.services.length;
-    const add = { t: "svcadd", nb: "rm", tpl: "give", provider: p.name, days: [2], hour: "09:00", place: "x", walk: 5, cap: 20, start: 7 } as const;
+    const add: Action = { t: "svcadd", nb: "rm", tpl: "give", provider: p.name, days: [2], hour: "09:00", place: "x", walk: 5, cap: 20, start: 7 };
     apply(w, add);
     expect(w.services.length).toBe(n);
     const j = jobs(w).find((x) => x.kind === "doc" && x.when === 0)!;
@@ -160,10 +161,9 @@ describe("דוחות", () => {
 describe("מצב ייצור", () => {
   it("הזמן מתקדם בלי להמציא נוכחות, מדידה או נשירה", () => {
     const w = fresh();
-    w.real = true;
     const n = (x: World) => x.people.reduce((a, p) => a + p.enr.reduce((b, e) => b + e.att.length, 0) + p.meas.length, 0);
     const k = n(w), q = queue(w, RONIT).length;
-    apply(w, { t: "tick", days: 5 });
+    rule(w, { t: "tick", days: 5 });
     expect(n(w)).toBe(k);
     expect(gaps(w).length).toBeGreaterThan(20);
     expect(queue(w, RONIT).length).toBeGreaterThanOrEqual(q);

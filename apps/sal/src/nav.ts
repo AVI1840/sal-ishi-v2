@@ -9,11 +9,7 @@ const set = (h: string) => {
   subs.forEach((f) => f());
 };
 addEventListener("hashchange", () => set(location.hash.slice(1)));
-/** בניסיון עם משתתפים כל מסך נשאר בתוך הניסיון, גם כשהקישור הוא הכתובת הרגילה שלו */
-let pre = "";
-export const within = (p: string) => { pre = p; };
 export function go(h: string) {
-  if (pre && /^(citizen|companion|manage)-/.test(h)) h = pre + h;
   set(h);
   try {
     location.hash = h;

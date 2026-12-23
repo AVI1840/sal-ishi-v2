@@ -6,7 +6,7 @@
 
 - **חבילה אחת בכל פעם.** לא מתחילים את הבאה לפני אישור של בעל המוצר.
 - **`apps/live` ו-`apps/api` קפואים.** לא משנים בהם אף קובץ. `npm run frozen` בודק את זה.
-- **הקוד החדש** נמצא ב-`packages/engine`, `apps/server`, `apps/sal` ו-`apps/show`.
+- **הקוד החדש** נמצא ב-`packages/engine`, `packages/practice`, `apps/server`, `apps/sal` ו-`apps/show`.
 - **קודם הבדיקה של תנאי הסיום, אחר כך הקוד.** לא מדלגים על בדיקה ולא מחלישים אותה כדי להגיע לירוק.
 - **בלי תוספות.** מסך או יכולת שלא באפיון לא נבנים.
 - **מסך לא מחשב.** כל כלל נמצא במנוע ויש לו בדיקה. אותם כללים בדפדפן ובשרת.
@@ -21,7 +21,9 @@ npm run frozen && npm run typecheck:new
 npm run test:engine && npm run test:sal
 TEST_DATABASE_URL=postgres://... npm run test:server   # מוחק את הסכמות, רק מול מסד בדיקות
 npm run dev:sal              # המסכים החדשים, פורט 5177
+npm run dev:show             # המסלול המודרך, בנפרד, פורט 5178
 npm run dev:live             # הגרסה הקיימת להשוואה, פורט 5176
+npm run build:sal && npm run build:field-server && npm run check:clean   # אין שרידי הדגמה במה שנבנה
 npm run build:field-server   # השרת והמסכים שלו: dist/server, dist/sal-app
 ```
 

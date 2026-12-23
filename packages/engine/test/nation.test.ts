@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { authsOf, view, wide, type User } from "../src/access";
 import { nation } from "../src/nation";
-import { apply, create } from "../src/sim";
+import { apply, create } from "@sal-ishi/practice/sim";
 import type { World } from "../src/types";
 
 /** מחלק עולם אחד לשתי רשויות, כאילו כל אחת ניהלה את עצמה לבד */

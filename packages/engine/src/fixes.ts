@@ -2,7 +2,7 @@
 import { BARRIERS } from "./data";
 import { check, hits, open, runs, svcOf, tpl } from "./core";
 import { kept, match } from "./match";
-import { buddies } from "./sim";
+import { buddies } from "./rules";
 import type { BarrierId, Enrollment, Fix, Person, Service, World } from "./types";
 import { DOWS, pct } from "./util";
 

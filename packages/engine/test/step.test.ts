@@ -3,8 +3,8 @@ import { create } from "@sal-ishi/practice/sim";
 import { redo, step, type Event, type Identity } from "../src/step";
 import { contract } from "./step.contract";
 
+const day0 = JSON.stringify(create());
 describe("שלב אחד לכל פעולה: המנוע לבד", () => contract(async () => {
-  const day0 = JSON.stringify(create());
   let w = JSON.parse(day0);
   const es: Event[] = [];
   const names = new Map<string, Identity>();

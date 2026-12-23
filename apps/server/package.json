@@ -7,12 +7,13 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --format=esm --external:pg --loader:.sql=text --outfile=../../dist/server/server.mjs",
+    "build": "tsc --noEmit && node -e \"require('node:fs').rmSync('../../dist/server',{recursive:true,force:true})\" && esbuild server=src/main.ts --bundle --splitting --platform=node --format=esm --external:pg --loader:.sql=text --outdir=../../dist/server --out-extension:.js=.mjs --chunk-names=[name]-[hash]",
     "load": "npm run build && esbuild ops/load.ts --bundle --platform=node --format=esm --external:pg --loader:.sql=text --outfile=../../dist/server/load.mjs --log-level=warning && node ../../dist/server/load.mjs",
     "start": "node ../../dist/server/server.mjs"
   },
   "dependencies": {
     "@sal-ishi/engine": "*",
+    "@sal-ishi/practice": "*",
     "pg": "^8.13.1"
   },
   "devDependencies": {

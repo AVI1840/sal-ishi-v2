@@ -7,13 +7,13 @@ import { helpers, options, type Option } from "@sal-ishi/engine/fixes";
 import { ranked } from "@sal-ishi/engine/match";
 import { ready } from "@sal-ishi/engine/fit";
 import { needs, works } from "@sal-ishi/engine/metrics";
-import { HAIM, RONIT, slipOf, waiting } from "@sal-ishi/engine/sim";
+import { waiting } from "@sal-ishi/engine/rules";
+import { HAIM, RONIT, slipOf } from "@sal-ishi/practice/sim";
 import { queue } from "@sal-ishi/engine/triage";
 import type { BarrierId, Fix, GoalId, Person, Service, World } from "@sal-ishi/engine/types";
 import { DOW, num, pct } from "@sal-ishi/engine/util";
-import { go } from "../nav";
-import { act, reset, useCalc, useWorld } from "../store";
-import { Btn, H, Icon, IMG, imgOf, Mark, Meter, Tag } from "../ui/kit";
+import { act, reset, useCalc, useWorld } from "./store";
+import { Btn, H, Icon, IMG, imgOf, Mark, Meter, Tag } from "./kit";
 import "./show.css";
 
 type Phase = "hello" | "pick" | "fill" | "week" | "slip" | "ronit" | "back" | "state" | "wide" | "land" | "end";
@@ -181,7 +181,6 @@ function Hello({ start }: { start: () => void }) {
         <p className="who">חיים, 78. גר לבד בפסגת זאב.</p>
         <h1>היום כולם מקבלים אותו מענה.<br />מה אם השבוע נבנה סביבו?</h1>
         <button type="button" className="btn big" onClick={start}>לבנות לחיים שבוע</button>
-        <button type="button" className="ln" onClick={() => go("home")}>ישר למערכת, לפי תפקיד</button>
       </div>
       <small>המערכת עובדת. חיים והנתונים בדויים.</small>
     </main>
@@ -359,7 +358,7 @@ function End({ w, restart }: { w: World; restart: () => void }) {
         <img src={H.walk} alt="" />
         <div><div className="bl"><Mark s={38} /><b>הסל האישי</b><span>מגמלה לצמיחה</span></div>
           <h1>משירות אחיד ל-410 אלף זכאי סיעוד, לשבוע שנבנה סביב אדם אחד.</h1>
-          <div className="row wrap"><button type="button" className="btn big cta" onClick={() => go("home")}>לראות את המערכת לפי תפקיד</button><button type="button" className="btn big gh" onClick={restart}><Icon n="RotateCcw" s={20} />להתחיל מחדש</button></div></div>
+          <div className="row wrap"><button type="button" className="btn big cta" onClick={restart}><Icon n="RotateCcw" s={20} />להתחיל מחדש</button></div></div>
       </header>
       <div className="cards">
         <section className="card pad col">
@@ -384,7 +383,6 @@ function End({ w, restart }: { w: World; restart: () => void }) {
           <div className="dl"><div><h3>כבר עובד</h3><ul className="facts">{DONE.map((t) => <li key={t}><Icon n="CircleCheck" s={18} /><span>{t}</span></li>)}</ul></div>
             <div><h3>נשאר לבנות</h3><ul className="facts lf">{LEFT.map((t) => <li key={t}><Icon n="CircleDashed" s={18} /><span>{t}</span></li>)}</ul></div></div>
           <p className="mut">ההתאמה עובדת לפי כללים גלויים עם גרסה, ולא לפי מודל סגור. כל הצעה באה עם סיבה, אדם מחליט, ויש בדיקה שהיא הוגנת בין קבוצות.</p>
-          <div className="row wrap"><Btn icon="Calculator" onClick={() => go("state-scale")}>מה צריך להרחבה, וכמה זה עולה</Btn><Btn icon="Scale" onClick={() => go("state-rules")}>הכללים, הבקרה ומי רואה מה</Btn></div>
         </section>
       </div>
     </main>

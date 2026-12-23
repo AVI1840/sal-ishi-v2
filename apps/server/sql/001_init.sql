@@ -5,6 +5,9 @@ create table if not exists events (
   at timestamptz not null default now(),
   actor text not null,
   role text not null,
+  -- היום במערכת, גרסת המנוע וגרסת הכללים שהיו בתוקף ברגע הרישום
+  day int not null,
+  engine int not null,
   rules_version int not null,
   action jsonb not null
 );

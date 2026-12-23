@@ -1,8 +1,8 @@
-import * as L from "lucide-react";
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { CATS } from "@sal-ishi/engine/data";
 import type { Cat, Person } from "@sal-ishi/engine/types";
 import { clamp } from "@sal-ishi/engine/util";
+import { ICONS } from "./icons";
 import art from "../assets/art.webp";
 import balance from "../assets/balance.webp";
 import choir from "../assets/choir.webp";
@@ -13,26 +13,13 @@ import gym from "../assets/gym.webp";
 import home from "../assets/home.webp";
 import phone from "../assets/phone.webp";
 import walk from "../assets/walk.webp";
-import hAlone from "../assets/haim/alone.webp";
-import hChess from "../assets/haim/chess.webp";
-import hFace from "../assets/haim/face.webp";
-import hFamily from "../assets/haim/family.webp";
-import hFriends from "../assets/haim/friends.webp";
-import hGym from "../assets/haim/gym.webp";
-import hHome from "../assets/haim/home.webp";
-import hRonit from "../assets/haim/ronit.webp";
-import hWalk from "../assets/haim/walk.webp";
-import { HAIM } from "@sal-ishi/engine/sim";
 
 export const IMG: Record<string, string> = { art, balance, choir, club, games, give, gym, home, phone, walk };
-/** חיים, דמות שנוצרה ב-AI, אותה דמות שבסרטון */
-export const H = { alone: hAlone, chess: hChess, face: hFace, family: hFamily, friends: hFriends, gym: hGym, home: hHome, ronit: hRonit, walk: hWalk };
-const MINE: Record<string, string> = { club: hFriends, games: hChess, memory: hChess, gym: hGym, walk: hWalk, phone1: hFamily, support: hFamily, chair: hHome, bars: hHome };
-/** תמונה של השירות. לחיים מוצגות התמונות שלו */
-export const imgOf = (pid: string, t: { key: string; img: string }) => (pid === HAIM && MINE[t.key]) || IMG[t.img]!;
+/** תמונה של הפעילות, כדי שיהיה קל לזהות אותה */
+export const imgOf = (t: { img: string }) => IMG[t.img]!;
 
-export function Icon({ n, s = 20 }: { n: keyof typeof L | string; s?: number }) {
-  const C = (L as unknown as Record<string, L.LucideIcon>)[n] ?? L.Circle;
+export function Icon({ n, s = 20 }: { n: string; s?: number }) {
+  const C = ICONS[n] ?? ICONS.Circle!;
   return <C size={s} strokeWidth={2} aria-hidden />;
 }
 type B = ButtonHTMLAttributes<HTMLButtonElement> & { v?: "main" | "line" | "quiet" | "ok" | "bad"; big?: boolean; icon?: string; wide?: boolean };
@@ -44,10 +31,6 @@ export function Btn({ v = "line", big, icon, wide, className = "", children, ...
     </button>
   );
 }
-/** הסימן: סל שצומח ממנו עלה */
-export const Mark = ({ s = 30 }: { s?: number }) => (
-  <svg width={s} height={s} viewBox="0 0 40 40" aria-hidden className="mark"><rect width="40" height="40" rx="11" fill="#7EE2D3" /><path d="M8.5 20h23l-2.3 11a3 3 0 0 1-3 2.4H13.8a3 3 0 0 1-3-2.4z" fill="#12203B" /><path d="M20 20v-7" stroke="#12203B" strokeWidth="2.6" strokeLinecap="round" /><path d="M20 14c0-4.4 3-7.4 8-7.4 0 5-3.3 7.8-8 7.4z" fill="#11786A" /><path d="M20 16.4c0-3.2-2.2-5.6-6.6-5.6 0 3.9 2.7 6.1 6.6 5.6z" fill="#12203B" /></svg>
-);
 export const Tag = ({ tone = "", children }: { tone?: string; children: ReactNode }) => <span className={`tag ${tone}`}>{children}</span>;
 export function CatTag({ c }: { c: Cat }) {
   return (
@@ -56,7 +39,7 @@ export function CatTag({ c }: { c: Cat }) {
     </span>
   );
 }
-export const Avatar = ({ p, s = 40 }: { p: Pick<Person, "first" | "last"> & { id?: string }; s?: number }) => p.id === HAIM ? <img className="ava" src={hFace} alt="" style={{ width: s, height: s, objectFit: "cover", objectPosition: "50% 20%" }} /> : (
+export const Avatar = ({ p, s = 40 }: { p: Pick<Person, "first" | "last"> & { id?: string }; s?: number }) => (
   <span className="ava" style={{ width: s, height: s, fontSize: s * 0.38 }} aria-hidden>
     {p.first[0]}
     {p.last[0]}

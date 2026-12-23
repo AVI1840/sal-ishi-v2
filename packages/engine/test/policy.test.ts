@@ -9,7 +9,7 @@ import { byNb } from "../src/metrics";
 import { gates, jobs, payBlock, payments, team, unassigned } from "../src/ops";
 import { breadth, contribLeft, discLevel, fund, mealBlock, mealQuota, outliers, reqs } from "../src/policy";
 import { csv, REPORTS } from "../src/reports";
-import { apply, create, HAIM } from "../src/sim";
+import { apply, create, HAIM } from "@sal-ishi/practice/sim";
 import { flag, nextMeasure } from "../src/triage";
 import type { Action, Person, World } from "../src/types";
 import { monthStart } from "../src/util";

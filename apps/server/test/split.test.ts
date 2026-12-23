@@ -17,8 +17,8 @@ const PARTS: Part[] = [{ auth: "רשות א", schema: "part_a", n: 1 }, { auth: 
 const root = new pg.Pool({ connectionString: URL_, max: 4 });
 const dbs = PARTS.map((p) => pool(URL_, p, 4));
 const reads = PARTS.map((p) => pool(URL_, p, 2));
-const [A, B] = PARTS.map((part, i) => new Service(dbs[i]!, { demo: false, secret: "k", part })) as [Service, Service];
-const N = new Nation(PARTS.map((part, i) => new Service(reads[i]!, { demo: false, secret: "k", part, blind: true })), { demo: false, secret: "k" });
+const [A, B] = PARTS.map((part, i) => new Service(dbs[i]!, { secret: "k", part })) as [Service, Service];
+const N = new Nation(PARTS.map((part, i) => new Service(reads[i]!, { secret: "k", part, blind: true })), { secret: "k" });
 const hq: User = { id: "hq", name: "ניהול", role: "ops", hq: true };
 const srvs: Server[] = [];
 const at = (s: Server) => `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
@@ -148,6 +148,6 @@ describe("תקלה", () => {
     expect(((await h.json()) as { parts: { auth: string; ok: boolean }[] }).parts.filter((p) => !p.ok).map((p) => p.auth)).toEqual(["רשות ב"]);
   });
   it("אי אפשר להחליף לרשות את המספר שלה אחרי שהתחילה לעבוד", async () => {
-    await expect(new Service(dbs[0]!, { demo: false, secret: "k", part: { ...PARTS[0]!, n: 9 } }).start()).rejects.toThrow("הוקמה עם מספר 1");
+    await expect(new Service(dbs[0]!, { secret: "k", part: { ...PARTS[0]!, n: 9 } }).start()).rejects.toThrow("הוקמה עם מספר 1");
   });
 });

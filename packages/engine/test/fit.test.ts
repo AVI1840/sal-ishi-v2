@@ -6,7 +6,7 @@ import { alternatives, cases, CASE, fair, NOPES, others, orders, overs, ready, t
 import { match, ranked, recommend } from "../src/match";
 import { jobs, payments } from "../src/ops";
 import { whyFor, whyMine } from "../src/reason";
-import { apply, create, HAIM, RONIT } from "../src/sim";
+import { apply, create, HAIM, RONIT } from "@sal-ishi/practice/sim";
 import { flag } from "../src/triage";
 import type { Action, Person, World } from "../src/types";
 import { monthStart } from "../src/util";

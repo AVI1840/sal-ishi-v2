@@ -154,20 +154,6 @@ export function hits(p: Person, s: Service, e?: Enrollment): BarrierId[] {
     return t.hard.includes(b);
   });
 }
-const PEN: Record<BarrierId, number> = { alone: 0.34, fall: 0.36, digital: 0.12, hours: 0.3, far: 0.27, shy: 0.28, mood: 0.26 };
-/** סיכוי הגעה בסימולציה. זה המודל שמניע את נתוני ההדגמה, לא חיזוי על אדם אמיתי. */
-export function chance(p: Person, s: Service, e: Enrollment): number {
-  let x = 0.9;
-  // מי שכבר רגיל להגיע לשירות הזה מושפע פחות מקושי חדש
-  const l = e.att.slice(-6);
-  const habit = l.length >= 5 && l.filter((a) => a[1] === "came").length >= 4 ? 0.35 : 1;
-  for (const b of hits(p, s, e)) x -= PEN[b] * habit;
-  if (!tpl(s).goals.some((g) => p.goals.includes(g))) x -= 0.12;
-  if (e.buddy) x += 0.06;
-  if (e.reminder) x += 0.04;
-  if (trailing(e) >= 2) x *= 0.72;
-  return clamp(x, 0.08, 0.97);
-}
 /** מפגשים רצופים בלי הגעה, מהסוף */
 export function trailing(e: Enrollment, after = -1e9): number {
   let n = 0;

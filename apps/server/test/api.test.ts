@@ -4,6 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import pg from "pg";
@@ -14,22 +15,25 @@ import { checkFile, sample } from "@sal-ishi/engine/intake";
 import { byNb, needs, works } from "@sal-ishi/engine/metrics";
 import { gaps, payments, spread, unassigned } from "@sal-ishi/engine/ops";
 import { monthStart } from "@sal-ishi/engine/util";
-import { create } from "@sal-ishi/engine/sim";
+import { create } from "@sal-ishi/practice/sim";
+import { STORY_USERS as DEMO_USERS } from "@sal-ishi/practice/users";
+import { contract } from "../../../packages/engine/test/step.contract";
 import type { Action, Intake, World } from "@sal-ishi/engine/types";
 import { check, external, sign } from "../src/auth";
 import { server } from "../src/http";
-import { DEMO_USERS, Denied, seedUsers, Service, today } from "../src/service";
+import { Denied, type Practice, seedUsers, Service, today } from "../src/service";
 
 const URL_ = process.env.TEST_DATABASE_URL ?? "postgres://sal:sal@localhost:5432/sal_test";
 const db = new pg.Pool({ connectionString: URL_, max: 8 });
 const wipe = () => db.query("drop schema public cascade; create schema public");
 const U = Object.fromEntries(DEMO_USERS.map((u) => [u.id, u])) as Record<string, User>;
+const demo: Practice = { world: () => create(), users: DEMO_USERS };
 let s: Service;
 let srv: Server;
 let base = "";
 beforeAll(async () => {
   await wipe();
-  s = new Service(db, { demo: true, secret: "k" });
+  s = new Service(db, { demo, secret: "k" });
   await s.start();
   await seedUsers(db, DEMO_USERS);
   srv = server(s, { key: "test-key", devLogin: true }).listen(0);
@@ -40,7 +44,7 @@ const rows = (nb: string): Intake[] => checkFile(s.world, sample(nb)).lines.flat
 
 describe("אירועים", () => {
   it("נוכחות שהמפעיל שולח מגיעה למלווה, גם בעותק אחר של השרת", async () => {
-    const two = new Service(db, { demo: true, secret: "k" });
+    const two = new Service(db, { demo, secret: "k" });
     await two.start();
     const g = gaps(two.world, 0, 1).find((x) => x.s.nb === "pz")!;
     await s.act({ id: "v", name: "מפעיל", role: "provider", prov: g.s.provider }, { t: "roll", svc: g.s.id, came: [] });
@@ -61,7 +65,7 @@ describe("אירועים", () => {
     await expect(db.query("delete from events")).rejects.toThrow("append-only");
   });
   it("שני שרתים כותבים במקביל, ושניהם מגיעים לאותה תמונה", async () => {
-    const two = new Service(db, { demo: true, secret: "k" });
+    const two = new Service(db, { demo, secret: "k" });
     await two.start();
     const ids = s.world.people.filter((p) => compNow(s.world, p) === "pz-c0").slice(5, 25).map((p) => p.id);
     await Promise.all(ids.map((pid, i) => (i % 2 ? s : two).act(U.ronit!, { t: "noanswer", pid })));
@@ -214,7 +218,7 @@ describe("הזדהות", () => {
 describe("יום ראשון בייצור", () => {
   it("ממערכת ריקה ועד שכונה פתוחה, והשעון מתקדם פעם אחת ביום בלי להמציא נתונים", async () => {
     await wipe();
-    const p = new Service(db, { demo: false, secret: "k" });
+    const p = new Service(db, { secret: "k" });
     await p.start();
     expect(p.world.day).toBe(today());
     expect(p.world.people.length).toBe(0);
@@ -241,7 +245,7 @@ describe("יום ראשון בייצור", () => {
     const club = p.world.services.find((x) => x.tpl === "club")!;
     await p.act(me, { t: "enroll", pid: who.id, svc: club.id, role: "companion" });
     const next = new Date(Date.now() + 7 * 864e5);
-    const two = new Service(db, { demo: false, secret: "k" });
+    const two = new Service(db, { secret: "k" });
     await two.start();
     await Promise.all([p.clock(next), two.clock(next)]);
     await Promise.all([p.sync(), two.sync()]);
@@ -260,7 +264,7 @@ describe("טקסט חופשי, הודעות והרשאות", () => {
   let x: Service;
   beforeAll(async () => {
     await wipe();
-    x = new Service(db, { demo: true, secret: "k", notes: "new-key,old-key" });
+    x = new Service(db, { demo, secret: "k", notes: "new-key,old-key" });
     await x.start();
     await seedUsers(db, DEMO_USERS);
   });
@@ -271,11 +275,11 @@ describe("טקסט חופשי, הודעות והרשאות", () => {
     const raw = JSON.stringify((await db.query("select action from events")).rows);
     for (const t of ["פחדתי", "מתקשה מאז", "עבר ניתוח"]) expect(raw).not.toContain(t);
     expect(raw).toContain("enc:");
-    const y = new Service(db, { demo: true, secret: "k", notes: "newer,new-key" });
+    const y = new Service(db, { demo, secret: "k", notes: "newer,new-key" });
     await y.load("events");
     expect(y.print()).toBe(x.print());
     expect(JSON.stringify(y.world.log)).toContain("פחדתי");
-    const z = new Service(db, { demo: true, secret: "k", notes: "other" });
+    const z = new Service(db, { demo, secret: "k", notes: "other" });
     await expect(z.load("events")).rejects.toThrow("אין מפתח");
   });
   it("תמונת המצב השמורה מוצפנת ונותנת אותו עולם", async () => {
@@ -283,7 +287,7 @@ describe("טקסט חופשי, הודעות והרשאות", () => {
     const s0 = (await db.query("select world from snapshots")).rows;
     expect(s0.length).toBe(1);
     expect(Object.keys(s0[0].world)).toEqual(["sealed"]);
-    const y = new Service(db, { demo: true, secret: "k", notes: "new-key" });
+    const y = new Service(db, { demo, secret: "k", notes: "new-key" });
     await y.load();
     expect(y.print()).toBe(x.print());
   }, 60_000);
@@ -366,7 +370,7 @@ describe("כניסה מול ספק הזדהות", () => {
         r.writeHead(ok ? 200 : 400, { "content-type": "application/json" }).end(JSON.stringify({ id_token: `${t}.${createSign("RSA-SHA256").update(t).sign(privateKey, "base64url")}` }));
       });
     }).listen(0);
-    const app = new Service(db, { demo: true, secret: "k", notes: "new-key" });
+    const app = new Service(db, { demo, secret: "k", notes: "new-key" });
     await app.load();
     const web = server(app, { key: "z", devLogin: false, oidc: { issuer: "https://id", audience: "sal", keys: async () => [{ ...publicKey.export({ format: "jwk" }), kid: "1" }] }, flow: { authorize: "https://id/auth", token: `http://localhost:${(idp.address() as AddressInfo).port}/token`, client: "sal", back: "http://app/api/sso/back" } }).listen(0);
     const at = `http://localhost:${(web.address() as AddressInfo).port}`;
@@ -390,7 +394,7 @@ describe("כניסה מול ספק הזדהות", () => {
 
 describe("גיבוי ושחזור", () => {
   it("מסד ששוחזר מגיבוי נותן אותה תמונת מצב, ושומר על האיסור לשנות אירועים", async () => {
-    const a = new Service(db, { demo: true, secret: "k", notes: "new-key" });
+    const a = new Service(db, { demo, secret: "k", notes: "new-key" });
     await a.load("events");
     const u = new URL(URL_);
     const to = `${u.pathname.slice(1)}_restored`;
@@ -402,7 +406,7 @@ describe("גיבוי ושחזור", () => {
     await db.query(`create database ${to}`);
     execFileSync("bash", [path.join(dir, "restore.sh"), file], { env });
     const db2 = new pg.Pool({ connectionString: env.RESTORE_URL });
-    const b = new Service(db2, { demo: true, secret: "k", notes: "new-key" });
+    const b = new Service(db2, { demo, secret: "k", notes: "new-key" });
     await b.load("events");
     expect(b.seq).toBe(a.seq);
     expect(b.print()).toBe(a.print());
@@ -410,4 +414,42 @@ describe("גיבוי ושחזור", () => {
     await db2.end();
     await db.query(`drop database ${to}`);
   }, 60_000);
+});
+
+describe("שלב אחד לכל פעולה: השרת מול המסד", () => contract(async () => {
+  await wipe();
+  const x = new Service(db, { demo, secret: "k" });
+  await x.start();
+  const events = async () => (await db.query("select id, actor, role, day, engine, rules_version, action from events order by seq")).rows.map(({ rules_version, action, ...r }) => ({ ...r, rules: rules_version, action: x.crypt.openAction(action) }));
+  return {
+    act: async (u, a, id) => { try { await x.act(u, a, id); return { ok: true, event: (await events()).find((e) => e.id === id)! }; } catch (e) { if (e instanceof Denied) return { ok: false, why: e.why }; throw e; } },
+    world: () => x.world, events, rebuild: () => x.load("events"),
+  };
+}));
+
+describe("דחיסה", () => {
+  const get = (url: string, how: string) => new Promise<{ how?: string; n: number; body: Buffer }>((ok, no) => http.get(url, { headers: { "accept-encoding": how, cookie: `sal=${sign("z", "ops")}` } }, (r) => { const xs: Buffer[] = []; r.on("data", (c: Buffer) => xs.push(c)); r.on("end", () => { const body = Buffer.concat(xs); ok({ how: r.headers["content-encoding"], n: body.length, body }); }); }).on("error", no));
+  it("קובצי המסכים ותשובות השרת קטנים לפחות פי ארבעה, והתוכן זהה", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "web-"));
+    fs.mkdirSync(path.join(dir, "assets"));
+    const text = Array.from({ length: 4000 }, (_, i) => `export const a${i} = "ערך מספר ${i}";`).join("\n");
+    fs.writeFileSync(path.join(dir, "assets/a.js"), text);
+    await wipe();
+    const x = new Service(db, { demo, secret: "k" });
+    await x.start();
+    await seedUsers(db, DEMO_USERS);
+    const web = server(x, { key: "z", devLogin: true, web: dir }).listen(0);
+    const at = `http://localhost:${(web.address() as AddressInfo).port}`;
+    for (const u of ["/assets/a.js", "/api/world"]) {
+      const raw = await get(at + u, "identity");
+      expect(raw.how).toBeUndefined();
+      for (const how of ["br", "gzip"]) {
+        const z = await get(at + u, how);
+        expect(z.how).toBe(how);
+        expect(z.n * 4).toBeLessThan(raw.n);
+        expect((how === "br" ? zlib.brotliDecompressSync(z.body) : zlib.gunzipSync(z.body)).equals(raw.body)).toBe(true);
+      }
+    }
+    web.close();
+  });
 });

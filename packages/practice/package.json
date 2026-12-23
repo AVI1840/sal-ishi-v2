@@ -1,0 +1,16 @@
+{
+  "name": "@sal-ishi/practice",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "נתוני תרגול בדויים וסימולציה, מחוץ למנוע ולמסכי העבודה",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sal-ishi/engine": "*"
+  }
+}

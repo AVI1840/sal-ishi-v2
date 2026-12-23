@@ -6,7 +6,7 @@ import { helpers, options } from "@sal-ishi/engine/fixes";
 import { CASE, CASE_IDS, NOPE, others, OVER, OVERS, swaps } from "@sal-ishi/engine/fit";
 import { whyFor } from "@sal-ishi/engine/reason";
 import { missingIn, recommend, type Match } from "@sal-ishi/engine/match";
-import { HAIM, when } from "@sal-ishi/engine/sim";
+import { when } from "@sal-ishi/engine/rules";
 import { flag, nextMeasure, REASON, type Item } from "@sal-ishi/engine/triage";
 import type { BarrierId, CaseId, Enrollment, GoalId, Fix, OverId, Person, World } from "@sal-ishi/engine/types";
 import { ago, dm, DOW, MONTHS, date, monthStart, rel, wd } from "@sal-ishi/engine/util";
@@ -415,14 +415,12 @@ function Measures({ w, p }: { w: World; p: Person }) {
 function Life({ w, p }: { w: World; p: Person }) {
   const [all, setAll] = useState(false);
   const rows: { day: number; who: string; text: string }[] = w.log.filter((l) => l.pid === p.id).map((l) => ({ day: l.day, who: l.who, text: l.text }));
-  if (p.id !== HAIM) {
-    rows.push({ day: p.joined, who: "מערכת", text: `הצטרפות לתוכנית. חשוב ${say(p, "לו", "לה")}: ${p.goals.map((g) => GOALS[g].about).join(", ")}` });
-    for (const e of p.enr) {
-      const s = svcOf(w, e.svc);
-      if (e.start < 0) rows.push({ day: e.start, who: w.comps.find((c) => c.id === p.comp)?.name ?? "מלווה", text: `${e.status === "wait" ? "המתנה" : "הרשמה"} ל${tpl(s).name}` });
-      if (e.end !== undefined && e.end < 0) rows.push({ day: e.end, who: "מערכת", text: `סיום ${tpl(s).name}: ${e.why}` });
-      for (const [d, k] of e.att) if (d < 0 && d > -21 && k !== "cancelled" && tpl(s).kind !== "product") rows.push({ day: d, who: s.provider, text: `${KIND[k]}: ${tpl(s).short}` });
-    }
+  rows.push({ day: p.joined, who: "מערכת", text: `הצטרפות לתוכנית. חשוב ${say(p, "לו", "לה")}: ${p.goals.map((g) => GOALS[g].about).join(", ")}` });
+  for (const e of p.enr) {
+    const s = svcOf(w, e.svc);
+    if (e.start < 0) rows.push({ day: e.start, who: w.comps.find((c) => c.id === p.comp)?.name ?? "מלווה", text: `${e.status === "wait" ? "המתנה" : "הרשמה"} ל${tpl(s).name}` });
+    if (e.end !== undefined && e.end < 0) rows.push({ day: e.end, who: "מערכת", text: `סיום ${tpl(s).name}: ${e.why}` });
+    for (const [d, k] of e.att) if (d < 0 && d > -21 && k !== "cancelled" && tpl(s).kind !== "product") rows.push({ day: d, who: s.provider, text: `${KIND[k]}: ${tpl(s).short}` });
   }
   const xs = rows.map((r, i) => ({ ...r, i })).sort((a, b) => b.day - a.day || b.i - a.i);
   const o = open(p);

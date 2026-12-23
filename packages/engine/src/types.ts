@@ -46,8 +46,6 @@ export interface Service {
   /** מחיר המפעיל, אם שונה מהקטלוג */
   price?: number;
   opened: number;
-  /** סיכוי לביטול מפגש מצד המפעיל */
-  cancelP: number;
   taken: number;
   /** קיבולת שסוכמה עם המפעיל, אם שונה מהתבנית */
   cap?: number;
@@ -419,18 +417,14 @@ export interface World {
   decisions: Decision[];
   /** בקשות לשירות שאין בשכונה: שכונה|תבנית */
   asked: Record<string, number>;
-  /** תוצאות מפגשים אתמול, לסיכום היומי */
+  /** סיכום של מה שקרה בזמן שהוזז. רק בכלי הבדיקה */
   last: { day: number; sessions: number; came: number; points: number; notes: string[] } | null;
   seq: number;
   ops: Ops;
-  /** מצב ייצור: הזמן מתקדם בלי סימולציה, וכל נוכחות ומדידה מגיעות מאנשים */
-  real?: boolean;
   /** בשרת בלבד: תוצאות שחושבו שם, כדי שהמסך יקבל סיכומים ולא תיקים */
   agg?: Record<string, unknown>;
   /** בשרת בלבד: מי שהסכים ללוות אחרים, לפי שירות */
   pals?: Record<string, { id: string; name: string; weeks: number }[]>;
-  /** פעיל רק במסלול המודרך: חיים מגיע לכל מה שאין בו קושי פתוח */
-  guided?: boolean;
 }
 
 export type Action =
@@ -492,9 +486,7 @@ export type Action =
   | { t: "pay"; month: number; prov: string; sum: number }
   | { t: "nbadd"; name: string; n: number; opens: number; lang: string; copy?: string; auth?: string }
   | { t: "nbcheck"; nb: string; k: string; on: boolean }
-  | { t: "nbopen"; nb: string }
-  /** מסלול מודרך: חיים מתחיל מאפס, נתקל בקושי, ובסוף חוזרים לסימולציה הרגילה */
-  | { t: "guide"; k: "start" | "slip" | "end" };
+  | { t: "nbopen"; nb: string };
 
 export type Fix =
   | { k: "buddy"; svc: string; buddy: string }

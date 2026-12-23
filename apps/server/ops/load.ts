@@ -18,7 +18,7 @@ const parts: Part[] = Array.from({ length: K }, (_, i) => ({ auth: `רשות ${i
 const t0 = Date.now();
 const made = await Promise.all(parts.map(async (part) => {
   const db = pool(url, part, 2);
-  const s = new Service(db, { demo: false, secret: "load", notes: "load", part });
+  const s = new Service(db, { secret: "load", notes: "load", part });
   await s.start();
   const closed = await build(s, { people: Math.ceil(N / K), nbs: Math.ceil(NBS / K), provs: Math.ceil(PROVS / K), tag: `${part.n}.`, auth: () => part.auth });
   const next = clicks(s);

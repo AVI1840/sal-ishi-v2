@@ -13,7 +13,7 @@ export class Nation {
   private last: { at: number; seq: number; cost: number; w: World } | null = null;
   private synced = 0;
   private syncing: Promise<unknown> | null = null;
-  constructor(readonly parts: Service[], readonly opt: { demo: boolean; secret: string }) {}
+  constructor(readonly parts: Service[], readonly opt: { demo?: unknown; secret: string }) {}
   get db() { return this.parts[0]!.db; }
   /** סכום המונים של הרשויות. עולה בכל פעם שמשהו קרה באחת מהן */
   get seq() { return this.parts.reduce((a, s) => a + s.seq, 0); }

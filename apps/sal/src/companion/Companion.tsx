@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { came, capOf, check, compNow, full, hits, lastCame, nextOf, open, perMonth, person, runs, say, svcOf, tpl, trailing, util30, wallet } from "@sal-ishi/engine/core";
 import { BARRIERS, CATS, CAT_IDS, GOALS } from "@sal-ishi/engine/data";
 import { ranked } from "@sal-ishi/engine/match";
-import { when } from "@sal-ishi/engine/sim";
+import { when } from "@sal-ishi/engine/rules";
 import { myComp } from "../me";
 import { flag, queue, REASON, type Item } from "@sal-ishi/engine/triage";
 import type { Person, World } from "@sal-ishi/engine/types";
