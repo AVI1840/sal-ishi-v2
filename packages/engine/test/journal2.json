@@ -1,0 +1,184 @@
+{
+ "hash": "9860ef7b6f26e7f6e1fdeeaea79284254f7d913d01e474137fd07bd6be1d6de8",
+ "events": [
+  {
+   "day": 105,
+   "actor": "vendor",
+   "engine": 2,
+   "action": {
+    "t": "report",
+    "svc": "s1",
+    "day": 105,
+    "n": 2,
+    "came": [
+     "e1",
+     "e4"
+    ],
+    "guests": 0
+   }
+  },
+  {
+   "day": 112,
+   "actor": "vendor",
+   "engine": 2,
+   "action": {
+    "t": "report",
+    "svc": "s1",
+    "day": 112,
+    "n": 2,
+    "came": [
+     "e1",
+     "e4"
+    ],
+    "guests": 0
+   }
+  },
+  {
+   "day": 119,
+   "actor": "vendor",
+   "engine": 2,
+   "action": {
+    "t": "report",
+    "svc": "s1",
+    "day": 119,
+    "n": 2,
+    "came": [
+     "e1",
+     "e4"
+    ],
+    "guests": 0
+   }
+  },
+  {
+   "day": 126,
+   "actor": "vendor",
+   "engine": 2,
+   "action": {
+    "t": "report",
+    "svc": "s1",
+    "day": 126,
+    "n": 2,
+    "came": [
+     "e1",
+     "e4"
+    ],
+    "guests": 0
+   }
+  },
+  {
+   "day": 113,
+   "actor": "vendor",
+   "engine": 2,
+   "action": {
+    "t": "fixask",
+    "svc": "s1",
+    "day": 112,
+    "n": 1,
+    "came": [
+     "e4"
+    ],
+    "guests": 0,
+    "why": "טעות"
+   }
+  },
+  {
+   "day": 113,
+   "actor": "coord",
+   "engine": 2,
+   "action": {
+    "t": "fixset",
+    "id": "f1001",
+    "ok": true,
+    "why": ""
+   }
+  },
+  {
+   "day": 119,
+   "actor": "coord",
+   "engine": 2,
+   "action": {
+    "t": "fix",
+    "svc": "s1",
+    "day": 119,
+    "rev": 1,
+    "n": 2,
+    "came": [
+     "e1"
+    ],
+    "guests": 1,
+    "why": "אורח"
+   }
+  },
+  {
+   "day": 131,
+   "actor": "fin",
+   "engine": 2,
+   "action": {
+    "t": "approve",
+    "month": 100,
+    "prov": "מפעיל א",
+    "sum": 120
+   }
+  },
+  {
+   "day": 131,
+   "actor": "fin2",
+   "engine": 2,
+   "action": {
+    "t": "transfer",
+    "month": 100,
+    "prov": "מפעיל א",
+    "ok": true,
+    "ref": "A-1"
+   }
+  },
+  {
+   "day": 132,
+   "actor": "coord",
+   "engine": 2,
+   "action": {
+    "t": "fix",
+    "svc": "s1",
+    "day": 105,
+    "rev": 1,
+    "n": 1,
+    "came": [
+     "e1"
+    ],
+    "guests": 0,
+    "why": "תיקון אחרי אישור"
+   }
+  },
+  {
+   "day": 132,
+   "actor": "hq",
+   "engine": 2,
+   "action": {
+    "t": "provdoc",
+    "id": "v1",
+    "doc": "agreement",
+    "until": 330
+   }
+  },
+  {
+   "day": 132,
+   "actor": "comp",
+   "engine": 2,
+   "action": {
+    "t": "hospital",
+    "pid": "p1",
+    "on": true
+   }
+  },
+  {
+   "day": 139,
+   "actor": "comp",
+   "engine": 2,
+   "action": {
+    "t": "hospital",
+    "pid": "p1",
+    "on": false
+   }
+  }
+ ]
+}

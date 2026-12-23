@@ -1,0 +1,2238 @@
+{
+ "day": 3,
+ "users": {
+  "hq": {
+   "id": "hq",
+   "name": "מטה",
+   "role": "ops",
+   "hq": true
+  },
+  "v": {
+   "id": "v",
+   "name": "מפעיל א",
+   "role": "provider",
+   "prov": "מפעיל א"
+  },
+  "fin": {
+   "id": "fin",
+   "name": "בקרה",
+   "role": "ops",
+   "fin": true
+  },
+  "system": {
+   "id": "system",
+   "name": "מערכת",
+   "role": "ops",
+   "hq": true
+  },
+  "c": {
+   "id": "c",
+   "name": "מלווה א",
+   "role": "companion",
+   "comp": "n1-c18"
+  }
+ },
+ "events": [
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "nbadd",
+    "name": "שכונה א",
+    "n": 60,
+    "opens": 33,
+    "lang": "עברית"
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "prov",
+    "name": "מפעיל א"
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "provdoc",
+    "id": "v2",
+    "doc": "agreement",
+    "until": 368
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "provdoc",
+    "id": "v2",
+    "doc": "insurance",
+    "until": 368
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "provdoc",
+    "id": "v2",
+    "doc": "staff",
+    "until": 368
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "provdoc",
+    "id": "v2",
+    "doc": "access",
+    "until": 368
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "provdoc",
+    "id": "v2",
+    "doc": "training",
+    "until": 368
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "club",
+    "provider": "מפעיל א",
+    "days": [
+     0
+    ],
+    "hour": "09:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "games",
+    "provider": "מפעיל א",
+    "days": [
+     1
+    ],
+    "hour": "10:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "choir",
+    "provider": "מפעיל א",
+    "days": [
+     2
+    ],
+    "hour": "11:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "gym",
+    "provider": "מפעיל א",
+    "days": [
+     3
+    ],
+    "hour": "12:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "chair",
+    "provider": "מפעיל א",
+    "days": [
+     4
+    ],
+    "hour": "13:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "walk",
+    "provider": "מפעיל א",
+    "days": [
+     0
+    ],
+    "hour": "14:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "talkgrp",
+    "provider": "מפעיל א",
+    "days": [
+     1
+    ],
+    "hour": "09:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "give",
+    "provider": "מפעיל א",
+    "days": [
+     2
+    ],
+    "hour": "10:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "talk",
+    "provider": "מפעיל א",
+    "days": [
+     3
+    ],
+    "hour": "11:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "phone1",
+    "provider": "מפעיל א",
+    "days": [
+     4
+    ],
+    "hour": "12:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "phoneg",
+    "provider": "מפעיל א",
+    "days": [
+     0
+    ],
+    "hour": "13:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "support",
+    "provider": "מפעיל א",
+    "days": [
+     1
+    ],
+    "hour": "14:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "bars",
+    "provider": "מפעיל א",
+    "days": [
+     2
+    ],
+    "hour": "09:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "aids",
+    "provider": "מפעיל א",
+    "days": [
+     3
+    ],
+    "hour": "10:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "svcadd",
+    "nb": "n1",
+    "tpl": "watch",
+    "provider": "מפעיל א",
+    "days": [
+     4
+    ],
+    "hour": "11:00",
+    "place": "מרכז",
+    "walk": 5,
+    "cap": 20,
+    "start": 0
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "compadd",
+    "nb": "n1",
+    "name": "מלווה א"
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "import",
+    "nb": "n1",
+    "file": "f",
+    "rows": [
+     {
+      "ext": "P-x-500",
+      "first": "רחל",
+      "last": "אביב",
+      "g": "f",
+      "age": 71,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550100",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-501",
+      "first": "משה",
+      "last": "חרמון",
+      "g": "m",
+      "age": 76,
+      "level": 2,
+      "lang": "עברית",
+      "phone": "0505550101",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-502",
+      "first": "שרה",
+      "last": "דרור",
+      "g": "f",
+      "age": 81,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550102",
+      "alone": false,
+      "mobility": "walker"
+     },
+     {
+      "ext": "P-x-503",
+      "first": "יוסף",
+      "last": "כרמל",
+      "g": "m",
+      "age": 86,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550103",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-504",
+      "first": "מרים",
+      "last": "זיו",
+      "g": "f",
+      "age": 72,
+      "level": 2,
+      "lang": "רוסית",
+      "phone": "0505550104",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-505",
+      "first": "דוד",
+      "last": "גלעד",
+      "g": "m",
+      "age": 77,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550105",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-507",
+      "first": "יעקב",
+      "last": "ורד",
+      "g": "m",
+      "age": 87,
+      "level": 2,
+      "lang": "עברית",
+      "phone": "0505550107",
+      "alone": false,
+      "mobility": "walker"
+     },
+     {
+      "ext": "P-x-508",
+      "first": "חנה",
+      "last": "ברקן",
+      "g": "f",
+      "age": 73,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550108",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-509",
+      "first": "שמעון",
+      "last": "טל",
+      "g": "m",
+      "age": 78,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550109",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-510",
+      "first": "רחל",
+      "last": "הראל",
+      "g": "f",
+      "age": 83,
+      "level": 2,
+      "lang": "רוסית",
+      "phone": "0505550110",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-512",
+      "first": "שרה",
+      "last": "חרמון",
+      "g": "f",
+      "age": 74,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550112",
+      "alone": true,
+      "mobility": "walker"
+     },
+     {
+      "ext": "P-x-513",
+      "first": "יוסף",
+      "last": "דרור",
+      "g": "m",
+      "age": 79,
+      "level": 2,
+      "lang": "עברית",
+      "phone": "0505550113",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-514",
+      "first": "מרים",
+      "last": "כרמל",
+      "g": "f",
+      "age": 84,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550114",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-515",
+      "first": "דוד",
+      "last": "זיו",
+      "g": "m",
+      "age": 89,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550115",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-516",
+      "first": "אסתר",
+      "last": "גלעד",
+      "g": "f",
+      "age": 75,
+      "level": 2,
+      "lang": "רוסית",
+      "phone": "0505550116",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-518",
+      "first": "חנה",
+      "last": "ורד",
+      "g": "f",
+      "age": 85,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550118",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-519",
+      "first": "שמעון",
+      "last": "ברקן",
+      "g": "m",
+      "age": 71,
+      "level": 2,
+      "lang": "עברית",
+      "phone": "0505550119",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-520",
+      "first": "רחל",
+      "last": "טל",
+      "g": "f",
+      "age": 76,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550120",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-521",
+      "first": "משה",
+      "last": "הראל",
+      "g": "m",
+      "age": 81,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550121",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-522",
+      "first": "שרה",
+      "last": "אביב",
+      "g": "f",
+      "age": 86,
+      "level": 2,
+      "lang": "רוסית",
+      "phone": "0505550122",
+      "alone": false,
+      "mobility": "walker"
+     },
+     {
+      "ext": "P-x-524",
+      "first": "מרים",
+      "last": "דרור",
+      "g": "f",
+      "age": 77,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550124",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-525",
+      "first": "דוד",
+      "last": "כרמל",
+      "g": "m",
+      "age": 82,
+      "level": 2,
+      "lang": "עברית",
+      "phone": "0505550125",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-526",
+      "first": "אסתר",
+      "last": "זיו",
+      "g": "f",
+      "age": 87,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550126",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-527",
+      "first": "יעקב",
+      "last": "גלעד",
+      "g": "m",
+      "age": 73,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550127",
+      "alone": true,
+      "mobility": "walker"
+     },
+     {
+      "ext": "P-x-528",
+      "first": "חנה",
+      "last": "יערי",
+      "g": "f",
+      "age": 78,
+      "level": 2,
+      "lang": "רוסית",
+      "phone": "0505550128",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-529",
+      "first": "שמעון",
+      "last": "ורד",
+      "g": "m",
+      "age": 83,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550129",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-530",
+      "first": "רחל",
+      "last": "ברקן",
+      "g": "f",
+      "age": 88,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550130",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-531",
+      "first": "משה",
+      "last": "טל",
+      "g": "m",
+      "age": 74,
+      "level": 2,
+      "lang": "עברית",
+      "phone": "0505550131",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-532",
+      "first": "שרה",
+      "last": "הראל",
+      "g": "f",
+      "age": 79,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550132",
+      "alone": false,
+      "mobility": "walker"
+     },
+     {
+      "ext": "P-x-533",
+      "first": "יוסף",
+      "last": "אביב",
+      "g": "m",
+      "age": 84,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550133",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-534",
+      "first": "מרים",
+      "last": "חרמון",
+      "g": "f",
+      "age": 89,
+      "level": 2,
+      "lang": "רוסית",
+      "phone": "0505550134",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-535",
+      "first": "דוד",
+      "last": "דרור",
+      "g": "m",
+      "age": 75,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550135",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-536",
+      "first": "אסתר",
+      "last": "כרמל",
+      "g": "f",
+      "age": 80,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550136",
+      "alone": true,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-537",
+      "first": "יעקב",
+      "last": "זיו",
+      "g": "m",
+      "age": 85,
+      "level": 2,
+      "lang": "עברית",
+      "phone": "0505550137",
+      "alone": false,
+      "mobility": "walker"
+     },
+     {
+      "ext": "P-x-538",
+      "first": "חנה",
+      "last": "גלעד",
+      "g": "f",
+      "age": 71,
+      "level": 3,
+      "lang": "עברית",
+      "phone": "0505550138",
+      "alone": false,
+      "mobility": "walk"
+     },
+     {
+      "ext": "P-x-539",
+      "first": "שמעון",
+      "last": "יערי",
+      "g": "m",
+      "age": 76,
+      "level": 1,
+      "lang": "עברית",
+      "phone": "0505550139",
+      "alone": true,
+      "mobility": "walk"
+     }
+    ],
+    "bad": 4
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "assign",
+    "moves": [
+     [
+      "n1-n21",
+      "n1-c18"
+     ],
+     [
+      "n1-n24",
+      "n1-c18"
+     ],
+     [
+      "n1-n26",
+      "n1-c18"
+     ],
+     [
+      "n1-n31",
+      "n1-c18"
+     ],
+     [
+      "n1-n36",
+      "n1-c18"
+     ],
+     [
+      "n1-n41",
+      "n1-c18"
+     ],
+     [
+      "n1-n44",
+      "n1-c18"
+     ],
+     [
+      "n1-n47",
+      "n1-c18"
+     ],
+     [
+      "n1-n50",
+      "n1-c18"
+     ],
+     [
+      "n1-n53",
+      "n1-c18"
+     ],
+     [
+      "n1-n20",
+      "n1-c18"
+     ],
+     [
+      "n1-n23",
+      "n1-c18"
+     ],
+     [
+      "n1-n25",
+      "n1-c18"
+     ],
+     [
+      "n1-n28",
+      "n1-c18"
+     ],
+     [
+      "n1-n30",
+      "n1-c18"
+     ],
+     [
+      "n1-n33",
+      "n1-c18"
+     ],
+     [
+      "n1-n35",
+      "n1-c18"
+     ],
+     [
+      "n1-n38",
+      "n1-c18"
+     ],
+     [
+      "n1-n40",
+      "n1-c18"
+     ],
+     [
+      "n1-n43",
+      "n1-c18"
+     ],
+     [
+      "n1-n46",
+      "n1-c18"
+     ],
+     [
+      "n1-n49",
+      "n1-c18"
+     ],
+     [
+      "n1-n52",
+      "n1-c18"
+     ],
+     [
+      "n1-n19",
+      "n1-c18"
+     ],
+     [
+      "n1-n22",
+      "n1-c18"
+     ],
+     [
+      "n1-n27",
+      "n1-c18"
+     ],
+     [
+      "n1-n29",
+      "n1-c18"
+     ],
+     [
+      "n1-n32",
+      "n1-c18"
+     ],
+     [
+      "n1-n34",
+      "n1-c18"
+     ],
+     [
+      "n1-n37",
+      "n1-c18"
+     ],
+     [
+      "n1-n39",
+      "n1-c18"
+     ],
+     [
+      "n1-n42",
+      "n1-c18"
+     ],
+     [
+      "n1-n45",
+      "n1-c18"
+     ],
+     [
+      "n1-n48",
+      "n1-c18"
+     ],
+     [
+      "n1-n51",
+      "n1-c18"
+     ],
+     [
+      "n1-n54",
+      "n1-c18"
+     ]
+    ]
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "nbopen",
+    "nb": "n1"
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "nbcheck",
+    "nb": "n1",
+    "k": "deal",
+    "on": true
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "nbcheck",
+    "nb": "n1",
+    "k": "privacy",
+    "on": true
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "nbcheck",
+    "nb": "n1",
+    "k": "train",
+    "on": true
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "nbcheck",
+    "nb": "n1",
+    "k": "drill",
+    "on": true
+   }
+  },
+  {
+   "u": "hq",
+   "v": 1,
+   "a": {
+    "t": "nbopen",
+    "nb": "n1"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n19",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n19",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n20",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n20",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n21",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n21",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n22",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n22",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n23",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n23",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n24",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n24",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n25",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n25",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n26",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n26",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n27",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n27",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n28",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n28",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n29",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n29",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "welcome",
+    "pid": "n1-n30",
+    "goals": [
+     "people"
+    ],
+    "barriers": [],
+    "a": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "channel": "phone"
+   }
+  },
+  {
+   "u": "c",
+   "v": 1,
+   "a": {
+    "t": "enroll",
+    "pid": "n1-n30",
+    "svc": "n1-s3x",
+    "role": "companion"
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e55",
+     "e56",
+     "e57",
+     "e59",
+     "e60",
+     "e61",
+     "e63",
+     "e64",
+     "e65"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e56",
+     "e57",
+     "e58",
+     "e60",
+     "e61",
+     "e62",
+     "e64",
+     "e65",
+     "e66"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e55",
+     "e57",
+     "e58",
+     "e59",
+     "e61",
+     "e62",
+     "e63",
+     "e65",
+     "e66"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e55",
+     "e56",
+     "e58",
+     "e59",
+     "e60",
+     "e62",
+     "e63",
+     "e64",
+     "e66"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e55",
+     "e56",
+     "e57",
+     "e59",
+     "e60",
+     "e61",
+     "e63",
+     "e64",
+     "e65"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e56",
+     "e57",
+     "e58",
+     "e60",
+     "e61",
+     "e62",
+     "e64",
+     "e65",
+     "e66"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e55",
+     "e57",
+     "e58",
+     "e59",
+     "e61",
+     "e62",
+     "e63",
+     "e65",
+     "e66"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e55",
+     "e56",
+     "e58",
+     "e59",
+     "e60",
+     "e62",
+     "e63",
+     "e64",
+     "e66"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e55",
+     "e56",
+     "e57",
+     "e59",
+     "e60",
+     "e61",
+     "e63",
+     "e64",
+     "e65"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e56",
+     "e57",
+     "e58",
+     "e60",
+     "e61",
+     "e62",
+     "e64",
+     "e65",
+     "e66"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "v",
+   "v": 1,
+   "a": {
+    "t": "roll",
+    "svc": "n1-s3x",
+    "came": [
+     "e55",
+     "e57",
+     "e58",
+     "e59",
+     "e61",
+     "e62",
+     "e63",
+     "e65",
+     "e66"
+    ]
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "system",
+   "v": 1,
+   "a": {
+    "t": "tick",
+    "days": 1
+   }
+  },
+  {
+   "u": "fin",
+   "v": 1,
+   "a": {
+    "t": "pay",
+    "month": 41,
+    "prov": "מפעיל א",
+    "sum": 720
+   }
+  }
+ ],
+ "expected": {
+  "summary": {
+   "people": 36,
+   "services": 15,
+   "log": 198,
+   "points": 1980
+  },
+  "hash": "e632a944a9d76789cb284e9fef92d1ad562d24f2c445b442156d3d0d6459ee49"
+ }
+}

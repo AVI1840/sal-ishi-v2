@@ -1,0 +1,23 @@
+{
+  "name": "@sal-ishi/sal",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "הסל האישי: סביבת עבודה אחת לאזרח, למלווה, למפעיל ולמטה, על אותם נתונים",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "build:app": "tsc --noEmit && VITE_API=1 vite build --outDir ../../dist/sal-app",
+    "build:single": "vite build --mode single"
+  },
+  "dependencies": {
+    "@sal-ishi/engine": "*",
+    "@sal-ishi/core": "*",
+    "lucide-react": "^0.462.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "@sal-ishi/practice": "*"
+  }
+}

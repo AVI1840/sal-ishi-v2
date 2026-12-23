@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "claude/sleepy-fermi-rri5hd": false
+    }
+  }
+}

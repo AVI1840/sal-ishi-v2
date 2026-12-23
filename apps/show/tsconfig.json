@@ -1,0 +1,4 @@
+{
+  "extends": "../sal/tsconfig.json",
+  "include": ["src"]
+}

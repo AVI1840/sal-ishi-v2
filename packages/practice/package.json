@@ -1,0 +1,10 @@
+{
+  "name": "@sal-ishi/practice",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "נתוני תרגול בדויים והסימולציה שיוצרת אותם. לא חלק מהכללים, ולא נכנס לבנייה שמחוברת לשרת",
+  "exports": { ".": "./src/index.ts", "./*": "./src/*.ts" },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": { "@sal-ishi/engine": "*" }
+}
