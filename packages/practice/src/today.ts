@@ -4,7 +4,7 @@ import { setEpoch } from "@sal-ishi/engine/util";
 import { apply } from "@sal-ishi/engine/world";
 import { create, seedPaid } from "./generate";
 import { records } from "./records";
-import { drift, scene } from "./scene";
+import { drift, quiet, scene } from "./scene";
 import { shaped, STORY } from "./shape";
 import { tidy } from "./tidy";
 
@@ -25,6 +25,7 @@ export function world(now = new Date(), policy?: Partial<Policy>): World {
   w.real = true;
   tidy(w);
   drift(w);
+  quiet(w);
   records(w);
   seedPaid(w, days, scene(w));
   return w;

@@ -155,3 +155,12 @@ describe("שלוש ההחלטות שבדף הראשון", () => {
     expect(threeNeeds([{ ...ns[0]!, shift: undefined, key: "a" }, { ...ns[0]!, shift: { label: "x", from: 2, to: 1, max: 2 }, key: "b" }]).map((n) => n.key)).toEqual(["b", "a"]);
   });
 });
+
+describe("נתוני התרגול בשדה הנקודות", () => {
+  it("בשכונה הטובה ביותר יש די אנשים שצריכים יד, ולכן אף תא לא מוסתר", () => {
+    const x = places(w).find((p) => p.id === "pz")!;
+    expect(x.field.need!).toBeGreaterThanOrEqual(SMALL);
+    expect(x.field.moving).not.toBeNull();
+    expect(x.rest).toBe(0);
+  });
+});

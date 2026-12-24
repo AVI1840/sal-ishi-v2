@@ -43,7 +43,7 @@ export function Places({ w }: { w: World }) {
           <h2>{p.name}</h2>
           {p.focus[l] && <p className="flag"><i aria-hidden />להתמקד כאן</p>}
           {l === "use" && <>
-            <p><b className="big num">{pct(p.util)}</b> <span className="mut">ניצול, {p.n} אנשים</span></p>
+            <p><b className="big num">{pct(p.util)}</b> <span className="mut nw">ניצול, {p.n} אנשים</span></p>
             <Dots p={p} />
             <p className="sm mut">{GROUPS.map(([k, t]) => `${t}: ${shown(p.field[k])}`).join(" · ")}</p>
           </>}

@@ -1,5 +1,6 @@
 // מצב הפתיחה של מסכי העבודה: מה מחכה היום להחלטה. נרשם באותן פעולות שהמסכים עצמם שולחים.
-import { came, everyone, person, svcOf } from "@sal-ishi/engine/core";
+import { came, everyone, person, svcOf, util30 } from "@sal-ishi/engine/core";
+import { SMALL } from "@sal-ishi/engine/data";
 import { fund } from "@sal-ishi/engine/policy";
 import { flag, queue } from "@sal-ishi/engine/triage";
 import type { Action, Session, World } from "@sal-ishi/engine/types";
@@ -33,6 +34,31 @@ export function drift(w: World) {
       return [a[0], "cancelled"];
     });
     if (!flag(w, p) && came(p, w.day - 28, w.day) <= before(p) * 0.6) left--;
+    else {
+      p.enr.forEach((e, k) => (e.att = was.att[k]!));
+      p.led = was.led;
+      p.sub = was.sub;
+    }
+  }
+}
+
+/** בפסגת זאב יש לפחות קבוצה שלמה שצריכה יד, כדי שהתא שלה לא יוסתר בשדה הנקודות */
+export function quiet(w: World) {
+  const old = w.people.filter((p) => p.nb === "pz" && p.joined <= w.day - 35);
+  const low = (p: World["people"][number]) => util30(w, p) < w.rules.redFlag;
+  let left = SMALL - old.filter(low).length;
+  for (const p of old.filter((x) => x.comp !== LEAD && x.id !== STORY.sample.pid && x.goals.length && x.hospital === undefined && !low(x)).sort((a, b) => util30(w, a) - util30(w, b) || a.id.localeCompare(b.id))) {
+    if (left <= 0) return;
+    const was = { att: p.enr.map((e) => e.att), led: p.led, sub: p.sub };
+    // רוב ההגעות של החודש האחרון בוטלו מראש
+    for (const e of p.enr) e.att = e.att.map((a): typeof a => {
+      if (a[1] !== "came" || a[0] < w.day - 30 || low(p)) return a;
+      const other = (l: [number, number, string]) => !(l[0] === a[0] && l[2] === e.id);
+      p.led = p.led.filter(other);
+      if (p.sub) p.sub = p.sub.filter(other);
+      return [a[0], "cancelled"];
+    });
+    if (low(p)) left--;
     else {
       p.enr.forEach((e, k) => (e.att = was.att[k]!));
       p.led = was.led;

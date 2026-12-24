@@ -325,3 +325,6 @@ body:has(.cz) .said{top:auto;bottom:calc(96px + env(safe-area-inset-bottom))}
 .cv{border-bottom:1px solid var(--line);padding:3px 0}.cv.lo{color:#7E2114;font-weight:600}
 @media(max-width:1180px){.goals{grid-template-columns:1fr 1fr}.goal-more{grid-template-columns:1fr}}
 @media(max-width:700px){.goals{gap:8px}.goal{padding:11px}.goal .n{font-size:24px}.sub.chips{padding:10px 12px 0;flex-wrap:nowrap;overflow-x:auto}.sub.chips .chip{flex:none}}
+.nw{white-space:nowrap;display:inline-block}
+/* גם בטלפון הפס והיעד נשארים */
+@media(max-width:700px){.tiles .ub,.hood .ub{grid-template-columns:1fr}.tiles .ub .bar,.hood .ub .bar{display:block}}
