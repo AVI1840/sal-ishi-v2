@@ -4,7 +4,7 @@ import { setEpoch } from "@sal-ishi/engine/util";
 import { apply } from "@sal-ishi/engine/world";
 import { create, seedPaid } from "./generate";
 import { records } from "./records";
-import { scene } from "./scene";
+import { drift, scene } from "./scene";
 import { shaped, STORY } from "./shape";
 import { tidy } from "./tidy";
 
@@ -24,6 +24,7 @@ export function world(now = new Date(), policy?: Partial<Policy>): World {
   // מכאן והלאה חלים בדיוק הכללים של נתונים אמיתיים
   w.real = true;
   tidy(w);
+  drift(w);
   records(w);
   seedPaid(w, days, scene(w));
   return w;

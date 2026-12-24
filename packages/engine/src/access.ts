@@ -5,9 +5,9 @@ import { BARRIER_IDS, SMALL } from "./data";
 import { breadthOf, kpis, levels, routes, stages } from "./kpi";
 import { fair, overs, ready } from "./fit";
 import { keptAll } from "./match";
-import { byNb, change, field, needs, outcome, supply, trend, usage, works } from "./metrics";
+import { byNb, change, field, hide, needs, outcome, supply, trend, usage, works } from "./metrics";
 import { since } from "./verify";
-import type { NbField } from "./metrics";
+import { agents, chances, goals, headline, places, single, suppliers } from "./goals";
 import { provPay, type ProvPay } from "./ops";
 import { pals } from "./world";
 import { monthStart } from "./util";
@@ -128,14 +128,6 @@ const palsOf = (w: World, xs: Service[]) => Object.fromEntries(xs.map((s) => [s.
 
 /** חישובים על כל התוכנית שזהים לכל מי שמבקש אותם. השרת שומר אותם לכמה שניות */
 export type Memo = <T>(key: string, f: () => T) => T;
-/** תא קטן מוצג כ"פחות מ-SMALL". תא נוסף מוסתר לגמרי, כי הסכום ומספר מי שצריכים יד כבר ידועים */
-function hide(x: NbField): NbField {
-  const keys = ["moving", "need", "start"] as const;
-  const small = keys.filter((k) => x[k]! > 0 && x[k]! < SMALL);
-  if (!small.length) return x;
-  const also = small.length > 1 ? keys.filter((k) => !small.includes(k)) : [small[0] === "moving" ? "start" as const : "moving" as const];
-  return { ...x, ...Object.fromEntries(small.map((k) => [k, 1])), ...Object.fromEntries(also.map((k) => [k, null])) };
-}
 /** המידע שיוצא מהשרת לכל תפקיד. מה שלא נשלח, אי אפשר לראות גם בקריאה ישירה */
 export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
   const base = bare(w);
@@ -171,7 +163,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
         const eids = new Set(enr.map((e) => e.id));
         return [{ id: p.id, first: p.first, last: p.last.slice(0, 1), g: p.g, age: 0, level: 1, nb: p.nb, comp: "", lang: "", mobility: "walk", alone: false, morning: false, goals: [], barriers: [], channel: "phone", joined: p.joined, lastContact: 0, tries: 0, enr: cut.map((e) => ({ ...e, note: undefined, why: undefined, sel: undefined, fb: undefined })), led: p.led.filter((l) => eids.has(l[2])), dismissed: {}, share: false, meas: [] }];
       });
-      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov), ses: sesOf(w, mine), asks: w.ops.asks?.filter((x) => mine.has(x.svc)) ?? [], adj: w.ops.adj?.filter((x) => x.prov === u.prov) ?? [] }, agg: Object.fromEntries(months.map((m) => [`provpay|${u.prov}|${m}`, pays.get(m)])) };
+      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov), ses: sesOf(w, mine), asks: w.ops.asks?.filter((x) => mine.has(x.svc)) ?? [], adj: w.ops.adj?.filter((x) => x.prov === u.prov) ?? [] }, agg: { ...Object.fromEntries(months.map((m) => [`provpay|${u.prov}|${m}`, pays.get(m)])), [`chances|${u.prov}`]: chances(w, u.prov ?? "") } };
     }
     case "ops": {
       if (narrow(u)) {
@@ -193,7 +185,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
     case "state": {
       const mask = (n: number) => (n > 0 && n < SMALL ? 1 : n);
       const agg: Record<string, unknown> = {
-        "field|": field(w).map(hide),
+        "field|": field(w).map(hide), "goals|": goals(w), "headline|": headline(w), "places|": places(w), "agents|": agents(w), "suppliers|": suppliers(w), "single|": single(w),
         "byNb|": byNb(w).filter((b) => b.n >= SMALL || !b.n).map((b) => ({ ...b, low: mask(b.low), wait: mask(b.wait), late: mask(b.late) })),
         "supply|": supply(w).map((s) => ({ ...s, wait: mask(s.wait), asked: mask(s.asked) })),
         "trend|": trend(w), "needs|": needs(w), "change|": change(w), "usage|": usage(w), "kpis|": kpis(w), "levels|": levels(w), "breadth|": breadthOf(w), "routes|": routes(w), "stages|": stages(w), "fair|": fair(w), "ready|": ready(w), "overs|": overs(w).map((x) => ({ ...x, n: mask(x.n), came: x.n < SMALL ? 0 : x.came })), kept: keptAll(w),

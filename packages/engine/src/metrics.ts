@@ -78,6 +78,14 @@ export const field = agg("field", (w: World): NbField[] =>
     const need = old.filter((p) => util30(w, p) < w.rules.redFlag).length;
     return { id: nb.id, name: nb.name, moving: old.length - need, need, start: ps.length - old.length };
   }));
+/** תא קטן מוצג כ"פחות מ-SMALL". תא נוסף מוסתר לגמרי, כי הסכום ומספר מי שצריכים יד כבר ידועים */
+export function hide(x: NbField): NbField {
+  const keys = ["moving", "need", "start"] as const;
+  const small = keys.filter((k) => x[k]! > 0 && x[k]! < SMALL);
+  if (!small.length) return x;
+  const also = small.length > 1 ? keys.filter((k) => !small.includes(k)) : [small[0] === "moving" ? "start" as const : "moving" as const];
+  return { ...x, ...Object.fromEntries(small.map((k) => [k, 1])), ...Object.fromEntries(also.map((k) => [k, null])) };
+}
 export const trend = agg("trend", (w: World) => Array.from({ length: 12 }, (_, i) => { const d = w.day - (11 - i) * 7; return { d, u: utilOf(w, () => true, d) }; }));
 
 export interface Supply {
@@ -117,6 +125,8 @@ export interface Need {
   /** לפני ואחרי צפוי. רק כשאפשר לחשב אותו מהמספרים עצמם */
   shift?: { label: string; from: number; to: number; max: number };
 }
+/** כמה בקשות בלי מענה מספיקות להחלטה בכל מקרה */
+export const BIG_ASK = 20;
 /** מה דורש החלטה. כל כרטיס נגזר מהנתונים של אותו יום, ונעלם כשהבעיה נפתרת או כשהוחלט. */
 export const needs = agg("needs", (w: World): Need[] => {
   const out: Need[] = [];
@@ -131,7 +141,8 @@ export const needs = agg("needs", (w: World): Need[] => {
       const c = sup.find((x) => x.nb === nb.id && x.cat === t.cat)!;
       const have = w.services.filter((s) => s.nb === nb.id && s.tpl === t.key && s.status !== "closed");
       if (done(`open|${nb.id}|${t.key}`)) continue;
-      if (wt + ask < 7 || (!wt && c.ok)) continue;
+      // ביקוש גדול מגיע להחלטה גם כשהתחום כבר עומד במינימום
+      if (wt + ask < 7 || (!wt && c.ok && ask < BIG_ASK)) continue;
       const month = Math.round(4.33 * t.price * Math.min(t.cap, wt + ask));
       // קבוצה אחת נוספת: מי שלא ייכנס אליה נשאר בלי מענה. כשאחד המספרים קטן לא מציגים, כדי שלא יתגלה
       const small = (n: number) => n > 0 && n < SMALL;
@@ -139,7 +150,7 @@ export const needs = agg("needs", (w: World): Need[] => {
       out.push({
         ...(shift ? { shift } : {}),
         key: `open|${nb.id}|${t.key}`, title: wt ? `${nm(nb.id)}: ממתינים ל${t.short}` : `${nm(nb.id)}: אין ${t.short}`, size: wt * 1.6 + ask + (c.ok ? 0 : 12),
-        why: wt ? `${num(wt)} אנשים מחכים, והקבוצה הקיימת מלאה.` : `${num(ask)} ביקשו ואין בשכונה. ${CATS[t.cat].name}: ${c.n} מתוך ${FLOOR} שירותים נדרשים.`,
+        why: wt ? `${num(wt)} אנשים מחכים, והקבוצה הקיימת מלאה.` : `${num(ask)} ביקשו ואין בשכונה.${c.ok ? "" : ` ${CATS[t.cat].name}: ${c.n} מתוך ${FLOOR} שירותים נדרשים.`}`,
         facts: [["ממתינים", cell(wt)], ["ביקשו ואין", cell(ask)], ["תפוסה", have.length ? `${have.reduce((a, s) => a + s.taken, 0)}/${have.reduce((a, s) => a + capOf(s), 0)}` : "אין שירות"], ["התמדה", pctN(kept(w, t.key))]],
         yes: "לאשר קבוצה נוספת", then: `הרשות פותחת קבוצה עד ${dm(w.day + 14)}. הממתינים מקבלים הצעה, ובודקים שוב ב-${dm(w.day + 28)}.`, cost: `עד ${num(month)} ₪ בחודש, מתוך הארנקים הקיימים`, owner: "הרשות המקומית",
       });

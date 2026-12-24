@@ -1,5 +1,5 @@
 // מצב הפתיחה של מסכי העבודה: מה מחכה היום להחלטה. נרשם באותן פעולות שהמסכים עצמם שולחים.
-import { everyone, person, svcOf } from "@sal-ishi/engine/core";
+import { came, everyone, person, svcOf } from "@sal-ishi/engine/core";
 import { fund } from "@sal-ishi/engine/policy";
 import { flag, queue } from "@sal-ishi/engine/triage";
 import type { Action, Session, World } from "@sal-ishi/engine/types";
@@ -12,6 +12,34 @@ import { LEAD } from "./simulate";
 /** מפעילים שנשאר אצלם משהו פתוח מהחודש הקודם, ולכן החשבון שלהם עוד לא אושר */
 const ASK = "מנוע חשיבה";
 const DISPUTE = "קול ולב";
+
+/** כמה אנשים אצל רונית מגיעים פחות בחודש האחרון, ועוד לא עלו כפנייה */
+const DRIFT = 3;
+/** רץ לפני בניית רשומות המפגשים, כדי שהנוכחות, החיוב והרשומות יתאימו זה לזה */
+export function drift(w: World) {
+  let left = DRIFT;
+  const before = (p: World["people"][number]) => came(p, w.day - 56, w.day - 28);
+  for (const p of w.people.filter((x) => x.comp === LEAD && x.id !== STORY.sample.pid && x.goals.length && before(x) >= 6).sort((a, b) => before(b) - before(a) || a.id.localeCompare(b.id))) {
+    if (!left) return;
+    if (p.hospital !== undefined || flag(w, p)) continue;
+    const was = { att: p.enr.map((e) => e.att), led: p.led, sub: p.sub };
+    // בשבוע האחרון ממשיכים להגיע, ובשלושת השבועות שלפניו נשאר מפגש אחד מכל שלושה
+    let i = 0;
+    for (const e of p.enr) e.att = e.att.map((a): typeof a => {
+      if (a[1] !== "came" || a[0] < w.day - 28 || a[0] >= w.day - 7 || i++ % 3 === 0) return a;
+      const paid = (l: [number, number, string]) => !(l[0] === a[0] && l[2] === e.id);
+      p.led = p.led.filter(paid);
+      if (p.sub) p.sub = p.sub.filter(paid);
+      return [a[0], "cancelled"];
+    });
+    if (!flag(w, p) && came(p, w.day - 28, w.day) <= before(p) * 0.6) left--;
+    else {
+      p.enr.forEach((e, k) => (e.att = was.att[k]!));
+      p.led = was.led;
+      p.sub = was.sub;
+    }
+  }
+}
 
 export function scene(w: World): string[] {
   const today = w.day;
