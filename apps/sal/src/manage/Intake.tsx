@@ -4,6 +4,7 @@ import { full, live } from "@sal-ishi/engine/core";
 import { checkFile, COLS, sample, sampleUpdate, type Checked } from "@sal-ishi/engine/intake";
 import { spread, team, unassigned } from "@sal-ishi/engine/ops";
 import { csv } from "@sal-ishi/engine/reports";
+import { readXlsx } from "../xlsx";
 import type { World } from "@sal-ishi/engine/types";
 import { num, rel } from "@sal-ishi/engine/util";
 import { go } from "../nav";
@@ -61,6 +62,17 @@ function Upload({ w, nb: from, close }: { w: World; nb?: string; close: () => vo
   const [name, setName] = useState("");
   const ref = useRef<HTMLInputElement>(null);
   const practice = !REMOTE || net.demo;
+  const [broken, setBroken] = useState("");
+  const load = async (f: File) => {
+    setBroken("");
+    try {
+      setText(/\.xls[xm]?$/i.test(f.name) ? await readXlsx(new Uint8Array(await f.arrayBuffer())) : await f.text());
+      setName(f.name);
+    } catch (e) {
+      setText("");
+      setBroken(e instanceof Error ? e.message : "הקובץ לא נקרא");
+    }
+  };
   const res: Checked | null = useCalc((x) => (text ? checkFile(x, text) : null), [text]);
   const ok = res?.lines.filter((l) => l.ok) ?? [];
   const bad = res?.lines.filter((l) => l.errs.length && !l.same) ?? [];
@@ -74,7 +86,8 @@ function Upload({ w, nb: from, close }: { w: World; nb?: string; close: () => vo
     <Sheet title="קליטת זכאים" onClose={close} foot={res && !res.missing.length ? <><Btn v="main" big disabled={(!ok.length && !upd.length) || !nb} onClick={() => { act({ t: "import", nb, file: name, rows: ok.map((l) => l.ok!), bad: bad.length, ...(upd.length ? { upd } : {}) }); close(); }}>{ok.length && upd.length ? `לקלוט ${ok.length} ולעדכן ${upd.length}` : ok.length ? `לקלוט ${ok.length} אנשים` : upd.length ? `לעדכן ${upd.length === 1 ? "אדם אחד" : `${upd.length} אנשים`}` : "אין מה לקלוט"}</Btn>{bad.length > 0 && <Save name="לתיקון" make={() => csv([[...res.head, "מה לתקן"], ...bad.map((l) => [...l.raw, l.errs.join(". ")])])}>{bad.length} לתיקון</Save>}</> : undefined}>
       <div className="col" style={{ gap: 16 }}>
         <label className="col" style={{ gap: 6 }}><b>לאיזו שכונה</b><select value={nb} onChange={(e) => setNb(e.target.value)}>{w.nbs.map((n) => <option key={n.id} value={n.id}>{n.name}{n.setup ? ", בהקמה" : ""}</option>)}</select></label>
-        <input ref={ref} type="file" accept=".csv,.txt,.tsv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => { setText(t); setName(f.name); }); e.target.value = ""; }} />
+        <input ref={ref} type="file" accept=".xlsx,.csv,.txt,.tsv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ""; }} />
+        {broken && <p role="alert"><Tag tone="red">לא נקרא</Tag> {broken}</p>}
         {practice && <p>בנתוני תרגול קולטים רק את קובץ הדוגמה, כדי שלא יעלו לכאן אנשים אמיתיים.</p>}
         <div className="row wrap">{!practice && <Btn icon="FileUp" onClick={() => ref.current?.click()}>לבחור קובץ</Btn>}<Btn v="quiet" onClick={() => { setText(sample(nb)); setName("קובץ לדוגמה"); }}>לנסות עם קובץ לדוגמה</Btn>{w.people.some((x) => x.ext?.startsWith(`P-${nb}-`)) && <Btn v="quiet" onClick={() => { setText(sampleUpdate(nb)); setName("קובץ לדוגמה עם שינויים"); }}>קובץ לדוגמה עם שינויים</Btn>}<Save name="תבנית" make={() => csv([Object.values(COLS).map((c) => c.name)])}>תבנית ריקה</Save></div>
         {!practice && <label className="col" style={{ gap: 6 }}><span>או להדביק מאקסל, כולל שורת הכותרת</span><textarea value={text && name === "הדבקה" ? text : ""} onChange={(e) => { setText(e.target.value); setName("הדבקה"); }} /></label>}
@@ -86,6 +99,7 @@ function Upload({ w, nb: from, close }: { w: World; nb?: string; close: () => vo
             {stop > 0 && <p>{stop === 1 ? "אדם אחד עבר" : `${stop} אנשים עברו`} לרמה 4 ומעלה, ויוצאים מהתוכנית. המלווה מקבלת על כך רישום.</p>}
             {changed.length > 0 && <table className="tb"><thead><tr><th>מי</th><th>מה משתנה</th><th>היה</th><th>יהיה</th></tr></thead><tbody>{changed.slice(0, 20).flatMap((l) => (l.changes ?? []).map((c, i) => <tr key={`${l.n}-${i}`}><td>{i === 0 ? name_(l.upd!.ext) : ""}</td><td>{c.what}</td><td className="mut" dir="auto">{c.from}</td><td dir="auto"><b>{c.to}</b></td></tr>))}</tbody></table>}
             {changed.length > 20 && <p className="sm mut">מוצגים 20 הראשונים מתוך {changed.length}.</p>}
+            {res.lines.some((l) => l.zero) && <p className="sm"><Tag tone="amber">תוקן</Tag> ל-{res.lines.filter((l) => l.zero).length} מספרי טלפון נוסף 0 בהתחלה, כי אקסל מוחק אותו.</p>}
             {kept.map((l) => <p key={l.n} className="sm"><Tag tone="amber">לא מוחלף</Tag> {name_(l.ext!)}: {l.note}</p>)}
             {bad.length > 0 && <table className="tb"><thead><tr><th>שורה</th><th>מזהה</th><th>מה לתקן</th></tr></thead><tbody>{bad.slice(0, 20).map((l) => <tr key={l.n}><td className="num">{l.n}</td><td className="num">{l.raw[0]}</td><td>{l.errs.join(". ")}</td></tr>)}</tbody></table>}
           </div>

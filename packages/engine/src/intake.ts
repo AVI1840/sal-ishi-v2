@@ -55,6 +55,8 @@ export interface Line {
   ext?: string;
   /** כבר בתוכנית ושום דבר לא השתנה. לא נקלט שוב, ואין מה לתקן */
   same?: boolean;
+  /** לטלפון נוסף 0 בהתחלה, כי אקסל מוחק אותו כשהתא הוא מספר */
+  zero?: boolean;
   errs: string[];
 }
 export interface Checked {
@@ -68,6 +70,9 @@ const MOB: Record<string, Intake["mobility"]> = { הליכון: "walker", בבי
 const MOB_NAME: Record<Intake["mobility"], string> = { walk: "הולך", walker: "הליכון", home: "בבית" };
 const digits = (x: string) => x.replace(/[^\d]/g, "");
 const PHONE = /^0\d{8,9}$/;
+/** אקסל שומר טלפון נייד כמספר ומוחק את ה-0. רק בתבנית הזאת אין ספק, ואומרים שתוקן */
+const lost = (x: string) => /^5\d{8}$/.test(x);
+const phoneOf = (raw: string) => { const x = digits(raw); return lost(x) ? `0${x}` : x; };
 
 /** אדם שכבר בתוכנית: מה השתנה בקובץ מול התיק. שדה ריק בקובץ לא משנה */
 function compare(p: Person, v: (c: Col) => string) {
@@ -81,7 +86,7 @@ function compare(p: Person, v: (c: Col) => string) {
   if (lv && !(Number.isInteger(+lv) && +lv >= 1 && +lv <= 6)) errs.push(`רמה ${lv} לא תקינה`);
   else if (lv && +lv !== p.level) add("level", "רמת סיעוד", +lv, String(p.level), lv);
   if (v("lang") && v("lang") !== p.lang) add("lang", "שפה", v("lang"), p.lang, v("lang"));
-  const phone = digits(v("phone"));
+  const phone = phoneOf(v("phone"));
   if (v("phone") && !PHONE.test(phone)) errs.push("טלפון לא תקין");
   else if (phone && phone !== p.phone) {
     if (p.phoneSet === undefined) add("phone", "טלפון", phone, p.phone ?? "", phone);
@@ -130,14 +135,14 @@ export function checkFile(w: World, text: string): Checked {
     if (!Number.isInteger(age) || age < 60 || age > 115) errs.push(`גיל לא סביר: ${v("age") || "ריק"}`);
     const level = Number(v("level"));
     if (![1, 2, 3].includes(level)) errs.push(`רמה ${v("level") || "ריקה"} לא נכללת בתוכנית`);
-    const phone = digits(v("phone"));
+    const phone = phoneOf(v("phone"));
     if (!PHONE.test(phone)) errs.push("טלפון לא תקין");
     const m = D.exec(v("until"));
     const d = m ? Date.UTC(+m[3]!, +m[2]! - 1, +m[1]!) : NaN;
     if (!m || new Date(d).getUTCDate() !== +m[1]!) errs.push("תאריך תוקף לא תקין");
     else if (d < now) errs.push(`הזכאות פגה ב-${v("until")}`);
     const mob = MOB[v("mobility")] ?? "walk";
-    return { n: i + 2, raw, errs, ok: errs.length ? null : { ext, first: v("first"), last: v("last"), g: g!, age, level: level as 1 | 2 | 3, lang: v("lang") || "עברית", phone, alone: v("alone") === "כן", mobility: mob } };
+    return { n: i + 2, raw, errs, ...(lost(digits(v("phone"))) ? { zero: true } : {}), ok: errs.length ? null : { ext, first: v("first"), last: v("last"), g: g!, age, level: level as 1 | 2 | 3, lang: v("lang") || "עברית", phone, alone: v("alone") === "כן", mobility: mob } };
   });
   return { head, missing: [], lines };
 }
