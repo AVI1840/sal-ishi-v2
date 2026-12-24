@@ -1,5 +1,6 @@
 // העולם: קידום יום אחרי יום, והפעולות שמשנות אותו.
 // הכול דטרמיניסטי: אותן פעולות באותו סדר נותנות תמיד אותה תוצאה.
+import { switchOver } from "./move";
 import { BARRIERS, CATS, DEFAULT_RULES, GOALS, GOAL_IDS, T } from "./data";
 import { active, capOf, check, full, hits, lastCame, open, person, ptsOf, recorded, relief, say, svcOf, tpl, trailing } from "./core";
 import { kept } from "./match";
@@ -131,6 +132,8 @@ export function step(w: World) {
   w.day = d + 1;
   const n = w.day;
   for (const c of w.comps) if (c.away && c.away.until < n) { c.away = undefined; log(w, { role: "system", who: "מערכת", kind: "event", text: `${c.name} חזרה לעבודה` }); }
+  // שינוי בקבוצה שהגיע יומו
+  for (const s of w.services) if (s.next && !s.status && s.until! <= n) switchOver(w, s);
   sim?.morning(w, n);
   if (wd(n) < 5) {
     sim?.crew(w, n);

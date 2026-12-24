@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { capOf, priceOf, tpl } from "@sal-ishi/engine/core";
+import { capOf, full as fullName, priceOf, tpl } from "@sal-ishi/engine/core";
 import { outliers, refPrice } from "@sal-ishi/engine/policy";
 import { CATS, CAT_IDS, T, TPL } from "@sal-ishi/engine/data";
 import { DOCS, DOC_IDS, docState, groups, LOW_FILL, provOf, ready, type Fill } from "@sal-ishi/engine/ops";
 import type { DocId, Provider, World } from "@sal-ishi/engine/types";
-import { DOW, DOWS, dm, pct } from "@sal-ishi/engine/util";
+import { changePreview, moveBlock, type Move } from "@sal-ishi/engine/move";
+import { DOW, DOWS, dm, fromIso, iso, pct } from "@sal-ishi/engine/util";
 import { go } from "../nav";
 import { act, useCalc } from "../store";
 import { Btn, Empty, Icon, Sheet, Tag } from "../ui/kit";
@@ -40,7 +41,7 @@ function Groups({ w, nb }: { w: World; nb?: string }) {
       {rows.length ? (
         <div className="card xs"><table className="tb"><thead><tr><th>קבוצה</th><th className="hide-m">מתי</th><th style={{ width: "24%" }}>תפוסה</th><th className="hide-m">מחיר</th><th>ממתינים</th><th>דיווח</th><th className="hide-m">ביטולי מפעיל</th></tr></thead><tbody>
           {rows.map((g) => (
-            <tr key={g.s.id}><td><button type="button" className="lnk" onClick={() => setSel(g.s.id)}>{tpl(g.s).name}</button><div className="sm mut">{w.nbs.find((n) => n.id === g.s.nb)!.name}, {g.s.provider}{g.s.status === "paused" ? ". מוקפא" : ""}</div></td>
+            <tr key={g.s.id}><td><button type="button" className="lnk" onClick={() => setSel(g.s.id)}>{tpl(g.s).name}</button><div className="sm mut">{w.nbs.find((n) => n.id === g.s.nb)!.name}, {g.s.provider}{g.s.status === "paused" ? ". מוקפא" : ""}</div>{g.s.next && <Tag tone="amber">משתנה ב-{dm(g.s.until!)}</Tag>}{g.s.opened > w.day && <Tag tone="blue">מתחילה ב-{dm(g.s.opened)}</Tag>}</td>
               <td className="num hide-m">{g.s.days.map((d) => DOWS[d]).join(" ")} {g.s.hour}</td>
               <td>{capOf(g.s) > 900 ? <span className="mut">לפי אישור, {g.s.taken} מקבלים</span> : <div className="ub"><div className="bar"><i style={{ width: pct(Math.min(1, g.fill)), background: g.fill >= 1 ? "var(--am)" : g.fill < LOW_FILL ? "#8792A3" : undefined }} /></div><span className="num">{g.s.taken}/{capOf(g.s)}</span></div>}</td>
               <td className="num hide-m">{high.has(g.s.id) ? <Tag tone="amber">{priceOf(g.s)} ₪, חריג</Tag> : `${priceOf(g.s)} ₪`}</td><td className="num">{g.wait || ""}</td><td className="num">{g.rep < 1 ? <Tag tone="red">{pct(g.rep)}</Tag> : pct(g.rep)}</td><td className="num hide-m">{g.off > 0.1 ? <Tag tone="red">{pct(g.off)}</Tag> : pct(g.off)}</td></tr>))}
@@ -55,19 +56,52 @@ function Group({ w, g, close }: { w: World; g: Fill; close: () => void }) {
   const s = g.s;
   const t = tpl(s);
   const [sure, setSure] = useState(false);
+  const [edit, setEdit] = useState(false);
   const alt = w.services.filter((x) => x.nb === s.nb && x.id !== s.id && !x.status && !tpl(x).gated && tpl(x).cat === t.cat && x.taken < capOf(x));
   const free = alt.reduce((a, x) => a + capOf(x) - x.taken, 0);
   const ref = useCalc((x) => refPrice(x, s.tpl, x.nbs.find((n) => n.id === s.nb)?.auth), [s.id]);
+  if (edit) return <MoveForm w={w} id={s.id} back={() => setEdit(false)} close={close} />;
   return (
     <Sheet title={`${t.name}, ${w.nbs.find((n) => n.id === s.nb)!.name}`} onClose={close}>
       <div className="col" style={{ gap: 18 }}>
         <dl className="mini"><div><dt>מתי ואיפה</dt><dd style={{ fontSize: 16 }}>{s.days.map((d) => DOW[d]).join(" ו")}, {s.hour}, {s.place}</dd></div><div><dt>מפעיל</dt><dd style={{ fontSize: 16 }}>{s.provider}</dd></div><div><dt>רשומים</dt><dd className="num">{s.taken}/{capOf(s)}</dd></div><div><dt>ממתינים</dt><dd className="num">{g.wait}</dd></div><div><dt>מחיר למפגש</dt><dd className="num">{priceOf(s)} ₪<small>{ref ? `המקובל ברשות: ${ref} ₪` : "אין עדיין מספיק מפעילים להשוואה"}</small></dd></div></dl>
         <div className="row wrap"><b className="grow">מקומות בקבוצה</b><Btn aria-label="להוריד מקום" disabled={capOf(s) <= s.taken} onClick={() => act({ t: "svcset", id: s.id, cap: capOf(s) - 1 })}><Icon n="Minus" /></Btn><b className="num" style={{ fontSize: 20 }}>{capOf(s)}</b><Btn aria-label="להוסיף מקום" onClick={() => act({ t: "svcset", id: s.id, cap: capOf(s) + 1 })}><Icon n="Plus" /></Btn></div>
         {g.wait > 0 && <p className="mut">מקום שנוסף עובר למחר לראשון בתור.</p>}
+        {s.next ? <p><Tag tone="amber">משתנה ב-{dm(s.until!)}</Tag> הקבוצה החדשה כבר מופיעה ברשימה, והנרשמים יעברו אליה ביום הזה.</p> : <>
+        {!s.status && s.hour && <Btn icon="Pencil" onClick={() => setEdit(true)}>לשנות שעה, מקום, מחיר או מפעיל</Btn>}
         {sure ? (
           <div className="ask"><b>לסגור את הקבוצה?</b><p>{s.taken ? `${s.taken} אנשים יעברו למלוות שלהם כפנייה דחופה, כדי לקבל חלופה.` : "אין רשומים."} בתחום הזה יש בשכונה {free} מקומות פנויים.</p><div className="row wrap"><Btn v="bad" onClick={() => { act({ t: "svcset", id: s.id, status: "closed" }); close(); }}>לסגור ולהעביר למלוות</Btn><Btn onClick={() => setSure(false)}>להשאיר</Btn></div></div>
         ) : <div className="row wrap">{s.status === "paused" ? <Btn v="main" onClick={() => act({ t: "svcset", id: s.id, status: "open" })}>לחדש פעילות</Btn> : !s.status && <Btn onClick={() => act({ t: "svcset", id: s.id, status: "paused" })}>להקפיא זמנית</Btn>}<Btn v="bad" onClick={() => setSure(true)}>לסגור</Btn></div>}
+        </>}
         {s.status === "paused" && provOf(w, s.provider) && !ready(w, provOf(w, s.provider)!) && <p className="sm mut">אי אפשר לחדש עד שכל המסמכים של המפעיל בתוקף.</p>}
+      </div>
+    </Sheet>
+  );
+}
+/** שינוי קבוצה מתאריך. מה מותר ומי מושפע מחשב המנוע */
+function MoveForm({ w, id, back, close }: { w: World; id: string; back: () => void; close: () => void }) {
+  const s = w.services.find((x) => x.id === id)!;
+  const [from, setFrom] = useState(w.day + 7);
+  const [hour, setHour] = useState(s.hour);
+  const [place, setPlace] = useState(s.place);
+  const [price, setPrice] = useState(priceOf(s));
+  const [pv, setPv] = useState(s.provider);
+  const a: Move = { t: "svcmove", id, from, hour, place: place.trim(), provider: pv, ...(price !== priceOf(s) ? { price } : {}) };
+  const stop = !place.trim() ? "חסר מקום" : price <= 0 ? "חסר מחיר" : moveBlock(w, a);
+  const x = useCalc((y) => changePreview(y, id, hour), [id, hour]);
+  return (
+    <Sheet title={`שינוי: ${tpl(s).name}`} onClose={close} foot={<><Btn v="main" big disabled={!!stop} onClick={() => { act(a); close(); }}>לשנות מ-{dm(from)}</Btn><Btn v="quiet" onClick={back}>בלי לשנות</Btn></>}>
+      <div className="col form">
+        <label><b>מאיזה תאריך</b><input type="date" className="inp" min={iso(w.day)} value={iso(from)} onChange={(e) => e.target.value && setFrom(fromIso(e.target.value))} /></label>
+        <div className="row"><label className="grow"><b>שעה</b><input type="time" className="inp" value={hour} step={900} onChange={(e) => setHour(e.target.value)} /></label><label className="grow"><b>מחיר למפגש בשקלים</b><input type="number" className="inp" min={1} value={price} onChange={(e) => setPrice(Math.max(0, Math.round(+e.target.value)))} /></label></div>
+        <label><b>מקום</b><input type="text" value={place} onChange={(e) => setPlace(e.target.value)} /></label>
+        <label><b>מפעיל</b><select value={pv} onChange={(e) => setPv(e.target.value)}>{w.ops.prov.map((p) => <option key={p.id}>{p.name}</option>)}</select></label>
+        {stop ? <p role="status"><Tag tone="amber">עוד לא</Tag> {stop}</p> : (
+          <div role="status" className="col" style={{ gap: 6 }}>
+            <p><b>מ-{dm(from)} {x.enrolled === 1 ? "נרשם אחד יעבור" : `${x.enrolled} נרשמים יעברו`} לקבוצה המעודכנת.</b> מפגשים ותשלומים מלפני התאריך לא משתנים.</p>
+            {x.clash.length > 0 && <p><Tag tone="red">התנגשות</Tag> {x.clash.map(fullName).join(", ")}: יש פעילות אחרת באותה שעה. לתאם עם המלווה.</p>}
+          </div>
+        )}
       </div>
     </Sheet>
   );

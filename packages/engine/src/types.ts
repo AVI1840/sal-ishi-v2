@@ -57,6 +57,10 @@ export interface Service {
   stopped?: number;
   /** מפגשים שהמפעיל ביטל מראש */
   off?: number[];
+  /** שינוי מתאריך: מהיום הזה הקבוצה הוחלפה ב-next, וקודם לכן הייתה prev */
+  until?: number;
+  next?: string;
+  prev?: string;
   /** שפות שמדברים בשירות, אם שונה משפת השכונה */
   langs?: string[];
 }
@@ -123,6 +127,9 @@ export interface Enrollment {
   note?: string;
   /** שירות מוגבל בזמן: היום האחרון */
   until?: number;
+  /** שינוי בקבוצה: was הוא ההרשמה הקודמת, ו-moved מסמן את ההיסטוריה שנשארה בקבוצה הישנה */
+  was?: string;
+  moved?: boolean;
 }
 
 export interface Barrier {
@@ -566,6 +573,7 @@ export type Action =
   | { t: "provdoc"; id: string; doc: DocId; until: number | null }
   | { t: "svcadd"; nb: string; tpl: string; provider: string; days: number[]; hour: string; place: string; walk: number; cap: number; start: number; price?: number }
   | { t: "svcset"; id: string; status?: "open" | "paused" | "closed"; cap?: number }
+  | { t: "svcmove"; id: string; from: number; hour: string; place: string; provider: string; price?: number }
   | { t: "hospital"; pid: string; on: boolean }
   | { t: "nag"; key: string; who: string; text: string }
   | { t: "pay"; month: number; prov: string; sum: number }

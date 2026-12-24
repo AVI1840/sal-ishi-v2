@@ -85,7 +85,7 @@ export function flag(w: World, p: Person): Item | null {
   const seen = lc > -1e8;
   if (seen && w.day - Math.max(lc, h) >= 21) return mk("inactive", 74, Math.max(lc, h) + 21, `${Math.floor((w.day - lc) / 7)} שבועות בלי פעילות`, `פעילות אחרונה ${ago(w.day - lc)}. עלול להעיד על ירידה במצב.`, "שיחה, ואם אין מענה ביקור בית");
   if (!seen && w.day - Math.max(p.joined, h) >= 14) return mk("first", 60, p.joined + 14, `${w.day - p.joined} ימים בתוכנית ועוד אין שירות`, act.length ? "יש הרשמה, אבל עוד לא הייתה הגעה." : "עוד לא נבחר שירות.", "לבחור יחד שירות ראשון");
-  const risky = act.find((e) => e.by === "citizen" && e.start > w.day - 6 && e.start > h && !e.att.length && hits(p, svcOf(w, e.svc), e).some((b) => b !== "digital"));
+  const risky = act.find((e) => e.by === "citizen" && !e.was && e.start > w.day - 6 && e.start > h && !e.att.length && hits(p, svcOf(w, e.svc), e).some((b) => b !== "digital"));
   if (risky) return mk("risk", 56, risky.start, `${he ? "נרשם" : "נרשמה"} לבד ל${tpl(svcOf(w, risky.svc)).short}`, "יש קושי פתוח שפוגש את השירות הזה. שיחה קצרה לפני המפגש הראשון עוזרת.", "לסגור את הקושי לפני המפגש הראשון", risky.id);
   // בליווי מצומצם: ירידה בשימוש מחזירה את האדם לרשימה. שאר הבדיקות של ליווי מלא לא חלות, והמדידה חלה על כולם
   const light = p.track?.k === "light";

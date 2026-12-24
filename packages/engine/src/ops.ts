@@ -1,4 +1,6 @@
 // התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
+import { happened } from "./attendance";
+import { applyMove } from "./move";
 import { BASE, CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
 import { away, enrolled, sesKey, session } from "./attendance";
 import { agreed, covered, sign } from "./billing";
@@ -44,8 +46,9 @@ export function gaps(w: World, from = w.day - 7, to = w.day): Gap[] {
   for (const p of everyone(w)) for (const e of p.enr) if (e.status === "active" || (e.end !== undefined && e.end >= from)) (by.get(e.svc) ?? by.set(e.svc, []).get(e.svc)!).push({ p, e });
   const out: Gap[] = [];
   for (const s of w.services) {
-    if (!runs(w, s) || !s.hour) continue;
-    for (const d of sessions(s, from, to)) {
+    if (!(runs(w, s) || s.next) || !s.hour) continue;
+    // גם קבוצה שהוחלפה: מה שלא דווח לפני השינוי עדיין חסר
+    for (const d of Array.from({ length: to - from }, (_, i) => from + i).filter((x) => happened(s, x))) {
       if (w.ops.ses?.[`${s.id}|${d}`]) continue;
       const xs = (by.get(s.id) ?? []).filter((x) => enrolled(x.e, d) && !away(x.p, d));
       if (xs.length && !xs.some((x) => x.e.att.some((a) => a[0] === d && a[1] !== "cancelled"))) out.push({ key: `gap|${s.id}|${d}`, s, day: d, n: xs.filter((x) => !recorded(x.e, d)).length });
@@ -514,6 +517,8 @@ export function applyOps(w: World, a: Action, ctx: Ctx = NOW): string | null {
       w.services.push({ id: `${a.nb}-s${++w.seq}x`, tpl: a.tpl, nb: a.nb, days: a.days, hour: a.hour, walk: a.walk, place: a.place, provider: a.provider, opened: nb.setup ? nb.setup.opens : a.start, cancelP: 0.015, taken: 0, cap: a.cap, price: a.price, status: nb.setup ? "draft" : undefined });
       return `נוספה קבוצה: ${T[a.tpl]!.name}, ${nb.name}${nb.setup ? "" : `. מתחילה ${dm(a.start)}`}`;
     }
+    case "svcmove":
+      return applyMove(w, a);
     case "svcset": {
       const s = w.services.find((x) => x.id === a.id);
       if (!s) return "";

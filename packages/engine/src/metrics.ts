@@ -1,6 +1,6 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
 import { ASK, BASE, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
-import { active, came, capOf, counts, live, runs, svcOf, tpl } from "./core";
+import { active, came, capOf, counts, live, runs, svcOf, tpl, course } from "./core";
 import { cancelRate, waiting } from "./world";
 import { kept } from "./match";
 import { flag, REASON } from "./triage";
@@ -156,7 +156,10 @@ export const needs = agg("needs", (w: World): Need[] => {
 const pctN = (k: { n: number; kept: number }) => (k.n >= 10 ? pct(k.kept / k.n) : "מעט נתונים");
 export function keptNb(w: World, key: string, nb: string) {
   let n = 0, k = 0;
-  for (const p of w.people) if (p.nb === nb) for (const e of p.enr) if (tpl(svcOf(w, e.svc)).key === key && e.start <= w.day - 56 && e.att.length && e.status !== "wait") { n++; if (e.att.some((a) => a[1] === "came" && a[0] >= e.start + 49 && a[0] <= e.start + 77)) k++; }
+  for (const p of w.people) if (p.nb === nb) for (const e of p.enr) {
+    const c = course(p, e);
+    if (!e.moved && tpl(svcOf(w, e.svc)).key === key && c.start <= w.day - 56 && c.att.length && e.status !== "wait") { n++; if (c.att.some((a) => a[1] === "came" && a[0] >= c.start + 49 && a[0] <= c.start + 77)) k++; }
+  }
   return { n, kept: k };
 }
 

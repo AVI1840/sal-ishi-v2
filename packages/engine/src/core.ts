@@ -29,8 +29,16 @@ export const active = (p: Person) => p.enr.filter((e) => e.status === "active");
 export function sessions(s: Service, from: number, to: number): number[] {
   const out: number[] = [];
   if (s.status) return out;
-  for (let d = Math.max(from, s.opened); d < to; d++) if (s.days.includes(wd(d)) && !s.off?.includes(d)) out.push(d);
+  const end = Math.min(to, s.until ?? to);
+  for (let d = Math.max(from, s.opened); d < end; d++) if (s.days.includes(wd(d)) && !s.off?.includes(d)) out.push(d);
   return out;
+}
+/** ההרשמה כרצף אחד, גם אם הקבוצה השתנתה בדרך: מתי התחילה, וכל ההגעות */
+export function course(p: Person, e: Enrollment): { start: number; att: Enrollment["att"] } {
+  const old = e.was ? p.enr.find((x) => x.id === e.was) : undefined;
+  if (!old) return { start: e.start, att: e.att };
+  const past = course(p, old);
+  return { start: past.start, att: [...past.att, ...e.att] };
 }
 export const recorded = (e: Enrollment, d: number) => e.att.some((a) => a[0] === d);
 

@@ -63,6 +63,7 @@ const SAMPLES: Record<Kind, Sample> = {
   provdoc: { u: "hq", a: { t: "provdoc", id: "v1", doc: "insurance", until: DAY + 100 } },
   svcadd: { u: "coord", a: { t: "svcadd", nb: "n1", tpl: "art", provider: "מפעיל א", days: [1], hour: "10:00", place: "חדר 2", walk: 5, cap: 12, start: DAY + 7 } },
   svcset: { u: "coord", a: { t: "svcset", id: "s2", cap: 30 } },
+  svcmove: { u: "coord", a: { t: "svcmove", id: "s1", from: DAY + 7, hour: "11:00", place: "מתנ״ס", provider: "מפעיל א" } },
   hospital: { u: "comp", a: { t: "hospital", pid: "p1", on: true } },
   nag: { u: "coord", a: { t: "nag", key: "k", who: "מפעיל א", text: "תזכורת" } },
   nbadd: { u: "hq", a: { t: "nbadd", name: "שכונה ג", n: 100, opens: DAY + 60, lang: "עברית" } },

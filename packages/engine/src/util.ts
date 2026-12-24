@@ -2,6 +2,9 @@
 export let EPOCH = Date.UTC(2026, 11, 22);
 export const wd = (d: number) => (((d + 2) % 7) + 7) % 7;
 export const date = (d: number) => new Date(EPOCH + d * 864e5);
+/** יום במערכת כתאריך בשדה קלט, ובחזרה */
+export const iso = (d: number) => date(d).toISOString().slice(0, 10);
+export const fromIso = (s: string) => Math.round((Date.parse(s) - EPOCH) / 864e5);
 export const DOW = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 export const DOWS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 export const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];

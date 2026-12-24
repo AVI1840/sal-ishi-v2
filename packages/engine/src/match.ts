@@ -1,7 +1,7 @@
 // מנוע ההתאמה: חמש שכבות עם משקלות גלויים, סינון קשיח לפני הדירוג, וסיבה לכל המלצה.
 import { prefs } from "./prefs";
 import { BARRIERS, BASE, GOALS, TPL } from "./data";
-import { check, hits, runs, say, svcOf, tpl, type Block } from "./core";
+import { check, hits, runs, say, svcOf, tpl, type Block, course } from "./core";
 import type { BarrierId, Person, Service, World } from "./types";
 import { pct } from "./util";
 
@@ -46,8 +46,9 @@ export function kept(w: World, key: string, b?: BarrierId | null): Kept {
     const tplOf = new Map(w.services.map((s) => [s.id, s.tpl]));
     for (const p of w.people)
       for (const e of p.enr) {
-        if (e.status === "wait" || e.status === "proposed" || e.start > w.day - 56 || !e.att.length) continue;
-        const ok = e.att.some((a) => a[1] === "came" && a[0] >= e.start + 49 && a[0] <= e.start + 77);
+        const c = course(p, e);
+        if (e.moved || e.status === "wait" || e.status === "proposed" || c.start > w.day - 56 || !c.att.length) continue;
+        const ok = c.att.some((a) => a[1] === "came" && a[0] >= c.start + 49 && a[0] <= c.start + 77);
         const t = tplOf.get(e.svc)!;
         add(t, ok);
         for (const x of p.barriers) add(`${t}|${x.id}`, ok);

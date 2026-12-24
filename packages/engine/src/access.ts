@@ -88,7 +88,7 @@ export function may(w: World, u: User, a: Action): boolean {
         case "assign": return a.moves.length > 0 && a.moves.every(([pid]) => own(u, w.people.find((x) => x.id === pid)?.nb));
         case "away": case "back": return own(u, w.comps.find((c) => c.id === a.comp)?.nb);
         case "svcadd": return own(u, a.nb);
-        case "svcset": return own(u, nbOf(a.id)?.nb);
+        case "svcset": case "svcmove": return own(u, nbOf(a.id)?.nb);
         case "report": case "fix": return own(u, nbOf(a.svc)?.nb);
         case "fixset": { const x = w.ops.asks?.find((y) => y.id === a.id); return !!x && own(u, nbOf(x.svc)?.nb); }
         case "deliver": return own(u, p?.nb);
@@ -188,7 +188,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
 export function touches(w: World, u: User, a: Action): boolean {
   const p = "pid" in a ? w.people.find((x) => x.id === a.pid) : undefined;
   const ask = a.t === "fixset" ? w.ops.asks?.find((x) => x.id === a.id) : undefined;
-  const sid = "svc" in a ? a.svc : a.t === "svcset" ? a.id : ask?.svc;
+  const sid = "svc" in a ? a.svc : a.t === "svcset" || a.t === "svcmove" ? a.id : ask?.svc;
   const s = sid ? w.services.find((x) => x.id === sid) : undefined;
   const k = a.t === "caseset" ? w.ops.cases?.find((x) => x.id === a.id) : undefined;
   const nb = k?.nb ?? p?.nb ?? s?.nb ?? ("nb" in a ? a.nb : undefined);

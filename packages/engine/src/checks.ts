@@ -4,8 +4,9 @@ import { BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
 import type { User } from "./access";
 import { countBlock, happened, sameCount, session, guestBlock } from "./attendance";
 import { handled } from "./billing";
+import { moveBlock } from "./move";
 import { payBlock, payments } from "./ops";
-import { monthEnd, monthStart } from "./util";
+import { dm, monthEnd, monthStart } from "./util";
 import { check, recorded, sessions } from "./core";
 import { CASE_IDS, CLOSES, NOPE, OVERS } from "./fit";
 import { DOC_IDS, gates, provOf, ready } from "./ops";
@@ -94,6 +95,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   provdoc: shape({ id, doc: oneOf(DOC_IDS), until: nullable(day) }),
   svcadd: shape({ nb: id, tpl: id, provider: str(80, 1), days: arr(int(0, 6), 7), hour: str(5), place: str(120), walk: int(0, 120), cap: int(1, 500), start: day }, { price: num(0, 2000) }),
   svcset: shape({ id }, { status: oneOf(["open", "paused", "closed"]), cap: int(1, 500) }),
+  svcmove: shape({ id, from: day, hour: str(5), place: str(120, 1), provider: str(80, 1) }, { price: num(0, 2000) }),
   hospital: shape({ pid: id, on: bool }),
   nag: shape({ key: str(120, 1), who: str(80, 1), text: str(300, 1) }),
   pay: shape({ month: day, prov: str(80, 1), sum: num(0, 1e9) }),
@@ -313,9 +315,11 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     if (new Set(a.days).size !== a.days.length) return "אותו יום נבחר פעמיים";
     return !n.setup && a.start < w.day ? "אי אפשר לפתוח קבוצה בתאריך שעבר" : null;
   },
+  svcmove: (w, a) => moveBlock(w, a),
   svcset: (w, a) => {
     const s = svc(w, a.id);
     if (!s) return GONE;
+    if (s.next && a.status) return "כבר קבוע שינוי לקבוצה הזאת";
     if ((a.status === undefined) === (a.cap === undefined)) return "צריך לבחור שינוי אחד";
     if (a.cap !== undefined) return a.cap >= s.taken ? null : `יש ${s.taken} רשומים. אי אפשר לרדת מתחת לזה`;
     if (a.status === "open") {
@@ -356,6 +360,7 @@ export function said(a: Action): string {
     case "fixask": return "הבקשה נשלחה לרכזת";
     case "fixset": return a.ok ? "התיקון אושר" : "הבקשה נדחתה";
     case "guest": return "האורח שויך, וההגעה נרשמה";
+    case "svcmove": return `השינוי נקבע מ-${dm(a.from)}. לנרשמים נרשם עדכון בתיק`;
     case "approve": return "אושר לתשלום";
     case "transfer": return a.ok ? "נרשם שהתשלום בוצע" : "נרשם שהתשלום חזר";
     default: return "נשמר";

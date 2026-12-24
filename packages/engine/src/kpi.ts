@@ -1,6 +1,6 @@
 // מדדי ההפעלה של התוכנית, מחושבים מהפעולות עצמן. לכל מדד: יעד, סף, ואם הוכרע או עוד פתוח.
 import { FIRST_DAYS, FLOOR, CATS, SMALL } from "./data";
-import { came, counts, everyone, live, svcOf, tpl } from "./core";
+import { came, counts, everyone, live, svcOf, tpl, course } from "./core";
 import { agg, byNb, change } from "./metrics";
 import { routeRows, stageRows } from "./care";
 import { breadth, rag } from "./policy";
@@ -53,7 +53,7 @@ export const kpis = agg("kpis", (w: World): Kpi[] => {
   const enough = types.filter((t) => t.n >= FLOOR).length;
   const cats = b.flatMap((x) => x.cats);
   let rec = 0, did = 0;
-  for (const p of ps) for (const e of p.enr) if (e.by === "companion" && e.start <= w.day - 14 && e.status !== "wait" && tpl(svcOf(w, e.svc)).kind !== "product") { rec++; if (e.att.some((a) => a[1] === "came")) did++; }
+  for (const p of ps) for (const e of p.enr) if (!e.moved && e.by === "companion" && course(p, e).start <= w.day - 14 && e.status !== "wait" && tpl(svcOf(w, e.svc)).kind !== "product") { rec++; if (course(p, e).att.some((a) => a[1] === "came")) did++; }
   for (const p of ps) rec += Object.values(p.dismissed).filter((x) => x.startsWith("אמר")).length;
   const gone = (w.ops.left ?? []).filter((x) => x.day >= w.day - 365).length;
   const staff = w.comps.length + gone;

@@ -9,7 +9,7 @@ export const sesKey = (svc: string, day: number) => `${svc}|${day}`;
 
 /** המפגש היה בלוח ולא בוטל. קבוצה שהוקפאה או נסגרה: רק ימים שלפני כן */
 export const happened = (s: Service, d: number) =>
-  !!s.hour && s.status !== "draft" && d >= s.opened && s.days.includes(wd(d)) && !s.off?.includes(d) && (!s.status || (s.stopped !== undefined && d < s.stopped));
+  !!s.hour && s.status !== "draft" && d >= s.opened && d < (s.until ?? Infinity) && s.days.includes(wd(d)) && !s.off?.includes(d) && (!s.status || (s.stopped !== undefined && d < s.stopped));
 
 /** האדם היה רשום לקבוצה באותו יום, גם אם עזב אחר כך */
 export const enrolled = (e: Enrollment, d: number) =>
