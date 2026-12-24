@@ -1,3 +1,5 @@
+import { languages } from "@sal-ishi/engine/languages";
+import { net } from "../link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { active, came, extraOf, full, nextOf, open, person, perMonth, ptsOf, recorded, sessions, svcOf, tpl, trailing, wallet } from "@sal-ishi/engine/core";
 import { BARRIERS, BARRIER_IDS, GOALS, GOAL_IDS } from "@sal-ishi/engine/data";
@@ -31,6 +33,8 @@ export function Citizen({ pid }: { pid: string }) {
     </Lang.Provider>
   );
 }
+/** השפות שמותר להציג. בגרסת הקישור כולן, כטיוטה */
+const shown = () => net.langs ?? languages(true);
 function Home({ w, p, lang, setLang }: P & { lang: LangId; setLang: (l: LangId) => void }) {
   const x = useT();
   const [tab, setTab] = useState<Tab>("today");
@@ -52,7 +56,7 @@ function Home({ w, p, lang, setLang }: P & { lang: LangId; setLang: (l: LangId) 
     <div className="cz" style={{ "--z": z } as React.CSSProperties} dir={L.dir} lang={L.code}>
       <div className="scroll" ref={top} tabIndex={0} role="region" aria-label={x("הסל האישי של {n}", { n: p.first })}>
         <div className="in">
-          {lang !== "he" && <p className="draft">{x("תרגום בטיוטה. עוד לא נבדק בידי מתרגם.")}</p>}
+          {shown().some((k) => k.id === lang && k.draft) && <p className="draft">{x("תרגום בטיוטה. עוד לא נבדק בידי מתרגם.")}</p>}
           {ok && (
             <div className="done" role="status">
               <div className="row" style={{ alignItems: "flex-start" }}><Icon n="CircleCheck" s={24} /><b className="grow">{ok}</b></div>
@@ -384,7 +388,7 @@ function Me({ w, p, z, setZ, lang, setLang, done }: P & { z: number; setZ: (n: n
     <>
       <h1>{lang === "he" ? full(p) : x(p.first)}</h1>
       <Seg label={x("גודל האותיות")} v={String(z)} xs={[["1", x("רגיל")], ["1.15", x("גדול")], ["1.3", x("גדול מאוד")]]} set={(v) => setZ(+v)} />
-      <Seg label={x("שפה")} v={lang} xs={(Object.keys(LANGS) as LangId[]).map((k) => [k, LANGS[k].name])} set={setLang} />
+      {shown().length > 1 && <Seg label={x("שפה")} v={lang} xs={shown().map((k) => [k.id, LANGS[k.id].name])} set={(v) => setLang(v as LangId)} />}
       <section className="col">
         <div className="row sp"><h2>{x("מה חשוב לך")}</h2>{!ed && <Btn v="quiet" onClick={() => setEd(true)} aria-label={x("לשנות מה חשוב ומה מקשה")}>{x("לשנות")}</Btn>}</div>
         {!ed ? (

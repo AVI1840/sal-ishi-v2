@@ -1,5 +1,6 @@
 // לאן נשמרות הפעולות. שלושה מקומות, ממשק אחד: הדפדפן הזה, יומן משותף בין מכשירים, או השרת.
 import type { User } from "@sal-ishi/engine/access";
+import type { languages } from "@sal-ishi/engine/languages";
 import { describeAction, preview, remap, shiftId } from "@sal-ishi/engine/offline";
 import type { Action, World } from "@sal-ishi/engine/types";
 import { today } from "@sal-ishi/engine/util";
@@ -29,8 +30,10 @@ export interface Server {
   undo: (() => void) | null;
   /** הרשויות שהמשתמש רשאי לעבור ביניהן, והרשות הפתוחה. ריק כשהמערכת לא מחולקת */
   auths: { all: string[]; cur: string };
+  /** השפות שהשרת מתיר להציג. null: גרסת הקישור, שבה הכול מוצג כטיוטה */
+  langs: ReturnType<typeof languages> | null;
 }
-export const net: Server = { me: null, world: null, demo: false, note: "", waiting: 0, offline: false, lost: [], error: "", done: "", said: 0, undo: null, auths: { all: [], cur: "" } };
+export const net: Server = { me: null, world: null, demo: false, note: "", waiting: 0, offline: false, lost: [], error: "", done: "", said: 0, undo: null, auths: { all: [], cur: "" }, langs: null };
 
 /** מלוות ומפעילים עובדים בשטח, ולכן רק להם נשמרת תמונה במכשיר */
 const FIELD = new Set(["companion", "provider"]);
@@ -77,6 +80,12 @@ export const ways = () => fetch("/api/login-ways").then((r) => json<{ dev: boole
 export interface Row { id: string; name: string; role: string; scope: Record<string, unknown>; active: boolean }
 export const listUsers = () => fetch("/api/users").then((r) => json<Row[]>(r));
 export const saveUser = (x: Row) => fetch("/api/users", { method: "POST", body: JSON.stringify(x) }).then((r) => json<object>(r));
+
+export const saveUsers = (rows: Row[]) => fetch("/api/users/batch", { method: "POST", body: JSON.stringify({ rows }) }).then((r) => json<{ saved: number }>(r));
+export const invite = (pid: string, off: boolean) => call("/api/invite", { method: "POST", body: JSON.stringify({ pid, off }) }).then((r) => json<{ path?: string }>(r));
+const atAuth = (path: string, auth: string) => (auth ? `${path}?a=${encodeURIComponent(auth)}` : path);
+export const linkSend = (token: string, auth: string) => call(atAuth("/api/link/code", auth), { method: "POST", body: JSON.stringify({ token }) }).then((r) => json<{ hint: string }>(r));
+export const linkEnter = (token: string, code: string, auth: string) => call(atAuth("/api/link/enter", auth), { method: "POST", body: JSON.stringify({ token, code }) }).then((r) => json<Me>(r));
 
 /** התשובה לפעולה: מה בוצע, או מה לא עבר. say ריק: אין מה לומר */
 export function answer(ok: boolean, say: string) {
@@ -164,7 +173,8 @@ async function drain(changed: () => void) {
 interface Cache { at: number; me: Me; world: World; demo: boolean }
 export async function pull(changed: () => void) {
   try {
-    const x = await json<{ world: World; demo: boolean }>(await call("/api/world"));
+    const x = await json<{ world: World; demo: boolean; langs?: Server["langs"] }>(await call("/api/world"));
+    net.langs = x.langs ?? null;
     base = x.world;
     net.demo = x.demo;
     net.offline = false;

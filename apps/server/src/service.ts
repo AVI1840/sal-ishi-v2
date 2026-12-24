@@ -207,27 +207,37 @@ export class Service {
     const xs = (await this.db.query("select id, name, role, scope, active from public.users order by active desc, role, name")).rows as { scope: { auth?: string | string[] } }[];
     return u.auth ? xs.filter((x) => this.here(x.scope.auth)) : xs;
   }
-  async setUser(u: User, x: { id: string; name: string; role: string; scope: Record<string, unknown>; active: boolean }) {
-    if (!u.admin || x.id === u.id) throw new Denied("users");
-    if (!x.id?.trim() || !x.name?.trim() || !["citizen", "companion", "provider", "ops", "state"].includes(x.role) || typeof x.scope !== "object" || !x.scope) throw new SyntaxError("user");
+  async setUser(u: User, x: UserRow) {
+    await this.setUsers(u, [x]);
+  }
+  /** כמה משתמשים יחד, בעסקה אחת: או שכולם נשמרים, או שאף אחד */
+  async setUsers(u: User, xs: UserRow[]): Promise<number> {
+    if (!u.admin) throw new Denied("users");
+    if (!Array.isArray(xs) || !xs.length || xs.length > MAX_USERS) throw new SyntaxError("user");
+    const c = await this.db.connect();
+    try {
+      await c.query("begin");
+      for (const x of xs) await this.put(c, u, x);
+      await c.query("commit");
+    } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    return xs.length;
+  }
+  private async put(c: pg.PoolClient, u: User, x: UserRow) {
+    if (x.id?.trim?.() === u.id) throw new Denied("users");
+    if (typeof x.id !== "string" || typeof x.name !== "string" || !x.id.trim() || !x.name.trim() || !["citizen", "companion", "provider", "ops", "state"].includes(x.role) || typeof x.scope !== "object" || !x.scope) throw new SyntaxError("user");
     const scope = Object.fromEntries(Object.entries(x.scope).filter(([k]) => SCOPE.includes(k)));
     if ((x.role === "companion" && !scope.comp) || (x.role === "provider" && !scope.prov) || (x.role === "citizen" && !scope.pid)) throw new SyntaxError("scope");
     const part = this.opt.part?.auth;
     if (part) {
       // מנהל של רשות אחת לא נותן הרשאה ארצית, ולא נוגע במשתמש של רשות אחרת
       if (u.auth) {
-        const old = (await this.db.query("select scope from public.users where id = $1", [x.id.trim()])).rows[0];
+        const old = (await c.query("select scope from public.users where id = $1", [x.id.trim()])).rows[0];
         if (old && !this.only(old.scope.auth)) throw new Denied("users");
         scope.auth = part;
       } else if (!scope.auth && !wide({ role: x.role as User["role"], ...scope })) scope.auth = part;
     }
-    const c = await this.db.connect();
-    try {
-      await c.query("begin");
-      await c.query("insert into public.users (id, name, role, scope, active) values ($1,$2,$3,$4,$5) on conflict (id) do update set name = $2, role = $3, scope = $4, active = $5", [x.id.trim(), x.name.trim(), x.role, JSON.stringify(scope), !!x.active]);
-      await c.query("insert into public.user_log (actor, target, change) values ($1,$2,$3)", [u.id, x.id.trim(), JSON.stringify({ role: x.role, scope, active: !!x.active })]);
-      await c.query("commit");
-    } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    await c.query("insert into public.users (id, name, role, scope, active) values ($1,$2,$3,$4,$5) on conflict (id) do update set name = $2, role = $3, scope = $4, active = $5", [x.id.trim(), x.name.trim(), x.role, JSON.stringify(scope), !!x.active]);
+    await c.query("insert into public.user_log (actor, target, change) values ($1,$2,$3)", [u.id, x.id.trim(), JSON.stringify({ role: x.role, scope, active: !!x.active })]);
   }
   /** שעון ייצור: כל יום שעבר נרשם כאירוע אחד */
   async clock(now = new Date()) {
@@ -270,6 +280,8 @@ export class Service {
     await this.load("events");
   }
 }
+const MAX_USERS = 2000;
+interface UserRow { id: string; name: string; role: string; scope: Record<string, unknown>; active: boolean }
 const SCOPE = ["auth", "comp", "prov", "pid", "nbs", "hq", "research", "fin", "prof", "admin"];
 const POLICY_ID = "00000000-0000-4000-8000-000000000001";
 /** מזהה קבוע ליום, כדי ששני עותקים של השרת לא יקדמו את השעון פעמיים */

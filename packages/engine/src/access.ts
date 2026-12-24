@@ -108,6 +108,13 @@ export function may(w: World, u: User, a: Action): boolean {
 }
 
 const sesOf = (w: World, ids: Set<string>) => Object.fromEntries(Object.entries(w.ops.ses ?? {}).filter(([, r]) => ids.has(r.svc)));
+/** מי רשאי לתת לאדם קישור אישי: המלווה שלו, או מי שמנהל את השכונה שלו */
+export function mayInvite(w: World, u: User, pid: string): boolean {
+  const p = w.people.find((x) => x.id === pid);
+  if (!p) return false;
+  if (u.role === "companion") return !!u.comp && compNow(w, p) === u.comp;
+  return u.role === "ops" && !narrow(u) && own(u, p.nb);
+}
 /** להצגה בלבד: האם להציע למשתמש לרשום נוכחות בקבוצה. הפעולה עצמה עוברת ב-step, ושם נבדקת */
 export const canRecord = (w: World, u: User, svc: string) => may(w, u, { t: "report", svc, day: w.day, n: 0, came: [], guests: 0 });
 const bare = (w: World): World => ({ ...w, people: [], past: [], log: [], decisions: [], asked: {}, last: null, ops: { prov: [], pay: {}, batches: [], nag: {} } });
@@ -163,8 +170,8 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
         const ask = new Set(req.filter((r) => r.st === "open").map((r) => r.pid));
         const people = u.fin ? w.people.map((p) => slim(p, ask.has(p.id))) : w.people.filter((p) => ask.has(p.id)).map((p) => ({ ...slim(p, true), enr: [], led: [], sub: undefined }));
         return {
-          ...base, nbs: u.fin || u.prof ? live(w) : [], services: u.fin || u.prof ? w.services : [], people, past: u.fin ? (w.past ?? []).map((p) => slim(p)) : [],
-          ops: { ...base.ops, prov: u.fin ? w.ops.prov : [], pay: u.fin ? w.ops.pay : {}, req, sug: u.prof ? w.ops.sug : [], ...(u.fin ? { ses: w.ops.ses ?? {}, asks: w.ops.asks ?? [], adj: w.ops.adj ?? [], ver: w.ops.ver ?? {} } : {}) },
+          ...base, nbs: u.admin ? w.nbs : u.fin || u.prof ? live(w) : [], services: u.fin || u.prof ? w.services : [], people, past: u.fin ? (w.past ?? []).map((p) => slim(p)) : [],
+          ops: { ...base.ops, prov: u.fin ? w.ops.prov : u.admin ? w.ops.prov.map((p) => ({ id: p.id, name: p.name, docs: {} })) : [], pay: u.fin ? w.ops.pay : {}, req, sug: u.prof ? w.ops.sug : [], ...(u.fin ? { ses: w.ops.ses ?? {}, asks: w.ops.asks ?? [], adj: w.ops.adj ?? [], ver: w.ops.ver ?? {} } : {}) },
         };
       }
       const nbs = w.nbs.filter((n) => own(u, n.id));

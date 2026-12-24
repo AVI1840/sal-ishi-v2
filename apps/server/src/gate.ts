@@ -59,6 +59,8 @@ export function gate(o: GateOptions) {
       }
       if (!path.startsWith("/api/")) return files(o.web, path, r, q);
       const u = await who(q);
+      // כניסה בקישור אישי: הרשות כתובה בקישור, כי עוד אין משתמש
+      if (!u && path.startsWith("/api/link/")) return pass(o.parts.find((p) => p.auth === new URL(q.url ?? "/", "http://x").searchParams.get("a"))?.url ?? o.nation, q, r);
       if (!u) return pass(o.nation, q, r);
       const can = authsOf(u, all);
       const cur = picked(q, can);

@@ -13,6 +13,7 @@ import { Provider } from "./provider/Provider";
 import { Manage } from "./manage/Manage";
 import { HELP } from "./help";
 import { Btn, Icon, Mark, Sheet } from "./ui/kit";
+import { Personal } from "./ui/Personal";
 
 /** בלי שרת נטענים נתוני התרגול. בבנייה שמחוברת לשרת (VITE_API=1) הקוד הזה לא נכלל בכלל */
 const loadPractice = import.meta.env.VITE_API === "1" ? null : () => import("./practice");
@@ -34,7 +35,13 @@ export function App() {
     });
   }, []);
   if (!ready) return <main className="gate"><p role="status">נכנסים...</p></main>;
-  if (!net.me || !net.world) return <Login local={local} />;
+  if (!net.me || !net.world) {
+    // קישור אישי: קיים רק מול השרת
+    const q = local ? null : new URLSearchParams(location.search);
+    const token = q?.get("p");
+    if (token) return <Personal token={token} auth={q!.get("a") ?? ""} done={() => { history.replaceState(null, "", location.pathname); void enter(null, emit); }} />;
+    return <Login local={local} />;
+  }
   return <Work w={w} local={local} role={role ?? ""} view={rest.join("-")} />;
 }
 
