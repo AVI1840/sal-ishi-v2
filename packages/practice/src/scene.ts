@@ -20,8 +20,11 @@ export function scene(w: World): string[] {
     apply(w, a, { by, engine: ENGINE });
     w.day = today;
   };
-  // לאזרח לדוגמה כבר הוצעו מוצרים לבית, והוא אמר לא
-  for (const key of ["aids", "bars", "watch"]) person(w, STORY.sample.pid).dismissed[key] = "no";
+  // ההכרעה על משקלי ההתאמה נרשמת כגרסת כללים. ברירת המחדל של המנוע לא משתנה
+  run({ t: "rules", rules: { weights: { ...w.rules.weights, motivation: 30, prevention: 25 } }, label: "מה שחשוב לאדם 30%, מניעת הידרדרות 25%" }, "state");
+
+  // לאזרח לדוגמה כבר הוצעו שני מוצרים לבית, והוא אמר לא. השאר פתוחים לבחירה
+  for (const key of ["aids", "bars"]) person(w, STORY.sample.pid).dismissed[key] = "no";
 
   // החודש הקודם: בקשות תיקון והגעה אחת במחלוקת. דיווח חסר כבר קיים
   const from = monthStart(monthStart(today) - 1);

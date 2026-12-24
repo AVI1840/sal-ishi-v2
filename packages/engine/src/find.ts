@@ -107,7 +107,9 @@ function filtered(w: World, p: Person, all: Match[], f: Filter): Match[] {
     const test = [...words.values()].some((ws) => starts(t, ws)) ? starts : typo;
     xs = xs.filter((m) => test(t, words.get(m.s.tpl)!));
   }
-  return startable(w, p, xs.filter((m, i) => xs.findIndex((v) => v.s.tpl === m.s.tpl) === i));
+  // כשיש כמה קבוצות מאותו סוג נשארת זו שאפשר להתחיל בה, ולא בהכרח זו שהציון שלה הגבוה
+  const sorted = startable(w, p, xs);
+  return sorted.filter((m, i) => sorted.findIndex((v) => v.s.tpl === m.s.tpl) === i);
 }
 
 /** חיפוש וסינון, בלי כפילות של סוג. כשאין תוצאה מוחזרת הצעה קרובה */

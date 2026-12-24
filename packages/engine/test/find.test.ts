@@ -118,6 +118,30 @@ describe("השבוע שלי", () => {
   });
 });
 
+describe("קודם מה שאפשר להצטרף אליו", () => {
+  const order = { join: 0, swap: 1, order: 2, wait: 3, no: 4 };
+  const pz = () => w.people.filter((q) => q.nb === "pz" && q.goals.length).slice(0, 60);
+  it("בכל שורה של תחום קבוצה מלאה באה אחרי מה שאפשר להצטרף אליו עכשיו", () => {
+    for (const q of pz())
+      for (const r of market(w, q).rows) {
+        const xs = r.list.map((m) => order[action(w, q, m)]);
+        expect(xs, `${q.id} ${r.cat}`).toEqual([...xs].sort());
+      }
+  });
+  it("כשיש כמה קבוצות מאותו סוג מוצגת זו שאפשר להתחיל בה", () => {
+    let many = 0;
+    for (const q of pz()) {
+      const all = ranked(w, q);
+      for (const m of search(w, q)) {
+        const same = all.filter((x) => x.s.tpl === m.s.tpl);
+        if (same.length > 1) many++;
+        expect(order[action(w, q, m)], `${q.id} ${m.s.tpl}`).toBe(Math.min(...same.map((x) => order[action(w, q, x)])));
+      }
+    }
+    expect(many).toBeGreaterThan(0);
+  });
+});
+
 describe("למה זה מתאים", () => {
   it("לא צריך לצאת מהבית: רק כשבאמת לא יוצאים", () => {
     const of = (key: string) => match(w, p, w.services.find((s) => s.nb === "pz" && s.tpl === key)!);
