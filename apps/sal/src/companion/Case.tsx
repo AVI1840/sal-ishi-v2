@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { active, came, full, hits, nextOf, open, perMonth, person, ptsOf, say, svcOf, tpl, trailing, wallet } from "@sal-ishi/engine/core";
-import { BARRIERS, BARRIER_IDS, ASK, GOALS, GOAL_IDS, SAT, T, WALLET } from "@sal-ishi/engine/data";
+import { active, came, full, hits, nextOf, open, perMonth, person, ptsOf, say, svcOf, tpl, trailing, util30, wallet } from "@sal-ishi/engine/core";
+import { BARRIERS, BARRIER_IDS, ASK, CATS, GOALS, GOAL_IDS, SAT, T, WALLET } from "@sal-ishi/engine/data";
+import { ideas, lately, profile, shift, type Idea, type ServiceState } from "@sal-ishi/engine/insight";
 import { detect } from "@sal-ishi/engine/core";
 import { helpers, options } from "@sal-ishi/engine/fixes";
 import { CASE, CASE_IDS, NOPE, others, OVER, OVERS, swaps } from "@sal-ishi/engine/fit";
@@ -9,14 +10,14 @@ import { missingIn, recommend, type Match } from "@sal-ishi/engine/match";
 import { when } from "@sal-ishi/engine/world";
 import { flag, nextMeasure, REASON, type Item } from "@sal-ishi/engine/triage";
 import type { BarrierId, CaseId, Enrollment, GoalId, Fix, OverId, Person, World } from "@sal-ishi/engine/types";
-import { ago, dm, DOW, MONTHS, date, monthStart, rel, wd } from "@sal-ishi/engine/util";
+import { ago, dm, DOW, MONTHS, date, monthStart, pct, rel, wd } from "@sal-ishi/engine/util";
 import { Dial } from "../ui/Dial";
 import { Invite } from "../ui/Invite";
 import { REMOTE } from "../link";
 import { act, useCalc } from "../store";
 import { myComp } from "../me";
 import { go } from "../nav";
-import { Avatar, Btn, CatTag, Icon, Meter, Sheet, Tag } from "../ui/kit";
+import { Avatar, Btn, CatTag, Icon, imgOf, Meter, Sheet, Tag } from "../ui/kit";
 import { CareSheet, Journey, Time } from "./Journey";
 import { CARE, careNow, STAGE, stageOf, suggestStage } from "@sal-ishi/engine/care";
 import { Track } from "./Track";
@@ -24,9 +25,9 @@ import { Track } from "./Track";
 const LEVEL = { 1: "רמה 1", 2: "רמה 2", 3: "רמה 3" };
 const KIND: Record<string, string> = { came: "הגעה", missed: "אי הגעה", cancelled: "ביטול מראש", provider: "ביטול של המפעיל" };
 
-export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Item; back: () => void }) {
+export function Case({ w, pid, next, back, sub }: { w: World; pid: string; next?: Item; back: () => void; /** בתוך מסך היום: לכותרת הדף כבר יש h1 */ sub?: boolean }) {
   const p = person(w, pid);
-  const [call, setCall] = useState(false);
+  const [call, setCall] = useState<{ idea?: Idea } | null>(null);
   const [fin, setFin] = useState<string | null>(null);
   const [rep, setRep] = useState(false);
   // בטלפון הרשימה נעלמת כשהתיק נפתח, ולכן המיקוד עובר לתיק במקום ללכת לאיבוד
@@ -36,43 +37,149 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
   }, [pid, w.day]);
   const it = useCalc((x) => flag(x, person(x, pid)), [pid]);
   const talked = p.handled === w.day;
+  const Name = sub ? "h2" : "h1";
+  const st = stageOf(p)?.n;
+  const answer = (idea?: Idea) => { setFin(null); setCall({ idea }); document.querySelector(".case")?.scrollIntoView({ block: "start" }); };
   return (
     <div className="page">
-      <div className="hd">
-        <button type="button" className="x" onClick={back} aria-label="חזרה לרשימה"><Icon n="ArrowRight" /></button>
-        <Avatar p={p} s={54} />
-        <div className="grow">
-          <h1>{full(p)}</h1>
-          <p className="mut">גיל {p.age}, {LEVEL[p.level]}{p.alone ? `, ${say(p, "גר", "גרה")} לבד` : ""}{p.mobility === "walker" ? ", הליכון" : p.mobility === "home" ? ", בבית" : ""}. {p.lang}. {p.channel === "app" ? "באפליקציה" : "בטלפון בלבד"}. בתוכנית {ago(w.day - p.joined).replace("לפני ", "")}.</p>
+      <section className="card pad who-card">
+        <div className="hd">
+          <button type="button" className="x" onClick={back} aria-label="חזרה לרשימה"><Icon n="ArrowRight" /></button>
+          <Avatar p={p} s={54} />
+          <div className="grow">
+            <Name className="pn">{full(p)}</Name>
+            <p className="mut">גיל {p.age}, {LEVEL[p.level]}{p.alone ? `, ${say(p, "גר", "גרה")} לבד` : ""}{p.mobility === "walker" ? ", הליכון" : p.mobility === "home" ? ", בבית" : ""}. {p.lang}. {p.channel === "app" ? "באפליקציה" : "בטלפון בלבד"}. בתוכנית {ago(w.day - p.joined).replace("לפני ", "")}. שיחה אחרונה {ago(w.day - p.lastContact)}.</p>
+          </div>
+          {p.goals.length > 0 && (p.hospital === undefined ? <Btn v="quiet" icon="TriangleAlert" onClick={() => setRep(true)}>לדווח</Btn> : <Btn onClick={() => act({ t: "hospital", pid: p.id, on: false })}>{say(p, "חזר הביתה", "חזרה הביתה")}</Btn>)}
         </div>
-        {p.goals.length > 0 && (p.hospital === undefined ? <Btn v="quiet" icon="TriangleAlert" onClick={() => setRep(true)}>לדווח</Btn> : <Btn onClick={() => act({ t: "hospital", pid: p.id, on: false })}>{say(p, "חזר הביתה", "חזרה הביתה")}</Btn>)}
-      </div>
-      {(p.phone || p.contact?.phone) && <div className="row wrap"><Dial phone={p.phone} />{p.contact?.phone && <Dial phone={p.contact.phone} who={p.contact.name || "איש הקשר"} />}{REMOTE && p.phone && <Invite p={p} />}</div>}
+        {p.goals.length > 0 && <ol className="steps4" aria-label={st ? `שלב ${st} מתוך 4: ${STAGE[st].name}` : "עוד לא אושר שלב"}>{([1, 2, 3, 4] as const).map((n) => <li key={n} className={n === st ? "on" : st && n < st ? "was" : ""} aria-current={n === st ? "step" : undefined}>{STAGE[n].name}</li>)}</ol>}
+        {(p.phone || p.contact?.phone) && <div className="row wrap"><Dial phone={p.phone} />{p.contact?.phone && <Dial phone={p.contact.phone} who={p.contact.name || "איש הקשר"} />}{REMOTE && p.phone && <Invite p={p} />}</div>}
+        {p.goals.length > 0 && !call && !fin && !talked && (
+          <div className="row wrap">
+            <Btn v="main" big icon="PhoneCall" onClick={() => answer()}>{say(p, "ענה", "ענתה")}, לתעד שיחה</Btn>
+            <Btn big icon="PhoneMissed" onClick={() => act({ t: "noanswer", pid: p.id })}>{say(p, "לא ענה", "לא ענתה")}</Btn>
+            <Book w={w} p={p} big />
+          </div>
+        )}
+        {p.tries > 0 && p.goals.length > 0 && <p className="sm">{p.tries === 1 ? "ניסיון אחד" : `${p.tries} ניסיונות`} בלי מענה. {p.tries >= 3 ? "הצעד הבא הוא ביקור בית." : ""}</p>}
+      </section>
       {rep && <Report p={p} close={() => setRep(false)} />}
       {!p.goals.length ? <Welcome w={w} p={p} it={it} /> : <>
-      {fin || (talked && !call) ? (
+      {(fin || talked) && !call && (
         <section className="done" role="status">
           <h2 className="row"><Icon n="CircleCheck" s={24} />{fin ?? "הקשר של היום נרשם"}</h2>
           <p>{p.enr.some((e) => e.status === "proposed") ? `ההצעה מחכה ל${p.first} באפליקציה. אם אין תשובה תוך יומיים, הפנייה חוזרת אלייך.` : "אם יופיע סימן חדש, הפנייה תיפתח שוב לבד."}</p>
           <div className="col" style={{ gap: 6 }}><b>כמה זמן זה לקח?</b><Time w={w} p={p} /></div>
           <div className="row wrap">
             {next && <Btn v="main" onClick={() => go(`companion-today_${next.p.id}`)}>לפנייה הבאה: {full(next.p)}</Btn>}
-            <Btn onClick={() => { setFin(null); setCall(true); }}>לתעד שיחה נוספת</Btn>
+            <Btn onClick={() => answer()}>לתעד שיחה נוספת</Btn>
           </div>
         </section>
-      ) : call ? null : (
-        <Brief w={w} p={p} it={it} answered={() => setCall(true)} />
       )}
-      {call && <Call w={w} p={p} it={it} close={() => setCall(false)} done={(t) => { setCall(false); setFin(t); document.querySelector(".case")?.scrollTo(0, 0); }} />}
-      <Basket w={w} p={p} />
-      <Guest w={w} p={p} />
-      <Fold title="פרטים ואיש קשר" sum={[p.phone, p.contact && `${p.contact.name}, ${p.contact.rel}`].filter(Boolean).join(". ")}><Details key={JSON.stringify([p.id, p.phone, p.address, p.contact, p.lang])} p={p} /></Fold>
-      <Recs w={w} p={p} />
-      <Fold title="הליווי וההתקדמות" sum={`${CARE[careNow(p)].name}${stageOf(p) ? `, שלב ${stageOf(p)!.n}: ${STAGE[stageOf(p)!.n].name}` : ""}`} open={it?.r === "wake" || it?.r === "half" || it?.r === "regress" || it?.r === "stage"}><Journey w={w} p={p} /></Fold>
-      <Fold title="מה השתנה" sum={p.meas.length > 1 ? `${p.meas.length} מדידות` : p.meas.length ? "נמדד בכניסה" : "עוד לא נמדד"} open={it?.r === "measure"}><Measures w={w} p={p} /></Fold>
-      <Fold title="אישורים ובקשות" sum={(w.ops.req ?? []).some((r) => r.pid === p.id && r.st === "open") ? "יש בקשה פתוחה" : p.disc ? `הנחה של ${p.disc.pct}%` : "הנחה, ארוחות, תרומה, ערר"}><Track w={w} p={p} /></Fold>
-      <Fold title="מה קרה עד היום" sum={`${came(p, monthStart(w.day), w.day + 1)} הגעות החודש`}><Life w={w} p={p} /></Fold></>}
+      {call && <Call w={w} p={p} it={it} idea={call.idea} close={() => setCall(null)} done={(t) => { setCall(null); setFin(t); document.querySelector(".case")?.scrollIntoView({ block: "start" }); }} />}
+      <div className="now-do">
+        <Now w={w} p={p} it={it} />
+        {!call && <Do w={w} p={p} it={it} pick={answer} />}
+      </div>
+      <Parts w={w} p={p} />
+      <Shift p={p} />
+      <details className="card fold more" open={it?.r === "measure" || it?.r === "wake" || it?.r === "regress" || it?.r === "half"}>
+        <summary><h2>עוד על {p.first}</h2><span className="mut">הסל, פרטים, המלצות, ליווי, מדידות, אישורים וההיסטוריה</span><Icon n="ChevronDown" /></summary>
+        <div className="col pad">
+          <Basket w={w} p={p} />
+          <Guest w={w} p={p} />
+          <Fold title="פרטים ואיש קשר" sum={[p.phone, p.contact && `${p.contact.name}, ${p.contact.rel}`].filter(Boolean).join(". ")}><Details key={JSON.stringify([p.id, p.phone, p.address, p.contact, p.lang])} p={p} /></Fold>
+          <Recs w={w} p={p} />
+          <Fold title="הליווי וההתקדמות" sum={`${CARE[careNow(p)].name}${stageOf(p) ? `, שלב ${stageOf(p)!.n}: ${STAGE[stageOf(p)!.n].name}` : ""}`} open={it?.r === "wake" || it?.r === "half" || it?.r === "regress" || it?.r === "stage"}><Journey w={w} p={p} /></Fold>
+          <Fold title="מה השתנה" sum={p.meas.length > 1 ? `${p.meas.length} מדידות` : p.meas.length ? "נמדד בכניסה" : "עוד לא נמדד"} open={it?.r === "measure"}><Measures w={w} p={p} /></Fold>
+          <Fold title="אישורים ובקשות" sum={(w.ops.req ?? []).some((r) => r.pid === p.id && r.st === "open") ? "יש בקשה פתוחה" : p.disc ? `הנחה של ${p.disc.pct}%` : "הנחה, ארוחות, תרומה, ערר"}><Track w={w} p={p} /></Fold>
+          <Fold title="מה קרה עד היום" sum={`${came(p, monthStart(w.day), w.day + 1)} הגעות החודש`}><Life w={w} p={p} /></Fold>
+        </div>
+      </details></>}
     </div>
+  );
+}
+
+const STATE: Record<ServiceState, [string, string]> = { works: ["כאן עובד", "green"], part: ["חלקי", ""], stuck: ["כאן נתקע", "amber"] };
+/** מה קורה עכשיו: למה הפנייה, כל פעילות וההגעות בה, ו-12 שבועות */
+function Now({ w, p, it }: { w: World; p: Person; it: Item | null }) {
+  const x = useCalc((y) => lately(y, person(y, p.id)), [p.id]);
+  const max = Math.max(4, ...x.weeks);
+  return (
+    <section className="card pad col" aria-label="מה קורה עכשיו">
+      <div className="row sp wrap"><h2>מה קורה עכשיו</h2>{it && <Tag tone={REASON[it.r].tone}>{REASON[it.r].rule}</Tag>}</div>
+      <p><b>{it ? it.title : "אין פנייה פתוחה"}</b></p>
+      <ul className="facts">{facts(w, p, it).map(([ic, t]) => <li key={t}><Icon n={ic} s={18} /><span>{t}</span></li>)}</ul>
+      {x.services.length ? <ul className="srows">{x.services.map((v) => {
+        const t = tpl(svcOf(w, v.e.svc));
+        const [name, tone] = STATE[v.state];
+        return (
+          <li key={v.e.id} className={v.state}>
+            <img src={imgOf(t)} alt="" />
+            <span><b>{t.short}</b><br /><Tag tone={tone}>{name}</Tag>{v.state === "stuck" && v.hits.length > 0 && <span className="sm mut"> {v.hits.map((b) => BARRIERS[b].about).join(", ")}</span>}</span>
+            <span className="dots" role="img" aria-label={`מפגשים אחרונים: ${v.last.map((a) => KIND[a]).join(", ") || "עוד לא היו"}`}>{v.last.map((a, i) => <i key={i} className={a} />)}</span>
+          </li>);
+      })}</ul> : <p className="mut">אין פעילות פתוחה.</p>}
+      <div className="weeks" role="img" aria-label={`הגעות בשבוע, 12 שבועות: ${x.weeks.join(", ")}`}>{x.weeks.map((n, i) => <i key={i} className={i > 7 ? "new" : ""} style={{ height: `${Math.max(5, (n / max) * 100)}%` }} />)}</div>
+      <p className="sm mut">הגעות בשבוע, 12 שבועות. ניצול הסל ב-30 יום: {pct(util30(w, p))}</p>
+    </section>
+  );
+}
+/** מה כדאי לעשות: ההחלטה שמחכה, משפט פתיחה ועד שלוש הצעות. שום דבר לא נרשם לפני תיעוד השיחה */
+function Do({ w, p, it, pick }: { w: World; p: Person; it: Item | null; pick: (i: Idea) => void }) {
+  const [care, setCare] = useState(false);
+  const sug = useCalc((x) => suggestStage(x, person(x, p.id)), [p.id]);
+  const xs = useCalc((x) => ideas(x, person(x, p.id), flag(x, person(x, p.id))), [p.id]);
+  const decide = it?.r === "wake" || it?.r === "half";
+  return (
+    <section className="card pad col todo" aria-label="מה כדאי לעשות">
+      {care && <CareSheet w={w} p={p} close={() => setCare(false)} />}
+      <h2>מה כדאי לעשות</h2>
+      {(it?.r === "stage" || decide || it?.r === "safe") && <div className="row wrap">
+        {it.r === "stage" && <Btn v="main" big icon="Check" onClick={() => act({ t: "stage", pid: p.id, n: sug.n, lead: stageOf(p)?.lead })}>לאשר שלב {sug.n}</Btn>}
+        {decide && <Btn v="main" big icon="Check" onClick={() => setCare(true)}>להחליט על הליווי</Btn>}
+        {it.r === "safe" && <><Btn v="main" big icon="Check" onClick={() => act({ t: "limit", pid: p.id, st: "ok" })}>בורר, אפשר להציע</Btn><Btn big onClick={() => act({ t: "limit", pid: p.id, st: "no" })}>בורר, לא להציע</Btn></>}
+      </div>}
+      <div><p className="sm mut">אפשר לפתוח כך:</p><p className="bubble">"{opener(p, it, w)}"</p></div>
+      {xs.length > 0 && <div className="col ideas" style={{ gap: 8 }}>{xs.map((x) => (
+        <button type="button" key={x.id} className="idea" onClick={() => pick(x)}>
+          <span className="by">{x.agent}</span>
+          <b>{x.what}</b>
+          <span className="mut sm">{x.why}</span>
+          <span className="basis sm"><Icon n="Check" s={16} />{x.basis}</span>
+        </button>))}</div>}
+      <p className="sm mut">{xs.length ? "לחיצה על הצעה פותחת את תיעוד השיחה איתה. " : ""}ההצעות לפי כללים גלויים ומה שקרה אצל אחרים. ההחלטה שלך ושל {p.first}.</p>
+    </section>
+  );
+}
+/** פרופיל בארבעה חלקים */
+function Parts({ w, p }: { w: World; p: Person }) {
+  const x = useCalc((y) => profile(y, person(y, p.id)), [p.id]);
+  return (
+    <div className="parts">
+      <section className="a"><h3><Icon n="Heart" s={18} />מה מניע {say(p, "אותו", "אותה")}</h3><ul>{x.motives.map((m, i) => <li key={m.g}>{GOALS[m.g].about}{i === 0 && <small>הכי חשוב, לפי מה {say(p, "שאמר", "שאמרה")}</small>}</li>)}</ul></section>
+      <section className="b"><h3><Icon n="Sparkles" s={18} />כוחות</h3><ul>{x.strengths.map((s) => <li key={s.name}>{s.name}<small>{s.fact}</small></li>)}{!x.strengths.length && <li>עוד לא נאסף<small>לשאול: מה הולך לך טוב?</small></li>}</ul></section>
+      <section className="c"><h3><Icon n="Flag" s={18} />אתגרים</h3><ul>{x.challenges.map((c) => <li key={c.b}>{c.text}<small>פתוח {c.days} ימים</small></li>)}{!x.challenges.length && <li>אין קושי פתוח</li>}</ul></section>
+      <section className="d"><h3><Icon n="Clock" s={18} />איך נוח {say(p, "לו", "לה")}</h3><ul>{x.convenient.map((c) => <li key={c}>{c}</li>)}</ul></section>
+    </div>
+  );
+}
+/** שש המדידות, מהכניסה עד היום. נקודות ומילה, לא רק צבע */
+function Shift({ p }: { p: Person }) {
+  const xs = shift(p);
+  const two = p.meas.length > 1;
+  return (
+    <section className="card pad col">
+      <h2>{two ? "מה השתנה מאז הכניסה" : "נקודת הכניסה"}</h2>
+      {xs.length ? <ul className="ms">{xs.map((r) => {
+        const word = r.dir === "up" ? "השתפר" : r.dir === "down" ? "ירד" : r.dir === "same" ? "ללא שינוי" : "";
+        return (
+          <li key={r.id}><span>{r.name}</span>
+            <span className="lv" role="img" aria-label={`${r.from} מתוך 3 בכניסה${two ? `, עכשיו ${r.to}, ${word}` : ""}`}>{[1, 2, 3].map((n) => <i key={n} className={n <= Math.min(r.from, r.to) ? "on" : n <= r.to ? "up" : n <= r.from ? "down" : ""} />)}</span>
+            <small className={r.dir === "down" ? "late" : "mut"}>{word}</small>
+          </li>);
+      })}</ul> : <p className="mut">עוד לא נמדד. שש שאלות בשיחת ההיכרות.</p>}
+    </section>
   );
 }
 /** מפגשים שהגיעו אליהם אורחים. משייכים את האדם, ורק אז נרשמים הגעה וחיוב. המנוע בודק ומסביר */
@@ -191,30 +298,6 @@ function opener(p: Person, it: Item | null, w: World): string {
   return { hospital: `${n} שמעתי שהיית בבית חולים. מה שלומך היום?`, callback: `${n} ביקשת שאתקשר. איך אפשר לעזור?`, new: `${n} אני המלווה שלך בסל האישי. יש לך כמה דקות להכיר?`, booked: `${n} קבענו לדבר היום. מתאים לך עכשיו?`, safe: `${n} אמרת לי שביקשו ממך להימנע מפעילות מסוימת. אפשר שנברר יחד מה כן מתאים?`, closed: `${n} ${p.lost ? T[p.lost.tpl]!.short : "השירות"} נסגר, ואני רוצה למצוא לך משהו טוב במקום. מה הכי חסר לך?`, missed: `${n} לא ראיתי אותך ב${t} בזמן האחרון. מה שלומך?`, inactive: `${n} מזמן לא שמעתי ממך. איך עוברים הימים?`, first: `${n} איך היה לך השבוע? מה היה עושה לך יום טוב?`, risk: `${n} ראיתי שנרשמת ל${t}, איזה יופי. יש משהו שמדאיג לפני הפעם הראשונה?`, offer: `${n} שלחתי לך הצעה באפליקציה. ראית אותה?`, low: `${n} נשארו לך נקודות החודש. מה היית רוצה לעשות יותר?`, measure: `${n} יש לי שש שאלות קצרות, כדי לראות יחד מה השתנה.`, level3: `${n} שלושה חודשים אנחנו יחד. מה עבד, ומה כדאי לשנות?`, review: `${n} רציתי לחשוב יחד מה יתאים לך יותר. מה היה חסר עד עכשיו?`, meal: `${n} הארוחות החמות מסתיימות בקרוב. איך הולך עם הבישול והאוכל בבית?`, back: `${n} עברו שלושה חודשים מאז שעצרנו. מתאים לך לחזור?`, wake: `${n} שמתי לב שהגעת פחות בזמן האחרון. מה שלומך?`, regress: `${n} איך הולך בזמן האחרון? ראיתי שהקצב השתנה.`, stage: `${n} איך מרגיש לך השבוע שבנית?`, half: `${n} חצי שנה אנחנו יחד. מה השתנה מאז שהתחלנו?`, routine: `${n} רציתי לשמוע מה שלומך.` }[it.r];
 }
 
-function Brief({ w, p, it, answered }: { w: World; p: Person; it: Item | null; answered: () => void }) {
-  const [care, setCare] = useState(false);
-  const sug = useCalc((x) => suggestStage(x, person(x, p.id)), [p.id]);
-  const decide = it?.r === "wake" || it?.r === "half";
-  const safe = it?.r === "safe";
-  return (<>
-    {care && <CareSheet w={w} p={p} close={() => setCare(false)} />}
-    <section className="brief" aria-label="לפני השיחה">
-      <div className="row sp wrap"><h2>{it ? it.title : "אין פנייה פתוחה"}</h2>{it && <Tag tone={REASON[it.r].tone}>{REASON[it.r].rule}</Tag>}</div>
-      <ul>{facts(w, p, it).map(([ic, t]) => <li key={t}><Icon n={ic} s={18} /><span>{t}</span></li>)}</ul>
-      <p className="open">אפשר לפתוח כך: "{opener(p, it, w)}"</p>
-      <div className="row wrap">
-        {it?.r === "stage" && <Btn v="main" big icon="Check" onClick={() => act({ t: "stage", pid: p.id, n: sug.n, lead: stageOf(p)?.lead })}>לאשר שלב {sug.n}</Btn>}
-        {decide && <Btn v="main" big icon="Check" onClick={() => setCare(true)}>להחליט על הליווי</Btn>}
-        {safe && <><Btn v="main" big icon="Check" onClick={() => act({ t: "limit", pid: p.id, st: "ok" })}>בורר, אפשר להציע</Btn><Btn big onClick={() => act({ t: "limit", pid: p.id, st: "no" })}>בורר, לא להציע</Btn></>}
-        <Btn v={decide || safe || it?.r === "stage" ? "line" : "main"} big icon="PhoneCall" onClick={answered}>{say(p, "ענה", "ענתה")}, לתעד שיחה</Btn>
-        <Btn big icon="PhoneMissed" onClick={() => act({ t: "noanswer", pid: p.id })}>{say(p, "לא ענה", "לא ענתה")}</Btn>
-        <Book w={w} p={p} big />
-      </div>
-      {p.tries > 0 && <p className="sm">{p.tries === 1 ? "ניסיון אחד" : `${p.tries} ניסיונות`} בלי מענה. {p.tries >= 3 ? "הצעד הבא הוא ביקור בית." : ""}</p>}
-    </section>
-  </>);
-}
-
 /** לקבוע שיחה או ביקור. ביום שנקבע האדם חוזר לראש הרשימה */
 function Book({ w, p, big }: { w: World; p: Person; big?: boolean }) {
   const [o, setO] = useState(false);
@@ -233,19 +316,22 @@ function Book({ w, p, big }: { w: World; p: Person; big?: boolean }) {
   );
 }
 
-function Call({ w, p, it, close, done }: { w: World; p: Person; it: Item | null; close: () => void; done: (t: string) => void }) {
+function Call({ w, p, it, idea, close, done }: { w: World; p: Person; it: Item | null; idea?: Idea; close: () => void; done: (t: string) => void }) {
   const e = it?.eid ? p.enr.find((x) => x.id === it.eid) : active(p).find((x) => trailing(x, p.handled) >= 2);
   const fresh = p.barriers.filter((b) => b.solved === undefined && b.since >= w.day - 3 && b.since > p.joined).map((b) => b.id);
   const [note, setNote] = useState("");
-  const [man, setMan] = useState<Partial<Record<BarrierId, boolean>>>(Object.fromEntries(fresh.map((b) => [b, true])));
+  const [man, setMan] = useState<Partial<Record<BarrierId, boolean>>>(Object.fromEntries([...fresh, ...(idea?.b ? [idea.b] : [])].map((b) => [b, true])));
   const auto = detect(note);
   const bs = BARRIER_IDS.filter((b) => man[b] ?? auto.includes(b));
-  const opts = useCalc((x) => options(x, person(x, p.id), e, bs), [bs.join(), p.id]);
-  const [main, setMain] = useState<string | null>(null);
-  const [aid, setAid] = useState<string[]>([]);
+  const found = useCalc((x) => options(x, person(x, p.id), e, bs), [bs.join(), p.id]);
+  // ההצעה שנבחרה במסך נמצאת כאן גם כשהיא לא ברשימה הרגילה
+  const opts = idea?.option.main && !found.some((o) => o.id === idea.option.id) ? [idea.option, ...found] : found;
+  const [main, setMain] = useState<string | null>(idea?.option.main ? idea.option.id : null);
+  const [aid, setAid] = useState<string[]>(idea && !idea.option.main ? [idea.option.id] : []);
   const chosen = opts.find((o) => o.id === main);
   const target = chosen?.s ?? (e ? svcOf(w, e.svc) : undefined);
-  const aids = useCalc((x) => (target ? helpers(x, person(x, p.id), svcOf(x, target.id), bs) : []), [target?.id, bs.join()]);
+  const helps = useCalc((x) => (target ? helpers(x, person(x, p.id), svcOf(x, target.id), bs) : []), [target?.id, bs.join()]);
+  const aids = idea && !idea.option.main && !helps.some((o) => o.id === idea.option.id) ? [idea.option, ...helps] : helps;
   const pick = aids.filter((a) => aid.includes(a.id));
   const fixes: Fix[] = [...(chosen ? [chosen.fix] : []), ...pick.map((a) => a.fix)];
   const needsOk = chosen && chosen.fix.k !== "refer";

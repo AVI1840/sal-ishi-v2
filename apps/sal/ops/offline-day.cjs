@@ -73,9 +73,10 @@ async function main() {
     await p.goto(`${base}/#companion-people_${who.id}`);
     await p.locator(".case").getByRole("button", { name: /^לא ענ/ }).first().click();
     await p.goto(`${base}/#companion-people_${who.id}`);
-    await p.locator("details", { hasText: "פרטים ואיש קשר" }).locator("summary").click();
-    await p.locator("details", { hasText: "פרטים ואיש קשר" }).getByLabel("טלפון", { exact: true }).fill("050-555-0177");
-    await p.locator("details", { hasText: "פרטים ואיש קשר" }).getByRole("button", { name: "לשמור" }).click();
+    await p.locator("details.more > summary").click();
+    await p.locator("details", { hasText: "פרטים ואיש קשר" }).last().locator("> summary").click();
+    await p.locator("details", { hasText: "פרטים ואיש קשר" }).last().getByLabel("טלפון", { exact: true }).fill("050-555-0177");
+    await p.locator("details", { hasText: "פרטים ואיש קשר" }).last().getByRole("button", { name: "לשמור" }).click();
     // סוגרים את הלשונית לפני שעברו 10 השניות
     await p.close();
     p = await co.ctx.newPage();

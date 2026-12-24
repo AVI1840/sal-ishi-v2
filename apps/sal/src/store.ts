@@ -68,12 +68,13 @@ if (typeof addEventListener === "function" && typeof document === "object") {
 }
 
 const sub = (f: () => void) => (subs.add(f), () => subs.delete(f));
+const get = () => version;
 export function useWorld() {
-  useSyncExternalStore(sub, () => version);
+  useSyncExternalStore(sub, get, get);
   return shown();
 }
 /** חישוב שמתעדכן רק כשהעולם או התלויות משתנים */
 export function useCalc<X>(f: (w: ReturnType<typeof useWorld>) => X, deps: unknown[] = []): X {
-  const v = useSyncExternalStore(sub, () => version);
+  const v = useSyncExternalStore(sub, get, get);
   return useMemo(() => f(shown()), [v, ...deps]);
 }

@@ -22,4 +22,5 @@ export function go(h: string) {
   }
 }
 const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f));
-export const useHash = () => useSyncExternalStore(sub, () => cur);
+const get = () => cur;
+export const useHash = () => useSyncExternalStore(sub, get, get);
