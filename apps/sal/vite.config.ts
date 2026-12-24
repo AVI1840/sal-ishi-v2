@@ -15,9 +15,9 @@ const offline = (): Plugin => ({
     this.emitFile({
       type: "asset",
       fileName: "sw.js",
-      source: `const V = "sal-field-${version}", FILES = ${JSON.stringify(files)};
+      source: `const V = "sal-app-${version}", FILES = ${JSON.stringify(files)};
 addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => skipWaiting())));
-addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("sal-field-") && k !== V).map((k) => caches.delete(k)))).then(() => clients.claim())));
+addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("sal-app-") && k !== V).map((k) => caches.delete(k)))).then(() => clients.claim())));
 addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.includes("/api/")) return;
