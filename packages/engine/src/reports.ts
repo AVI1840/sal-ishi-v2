@@ -40,6 +40,25 @@ export const REPORTS: Report[] = [
     },
   },
   {
+    id: "finance", name: "קובץ לכספים", about: "חשבונות שאושרו בלבד: שורה לכל קבוצה ולכל תיקון, ובנפרד מה שמעוכב או מחוץ להסכם", who: "מערכת הכספים", names: false,
+    rows: (w, { month }) => {
+      const out: Row[] = [["חודש", "מפעיל", "סוג שורה", "שכונה", "שירות", "מפגש או חודש מקור", "הגעות", "סכום בשקלים", "מועד אישור", "אסמכתה"]];
+      const m = iso(month).slice(0, 7);
+      for (const r of payments(w, month)) {
+        if (!r.paid || r.paid.st === "failed") continue;
+        const where = (id: string): [string, string] => { const s = w.services.find((x) => x.id === id); return s ? [nm(w, s.nb), tpl(s).name] : ["", ""]; };
+        const row = (kind: string, svc: string, from: string, came: number | "", sum: number) => out.push([m, r.prov, kind, ...where(svc), from, came, sum, iso(r.paid!.day), r.paid!.ref ?? ""]);
+        for (const l of r.lines) row("חשבון", l.s.id, m, l.came, l.sum);
+        for (const x of r.adj) row("חשבון", x.svc, x.svc ? iso(x.day) : iso(x.month).slice(0, 7), "", x.sum);
+        const all = r.sum + r.adj.reduce((a, x) => a + x.sum, 0);
+        if (all < 0) row("חשבון", "", "יתרה לחשבון הבא", "", -all);
+        for (const x of r.held) row("מעוכב באימות", x.svc, iso(x.day), "", x.sum);
+        for (const x of r.outside) row("מחוץ להסכם", x.svc, iso(x.day), "", x.sum);
+      }
+      return out;
+    },
+  },
+  {
     id: "payments", name: "תשלומים למפעילים", about: "שורה לכל קבוצה: מפגשים, הגעות, סכום ומצב האישור", who: "חשבות, רכז שכונה", names: false,
     rows: (w, { month }) => [["חודש", "מפעיל", "שכונה", "שירות", "מפגשים", "הגעות", "אי הגעות", "סכום בשקלים", "מפגשים בלי דיווח", "מצב", "אסמכתה"], ...payments(w, month).flatMap((r) => r.lines.map((l) => [iso(month).slice(0, 7), r.prov, nm(w, l.s.nb), tpl(l.s).name, l.sessions, l.came, l.missed, l.sum, l.gaps, r.paid ? (r.paid.st === "paid" ? "שולם" : r.paid.st === "failed" ? "חזר" : `אושר ${iso(r.paid.day)}`) : "ממתין", r.paid?.ref ?? ""]).concat(r.adj.map((x) => [iso(month).slice(0, 7), r.prov, "", `תיקון מ-${iso(x.month).slice(0, 7)}`, "", "", "", x.sum, "", "", ""])))],
   },

@@ -12,6 +12,7 @@ import { go } from "../nav";
 import { Avatar, Btn, CatTag, Empty, Icon, Sheet, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 import { Case } from "./Case";
+import { Verify } from "./Verify";
 import { Suggest } from "./Track";
 
 const DAILY = 8;
@@ -50,6 +51,7 @@ function Today({ w, q, id }: { w: World; q: Item[]; id?: string }) {
           <p className="mut sm">{q.length ? `לפי דחיפות${over(first)}. ${rest.length ? `עוד ${rest.length} בתור אחריהן${over(rest)}.` : "אחריהן סיימת."}` : "כל מי שבאחריותך פעיל, בלי סימן לבעיה."}</p>
         </div>
         <ul>{first.map((i) => <Row key={i.p.id} i={i} w={w} on={sel === i.p.id} />)}</ul>
+        <Verify w={w} />
         {rest.length > 0 && (
           <>
             <button type="button" className="qi" style={{ display: "flex", justifyContent: "space-between" }} aria-expanded={all} onClick={() => setAll(!all)}><b>הבאות בתור ({rest.length})</b><Icon n={all ? "ChevronUp" : "ChevronDown"} /></button>

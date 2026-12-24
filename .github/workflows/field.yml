@@ -39,6 +39,7 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
       - run: |
           node apps/sal/ops/monday.cjs
+          node apps/sal/ops/month-close.cjs
           node apps/sal/ops/roll.cjs
           node apps/sal/ops/nav.cjs
         env: { NODE_PATH: "${{ runner.temp }}/pw/node_modules" }

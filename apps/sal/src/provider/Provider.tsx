@@ -134,6 +134,7 @@ function Pay({ w, me }: { w: World; me: string }) {
       <div className="card xs"><table className="tb"><thead><tr><th>שירות</th><th>הגעות</th><th>אי הגעות</th><th>מחיר</th><th>סכום</th></tr></thead><tbody>
         {rows.map((r) => <tr key={r.s.id}><td><b>{tpl(r.s).name}</b><div className="sm mut">{r.s.hour ? `${r.s.days.map((d) => DOW[d]).join(", ")} ${r.s.hour}` : "ביקור אחד"}</div></td><td className="num">{num(r.c)}</td><td className="num">{num(r.m)}</td><td className="num">{priceOf(r.s)}</td><td className="num"><b>{num(r.sum)}</b></td></tr>)}
       </tbody></table></div>
+      {(r0.held?.length ?? 0) > 0 && <p className="card pad" role="status">{num(r0.held.reduce((a, x) => a + x.sum, 0))} ₪ מעוכבים בבדיקה: {r0.held.map((x) => `${tpl(w.services.find((s) => s.id === x.svc)!).short} ב-${dm(x.day)}`).join(", ")}. הרכז בודק את הנוכחות. אם היא נכונה, הסכום עובר לתשלום.</p>}
       {(r0.adj.length > 0 || r0.excluded > 0) && <ul className="card pad sessions">
         <li><span>מפגשים בחודש</span><b className="num">{num(tot)} ₪</b></li>
         {r0.adj.map((x) => <li key={x.id}><span>תיקון מ{monthName(x.month)}{x.svc ? `, מפגש ב-${dm(x.day)}` : ", יתרה שעברה"}</span><b className="num">{num(x.sum)} ₪</b></li>)}

@@ -106,7 +106,7 @@ const lastMonth = (ahead?: number) => (ahead === undefined ? monthStart(-1 - 21)
 /** אישורי התשלום של החודש הקודם. בסוף, אחרי כל שינוי בהיסטוריה, כי חשבון שאושר לא מחושב מחדש */
 export function seedPaid(w: World, ahead?: number) {
   const pm = lastMonth(ahead);
-  for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps) { approveRow(w, r, "ניהול"); w.ops.pay[`${pm}|${r.prov}`]!.day = -12; }
+  for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps) { approveRow(w, r, "ניהול"); w.ops.pay[`${pm}|${r.prov}`]!.day = Math.max(-12, monthStart(ahead ?? 0)); }
 }
 
 /** מצב פתיחה של בקשות, הנחות, הצעות מהשטח ותקציב קהילה, בנתוני ההדגמה */

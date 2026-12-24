@@ -60,7 +60,7 @@ export function remap<A>(a: A, map: Record<string, string>): A {
   return a;
 }
 
-const NAMES: Partial<Record<Action["t"], string>> = {
+const NAMES: Partial<Record<Action["t"], string>> = { verify: "אימות הגעה", verifyset: "הכרעה באימות",
   report: "דיווח נוכחות", fix: "תיקון נוכחות", fixask: "בקשת תיקון", svcoff: "ביטול מפגש", deliver: "אישור אספקה",
   enroll: "רישום לשירות", propose: "הצעה לשירות", leave: "הפסקת שירות", swap: "החלפת שירות", cancel: "ביטול הגעה", guest: "שיוך אורח",
   talk: "תיעוד שיחה", noanswer: "לא הייתה תשובה", welcome: "שיחת היכרות", measure: "שאלות המדידה", edit: "עדכון פרטים", case: "דיווח על אירוע",

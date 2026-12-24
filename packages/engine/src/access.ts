@@ -6,6 +6,7 @@ import { breadthOf, kpis, levels, routes, stages } from "./kpi";
 import { fair, overs, ready } from "./fit";
 import { keptAll } from "./match";
 import { byNb, change, needs, outcome, supply, trend, usage, works } from "./metrics";
+import { since } from "./verify";
 import { provPay, type ProvPay } from "./ops";
 import { pals } from "./world";
 import { monthStart } from "./util";
@@ -67,7 +68,7 @@ export function may(w: World, u: User, a: Action): boolean {
       if (a.t === "case") return a.nb === p.nb && (!a.svc || nbOf(a.svc)?.nb === p.nb);
       if (a.t === "guest") return nbOf(a.svc)?.nb === p.nb;
       if (a.t === "talk") return a.fixes.every((f) => !("svc" in f) || nbOf(f.svc)?.nb === p.nb);
-      return ["noanswer", "dismiss", "asked", "measure", "welcome", "limit", "prefs", "book", "view", "edit", "hospital", "review", "track", "stage", "spent", "exit", "disc", "appeal", "meal", "contrib"].includes(a.t);
+      return ["verify", "noanswer", "dismiss", "asked", "measure", "welcome", "limit", "prefs", "book", "view", "edit", "hospital", "review", "track", "stage", "spent", "exit", "disc", "appeal", "meal", "contrib"].includes(a.t);
     }
     case "provider":
       if (a.t === "deliver") return !!p && p.enr.some((e) => e.id === a.eid && nbOf(e.svc)?.provider === u.prov);
@@ -91,6 +92,7 @@ export function may(w: World, u: User, a: Action): boolean {
         case "svcadd": return own(u, a.nb);
         case "svcset": case "svcmove": return own(u, nbOf(a.id)?.nb);
         case "report": case "fix": return own(u, nbOf(a.svc)?.nb);
+        case "verify": case "verifyset": return own(u, nbOf(a.svc)?.nb) && p?.nb === nbOf(a.svc)?.nb;
         case "fixset": { const x = w.ops.asks?.find((y) => y.id === a.id); return !!x && own(u, nbOf(x.svc)?.nb); }
         case "deliver": return own(u, p?.nb);
         case "svcoff": return own(u, nbOf(a.svc)?.nb) && a.day >= w.day;
@@ -126,7 +128,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
       const p = w.people.find((x) => x.id === u.pid);
       if (!p) return { ...base, nbs: [], comps: [], services: [] };
       const ss = w.services.filter((s) => s.nb === p.nb || p.enr.some((e) => e.svc === s.id));
-      return { ...base, nbs: w.nbs.filter((n) => n.id === p.nb), comps: w.comps.filter((c) => c.id === p.comp), services: ss, people: [{ ...p, stages: undefined, work: undefined, route: undefined, visit: p.visit }], log: w.log.filter((l) => l.pid === p.id), agg: { kept: memo("kept", () => keptAll(w)) }, pals: memo(`pals|${ss[0]?.nb}|${ss.length}`, () => palsOf(w, ss)) };
+      return { ...base, nbs: w.nbs.filter((n) => n.id === p.nb), comps: w.comps.filter((c) => c.id === p.comp), services: ss, people: [{ ...p, stages: undefined, work: undefined, route: undefined, visit: p.visit }], log: w.log.filter((l) => l.pid === p.id), agg: { since: since(w), kept: memo("kept", () => keptAll(w)) }, pals: memo(`pals|${ss[0]?.nb}|${ss.length}`, () => palsOf(w, ss)) };
     }
     case "companion": {
       const me = w.comps.find((c) => c.id === u.comp);
@@ -134,7 +136,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
       const ps = w.people.filter((p) => compNow(w, p) === me.id);
       const ids = new Set(ps.map((p) => p.id));
       const ss = w.services.filter((s) => s.nb === me.nb);
-      return { ...base, nbs: w.nbs.filter((n) => n.id === me.nb), comps: w.comps.filter((c) => c.nb === me.nb), services: ss, people: ps, ops: { ...base.ops, req: w.ops.req?.filter((x) => ids.has(x.pid)), sug: w.ops.sug?.filter((x) => x.nb === me.nb) }, log: w.log.filter((l) => l.pid && ids.has(l.pid)), agg: { kept: memo("kept", () => keptAll(w)), "guests|": openGuests(w, new Set(ss.map((s) => s.id))) }, pals: memo(`pals|${ss[0]?.nb}|${ss.length}`, () => palsOf(w, ss)) };
+      return { ...base, nbs: w.nbs.filter((n) => n.id === me.nb), comps: w.comps.filter((c) => c.nb === me.nb), services: ss, people: ps, ops: { ...base.ops, req: w.ops.req?.filter((x) => ids.has(x.pid)), sug: w.ops.sug?.filter((x) => x.nb === me.nb), ver: Object.fromEntries(Object.entries(w.ops.ver ?? {}).filter(([, x]) => ids.has(x.pid))) }, log: w.log.filter((l) => l.pid && ids.has(l.pid)), agg: { since: since(w), kept: memo("kept", () => keptAll(w)), "guests|": openGuests(w, new Set(ss.map((s) => s.id))) }, pals: memo(`pals|${ss[0]?.nb}|${ss.length}`, () => palsOf(w, ss)) };
     }
     case "provider": {
       const ss = w.services.filter((s) => s.provider === u.prov);
@@ -162,7 +164,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
         const people = u.fin ? w.people.map((p) => slim(p, ask.has(p.id))) : w.people.filter((p) => ask.has(p.id)).map((p) => ({ ...slim(p, true), enr: [], led: [], sub: undefined }));
         return {
           ...base, nbs: u.fin || u.prof ? live(w) : [], services: u.fin || u.prof ? w.services : [], people, past: u.fin ? (w.past ?? []).map((p) => slim(p)) : [],
-          ops: { ...base.ops, prov: u.fin ? w.ops.prov : [], pay: u.fin ? w.ops.pay : {}, req, sug: u.prof ? w.ops.sug : [], ...(u.fin ? { ses: w.ops.ses ?? {}, asks: w.ops.asks ?? [], adj: w.ops.adj ?? [] } : {}) },
+          ops: { ...base.ops, prov: u.fin ? w.ops.prov : [], pay: u.fin ? w.ops.pay : {}, req, sug: u.prof ? w.ops.sug : [], ...(u.fin ? { ses: w.ops.ses ?? {}, asks: w.ops.asks ?? [], adj: w.ops.adj ?? [], ver: w.ops.ver ?? {} } : {}) },
         };
       }
       const nbs = w.nbs.filter((n) => own(u, n.id));
@@ -170,7 +172,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
       const ps = w.people.filter((p) => ok.has(p.nb)).map((p) => ({ ...p, dismissed: {}, family: undefined, limit: undefined }));
       const past = (w.past ?? []).filter((p) => ok.has(p.nb)).map((p) => ({ ...p, dismissed: {}, family: undefined, limit: undefined }));
       const svcs = new Set(w.services.filter((s) => ok.has(s.nb)).map((s) => s.id));
-      return { ...base, past, nbs, comps: w.comps.filter((c) => ok.has(c.nb)), services: w.services.filter((s) => ok.has(s.nb)), people: ps, log: w.log.filter((l) => !l.pid), ops: u.hq ? w.ops : { ...w.ops, pay: u.fin ? w.ops.pay : {}, noPay: !u.fin, batches: w.ops.batches.filter((b) => ok.has(b.nb)), req: w.ops.req?.filter((x) => ok.has(x.nb)), sug: w.ops.sug?.filter((x) => ok.has(x.nb)), comm: w.ops.comm?.filter((x) => ok.has(x.nb)), cases: w.ops.cases?.filter((x) => ok.has(x.nb)), left: w.ops.left?.filter((x) => ok.has(x.nb)), ses: sesOf(w, svcs), asks: w.ops.asks?.filter((x) => svcs.has(x.svc)) ?? [], adj: u.fin ? w.ops.adj ?? [] : [] }, agg: { "usage|": memo("usage", () => usage(w)) } };
+      return { ...base, past, nbs, comps: w.comps.filter((c) => ok.has(c.nb)), services: w.services.filter((s) => ok.has(s.nb)), people: ps, log: w.log.filter((l) => !l.pid), ops: u.hq ? w.ops : { ...w.ops, pay: u.fin ? w.ops.pay : {}, noPay: !u.fin, ver: Object.fromEntries(Object.entries(w.ops.ver ?? {}).filter(([, x]) => svcs.has(x.svc))), batches: w.ops.batches.filter((b) => ok.has(b.nb)), req: w.ops.req?.filter((x) => ok.has(x.nb)), sug: w.ops.sug?.filter((x) => ok.has(x.nb)), comm: w.ops.comm?.filter((x) => ok.has(x.nb)), cases: w.ops.cases?.filter((x) => ok.has(x.nb)), left: w.ops.left?.filter((x) => ok.has(x.nb)), ses: sesOf(w, svcs), asks: w.ops.asks?.filter((x) => svcs.has(x.svc)) ?? [], adj: u.fin ? w.ops.adj ?? [] : [] }, agg: { since: since(w), "usage|": memo("usage", () => usage(w)) } };
     }
     case "state": {
       const mask = (n: number) => (n > 0 && n < SMALL ? 1 : n);

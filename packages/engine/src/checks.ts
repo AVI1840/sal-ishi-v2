@@ -6,6 +6,7 @@ import { countBlock, happened, sameCount, session, guestBlock } from "./attendan
 import { handled } from "./billing";
 import { moveBlock } from "./move";
 import { payBlock, payments } from "./ops";
+import { reportedBy, sampled, VERIFY, vKey } from "./verify";
 import { dm, monthEnd, monthStart } from "./util";
 import { check, recorded, sessions } from "./core";
 import { CASE_IDS, CLOSES, NOPE, OVERS } from "./fit";
@@ -108,6 +109,8 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   nbadd: shape({ name: str(60, 1), n: int(1, 100000), opens: day, lang: str(30, 1) }, { copy: id, auth: str(60) }),
   nbcheck: shape({ nb: id, k: id, on: bool }),
   nbopen: shape({ nb: id }),
+  verify: shape({ pid: id, eid: id, svc: id, day, came: bool }),
+  verifyset: shape({ pid: id, eid: id, svc: id, day, res: oneOf(["stands", "removed"]), why: str(200, 1) }),
   approve: shape({ month: day, prov: str(80, 1), sum: num(0, 1e9) }),
   transfer: shape({ month: day, prov: str(80, 1), ok: bool, ref: str(80) }),
 };
@@ -154,6 +157,20 @@ const meeting = (w: World, sid: string, d: number): string | null => {
 };
 
 const RULES: { [K in Action["t"]]?: Rule<K> } = {
+  verify: (w, a, u) => {
+    const p = w.people.find((x) => x.id === a.pid);
+    const e = p?.enr.find((x) => x.id === a.eid && x.svc === a.svc);
+    if (!p || !e?.att.some(([d, k]) => d === a.day && k === "came") || a.day < w.day - VERIFY.late) return GONE;
+    if (!sampled(w, a.svc, a.day, a.eid, p)) return "ההגעה הזאת לא נבחרה לאימות";
+    if (w.ops.ver?.[vKey(a.svc, a.day, a.eid)]) return "כבר נענה";
+    return reportedBy(w, a.svc, a.day, u.id) ? "מי שדיווח על המפגש לא מאמת אותו" : null;
+  },
+  verifyset: (w, a, u) => {
+    const x = w.ops.ver?.[vKey(a.svc, a.day, a.eid)];
+    if (!x || x.came || x.res) return "אין אי התאמה פתוחה על ההגעה הזאת";
+    if (x.by === u.id) return "מי שפתח את אי ההתאמה לא מכריע בה. צריך משתמש נוסף";
+    return a.why.trim() ? null : "צריך לכתוב מה נבדק";
+  },
   approve: (w, a, u) => {
     if (a.month !== monthStart(a.month)) return GONE;
     const r = payments(w, a.month).find((x) => x.prov === a.prov);
@@ -391,6 +408,8 @@ export function said(a: Action): string {
     case "catalog": return `נקלטו ${a.rows.length} סוגי שירות`;
     case "import": return `נקלטו ${a.rows.length} אנשים חדשים${a.upd?.length ? `, עודכנו ${a.upd.length}` : ""}${a.bad ? `. ${a.bad} שורות לתיקון` : ""}`;
     case "svcmove": return `השינוי נקבע מ-${dm(a.from)}. לנרשמים נרשם עדכון בתיק`;
+    case "verify": return a.came ? "נרשם, תודה" : "נרשמה אי התאמה. הרכזת תבדוק";
+    case "verifyset": return a.res === "removed" ? "ההגעה הוסרה מהמפגש" : "ההגעה נשארת, והמפגש חוזר לתשלום";
     case "approve": return "אושר לתשלום";
     case "transfer": return a.ok ? "נרשם שהתשלום בוצע" : "נרשם שהתשלום חזר";
     default: return "נשמר";

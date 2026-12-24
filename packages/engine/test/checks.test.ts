@@ -77,6 +77,8 @@ const SAMPLES: Record<Kind, Sample> = {
   fixset: { u: "coord", a: { t: "fixset", id: "f1", ok: true, why: "" } },
   guest: { u: "comp", a: { t: "guest", svc: "s1", day: DAY, pid: "p3" }, want: "rule" },
   approve: { u: "fin", a: { t: "approve", month: monthStart(DAY - 31), prov: "מפעיל א", sum: 0 }, want: "rule" },
+  verify: { u: "comp", a: { t: "verify", pid: "p1", eid: "e1", svc: "s1", day: DAY - 90, came: true }, want: "rule" },
+  verifyset: { u: "coord", a: { t: "verifyset", pid: "p1", eid: "e1", svc: "s1", day: DAY - 7, res: "stands", why: "נבדק" }, want: "rule" },
   transfer: { u: "fin2", a: { t: "transfer", month: monthStart(DAY - 31), prov: "מפעיל א", ok: true, ref: "1" }, want: "rule" },
 };
 

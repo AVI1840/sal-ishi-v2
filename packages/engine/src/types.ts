@@ -411,6 +411,8 @@ export interface Payment {
   outside?: { svc: string; day: number; sum: number }[];
   adj?: Adj[];
   lines?: { svc: string; came: number; missed: number; sum: number; days: { day: number; came: number; sum: number }[] }[];
+  /** מפגשים שהיו מעוכבים בבדיקה ברגע האישור, ולא נכנסו לחשבון */
+  held?: { svc: string; day: number; sum: number }[];
   /** תשובת מערכת הכספים: שולם עם אסמכתה, או חזר */
   st?: "paid" | "failed";
   ref?: string;
@@ -451,7 +453,24 @@ export interface FixAsk {
   done?: number;
   doneBy?: string;
 }
+/** תשובה לשאלת אימות על הגעה אחת */
+export interface Check {
+  svc: string;
+  day: number;
+  pid: string;
+  eid: string;
+  /** false: לפי מי שנשאל, האדם לא היה */
+  came: boolean;
+  by: string;
+  at: number;
+  /** ההכרעה באי התאמה: ההגעה נשארת, או מוסרת */
+  res?: "stands" | "removed";
+  resBy?: string;
+  why?: string;
+}
 export interface Ops {
+  /** תשובות אימות, לפי "קבוצה|יום|הרשמה" */
+  ver?: Record<string, Check>;
   /** רשומות מפגש, לפי "קבוצה|יום" */
   ses?: Record<string, Session>;
   asks?: FixAsk[];
@@ -604,6 +623,8 @@ export type Action =
   | { t: "comm"; nb: string; sum: number; what: string }
   | { t: "compend"; comp: string }
   | { t: "payref"; month: number; prov: string; ok: boolean; ref: string }
+  | { t: "verify"; pid: string; eid: string; svc: string; day: number; came: boolean }
+  | { t: "verifyset"; pid: string; eid: string; svc: string; day: number; res: "stands" | "removed"; why: string }
   | { t: "approve"; month: number; prov: string; sum: number }
   | { t: "transfer"; month: number; prov: string; ok: boolean; ref: string }
   | { t: "assign"; moves: [pid: string, comp: string][] }
