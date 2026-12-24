@@ -11,7 +11,7 @@ import { LEAD } from "./simulate";
 
 /** מפעילים שנשאר אצלם משהו פתוח מהחודש הקודם, ולכן החשבון שלהם עוד לא אושר */
 const ASK = "מנוע חשיבה";
-const DISPUTE = "מרכז אוזן קשבת";
+const DISPUTE = "קול ולב";
 
 export function scene(w: World): string[] {
   const today = w.day;
@@ -23,17 +23,20 @@ export function scene(w: World): string[] {
   // לאזרח לדוגמה כבר הוצעו מוצרים לבית, והוא אמר לא
   for (const key of ["aids", "bars", "watch"]) person(w, STORY.sample.pid).dismissed[key] = "no";
 
-  // החודש הקודם: בקשת תיקון אחת, והגעה אחת במחלוקת. דיווח חסר כבר קיים
+  // החודש הקודם: בקשות תיקון והגעה אחת במחלוקת. דיווח חסר כבר קיים
   const from = monthStart(monthStart(today) - 1);
   const last = (prov: string): Session[] => Object.values(w.ops.ses ?? {}).filter((r) => r.day >= from && r.day < monthStart(today) && r.came.length > 1 && svcOf(w, r.svc).provider === prov).sort((a, b) => b.day - a.day);
-  const ask = last(ASK)[0];
-  if (ask) run({ t: "fixask", svc: ask.svc, day: ask.day, n: ask.n - 1, came: ask.came.slice(1), guests: ask.guests, why: "שם אחד סומן בטעות" }, "studio");
+  const fix = (r: Session | undefined) => r && run({ t: "fixask", svc: r.svc, day: r.day, n: r.n - 1, came: r.came.slice(1), guests: r.guests, why: "שם אחד סומן בטעות" }, "studio");
+  fix(last(ASK)[0]);
+  // אצל מפעיל נוסף גם הגעה במחלוקת, בשכונה אחרת
+  const [first, ...rest] = last(DISPUTE).filter((r) => svcOf(w, r.svc).nb !== "pz");
+  fix(first);
   const all = everyone(w);
-  for (const r of last(DISPUTE)) {
+  for (const r of rest) {
     const eid = r.came[0]!;
     const p = all.find((x) => x.enr.some((e) => e.id === eid));
     if (!p) continue;
-    run({ t: "verify", pid: p.id, eid, svc: r.svc, day: r.day, came: false }, "ronit");
+    run({ t: "verify", pid: p.id, eid, svc: r.svc, day: r.day, came: false }, p.comp);
     break;
   }
 
@@ -54,9 +57,8 @@ export function scene(w: World): string[] {
   }
 
   // תקציב הקהילה של החודש: מפגשים משותפים שכבר התקיימו
-  const month = monthStart(today);
   for (const [back, what, share] of [[9, "מפגש שכונתי", 0.22], [2, "ארוחת בוקר משותפת", 0.16]] as const) {
-    const day = Math.max(month, today - back);
+    const day = Math.max(monthStart(today), today - back);
     w.day = day;
     const sum = Math.round((fund(w, "pz").total * share) / 10) * 10;
     w.day = today;
