@@ -65,3 +65,14 @@ describe("קטלוג מקובץ", () => {
     expect(x.r.ok).toBe(false);
   });
 });
+
+describe("מוצרים בשכונה חדשה", () => {
+  it("כל סוג מוצר מובנה אפשר להוסיף, בלי יום ושעה", () => {
+    for (const key of ["bars", "watch", "aids"]) {
+      const w = mk();
+      const n = w.services.length;
+      const x = run(w, "coord", { t: "svcadd", nb: "n1", tpl: key, provider: "מפעיל א", days: [], hour: "", place: "אצלך בבית", walk: 0, cap: tplBy(w, key)!.cap, start: DAY });
+      expect([x.r.ok, w.services.length - n], key).toEqual([true, 1]);
+    }
+  });
+});

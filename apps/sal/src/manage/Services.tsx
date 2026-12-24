@@ -30,6 +30,7 @@ function Groups({ w, nb }: { w: World; nb?: string }) {
   const [sel, setSel] = useState<string | null>(null);
   const [add, setAdd] = useState(false);
   const xs = useCalc((x) => groups(x, nb).filter((g) => tpl(g.s).kind !== "product" && (nb || g.s.status !== "draft")), [nb]);
+  const goods = useCalc((x) => x.services.filter((s) => tpl(s).kind === "product" && s.status !== "closed" && (nb ? s.nb === nb : s.status !== "draft")), [nb]);
   const rows = xs.slice().sort((a, b) => (by === "fill" ? Number(isGroup(b)) - Number(isGroup(a)) || a.fill - b.fill : by === "wait" ? b.wait - a.wait : a.rep - b.rep || b.off - a.off));
   const cur = xs.find((x) => x.s.id === sel);
   const high = useCalc((x) => new Set(outliers(x).map((o) => o.s.id)));
@@ -38,7 +39,7 @@ function Groups({ w, nb }: { w: World; nb?: string }) {
   const draft = nb && w.nbs.find((n) => n.id === nb)?.setup;
   return (
     <>
-      <div className="row sp wrap"><div><h1>{draft ? `${xs.length} שירותים בתוכנית` : `${full} קבוצות מלאות, ${low === 1 ? "אחת כמעט ריקה" : `${low} כמעט ריקות`}`}</h1><p className="mut">{draft ? "ייפתחו ביום פתיחת השכונה" : "דיווח וביטולים בארבעת השבועות האחרונים"}</p></div><Btn v="main" icon="Plus" onClick={() => setAdd(true)}>להוסיף קבוצה</Btn></div>
+      <div className="row sp wrap"><div><h1>{draft ? `${xs.length + goods.length} שירותים בתוכנית` : `${full} קבוצות מלאות, ${low === 1 ? "אחת כמעט ריקה" : `${low} כמעט ריקות`}`}</h1><p className="mut">{draft ? "ייפתחו ביום פתיחת השכונה" : "דיווח וביטולים בארבעת השבועות האחרונים"}</p></div><Btn v="main" icon="Plus" onClick={() => setAdd(true)}>להוסיף קבוצה</Btn></div>
       <Pick w={w} base="services" nb={nb} setup />
       {!draft && <div className="chips" role="group" aria-label="מיון">{([["fill", "תפוסה נמוכה קודם"], ["wait", "תור ארוך קודם"], ["rep", "דיווח חסר קודם"]] as [Sort, string][]).map(([k, t]) => <button type="button" className="chip" key={k} aria-pressed={by === k} onClick={() => setBy(k)}>{t}</button>)}</div>}
       {rows.length ? (
@@ -50,6 +51,7 @@ function Groups({ w, nb }: { w: World; nb?: string }) {
               <td className="num hide-m">{high.has(g.s.id) ? <Tag tone="amber">{priceOf(g.s)} ₪, חריג</Tag> : `${priceOf(g.s)} ₪`}</td><td className="num">{g.wait || ""}</td><td className="num">{g.rep < 1 ? <Tag tone="red">{pct(g.rep)}</Tag> : pct(g.rep)}</td><td className="num hide-m">{g.off > 0.1 ? <Tag tone="red">{pct(g.off)}</Tag> : pct(g.off)}</td></tr>))}
         </tbody></table></div>
       ) : <Empty icon="Store" title="עוד אין שירותים">אפשר להוסיף קבוצה, או להעתיק לוח משכונה אחרת במסך ההקמה.</Empty>}
+      {goods.length > 0 && <details className="card pad"><summary style={{ cursor: "pointer", fontWeight: 700 }}>מוצרים: {goods.length}</summary><ul className="facts">{goods.map((s) => <li key={s.id}><Icon n="ShoppingBasket" s={18} /><span>{tpl(s).name}, {w.nbs.find((n) => n.id === s.nb)!.name}, {s.provider}, <span style={{ whiteSpace: "nowrap" }}>{priceOf(s)} ₪</span></span></li>)}</ul></details>}
       {cur && <Group w={w} g={cur} close={() => setSel(null)} />}
       {add && <Add w={w} nb={nb} close={() => setAdd(false)} />}
     </>
@@ -118,23 +120,27 @@ function Add({ w, nb, close }: { w: World; nb?: string; close: () => void }) {
   const [place, setPlace] = useState("");
   const [cap, setCap] = useState(T.gym!.cap);
   const k = tplBy(w, key)!;
+  const prod = k.kind === "product";
+  const where = place.trim() || (prod ? "אצלך בבית" : "");
   const [price, setPrice] = useState(T.gym!.price);
   const ref = useCalc((x) => refPrice(x, key, x.nbs.find((n) => n.id === to)?.auth), [key, to]);
   const p = provOf(w, pv);
   const setup = !!w.nbs.find((n) => n.id === to)?.setup;
   const miss = p ? DOC_IDS.filter((d) => docState(w, p, d) === "bad") : DOC_IDS;
-  const stop = !to ? "קודם מקימים שכונה" : !p ? "קודם מוסיפים מפעיל" : !setup && miss.length ? `אי אפשר לפתוח: ל${pv} חסר ${miss.map((d) => DOCS[d].name).join(", ")}` : !days.length ? "לבחור יום" : !place.trim() ? "חסר מקום" : price <= 0 ? "חסר מחיר" : "";
+  const stop = !to ? "קודם מקימים שכונה" : !p ? "קודם מוסיפים מפעיל" : !setup && miss.length ? `אי אפשר לפתוח: ל${pv} חסר ${miss.map((d) => DOCS[d].name).join(", ")}` : !prod && !days.length ? "לבחור יום" : !where ? "חסר מקום" : price <= 0 ? "חסר מחיר" : "";
   return (
-    <Sheet title="קבוצה חדשה" onClose={close} foot={<><Btn v="main" big disabled={!!stop} onClick={() => { act({ t: "svcadd", nb: to, tpl: key, provider: pv, days, hour, place: place.trim(), walk: 7, cap, start: w.day + 7, ...(price !== k.price ? { price } : {}) }); close(); }}>{setup ? "להוסיף לתוכנית" : `לפתוח ב-${dm(w.day + 7)}`}</Btn>{stop && <span className="sm mut" role="status" style={{ alignSelf: "center" }}>{stop}</span>}</>}>
+    <Sheet title="קבוצה חדשה" onClose={close} foot={<><Btn v="main" big disabled={!!stop} onClick={() => { act({ t: "svcadd", nb: to, tpl: key, provider: pv, days: prod ? [] : days, hour: prod ? "" : hour, place: where, walk: prod ? 0 : 7, cap, start: w.day + 7, ...(price !== k.price ? { price } : {}) }); close(); }}>{setup ? "להוסיף לתוכנית" : `לפתוח ב-${dm(w.day + 7)}`}</Btn>{stop && <span className="sm mut" role="status" style={{ alignSelf: "center" }}>{stop}</span>}</>}>
       <div className="col form">
         <label><b>שכונה</b><select value={to} onChange={(e) => setTo(e.target.value)}>{w.nbs.map((n) => <option key={n.id} value={n.id}>{n.name}{n.setup ? ", בהקמה" : ""}</option>)}</select></label>
-        <label><b>סוג שירות</b><select value={key} onChange={(e) => { const n = tplBy(w, e.target.value)!; setKey(n.key); setCap(n.cap); setPrice(n.price); const s = w.services.find((x) => x.tpl === e.target.value); if (s) setPv(s.provider); }}>{[...CAT_IDS, "qol" as const].map((c) => <optgroup key={c} label={CATS[c].name}>{allTpl(w).filter((t) => t.cat === c && t.kind !== "product").map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}</optgroup>)}</select></label>
+        <label><b>סוג שירות</b><select value={key} onChange={(e) => { const n = tplBy(w, e.target.value)!; setKey(n.key); setCap(n.cap); setPrice(n.price); const s = w.services.find((x) => x.tpl === e.target.value); if (s) setPv(s.provider); }}>{[...CAT_IDS, "qol" as const].map((c) => <optgroup key={c} label={CATS[c].name}>{allTpl(w).filter((t) => t.cat === c).map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}</optgroup>)}</select></label>
         {k.desc && <p className="sm mut">{k.desc}</p>}
-        <label><b>מחיר למפגש בשקלים</b><input type="number" className="inp" min={1} value={price} onChange={(e) => setPrice(Math.max(0, Math.round(+e.target.value)))} /><span className="sm mut">{ref ? `המקובל ברשות: ${ref} ₪.${price > ref * 1.25 ? " המחיר הזה יסומן כחריג." : ""}` : `בקטלוג: ${k.price} ₪.`}</span></label>
+        <label><b>{prod ? "מחיר בשקלים" : "מחיר למפגש בשקלים"}</b><input type="number" className="inp" min={1} value={price} onChange={(e) => setPrice(Math.max(0, Math.round(+e.target.value)))} /><span className="sm mut">{ref ? `המקובל ברשות: ${ref} ₪.${price > ref * 1.25 ? " המחיר הזה יסומן כחריג." : ""}` : `בקטלוג: ${k.price} ₪.`}</span></label>
         <label><b>מפעיל</b><select value={pv} onChange={(e) => setPv(e.target.value)}>{w.ops.prov.map((x) => <option key={x.id}>{x.name}</option>)}</select></label>
+        {prod ? <p className="sm mut">מוצר בלי יום ושעה קבועים.</p> : <>
         <div><b>ימים</b><div className="chips" role="group" aria-label="ימים" style={{ marginTop: 6 }}>{[0, 1, 2, 3, 4].map((d) => <button type="button" className="chip" key={d} aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort())}>{DOW[d]}</button>)}</div></div>
         <div className="row"><label className="grow"><b>שעה</b><input type="time" className="inp" value={hour} step={900} onChange={(e) => setHour(e.target.value)} /></label><label className="grow"><b>מקומות</b><input type="number" className="inp" min={4} max={80} value={cap} onChange={(e) => setCap(+e.target.value)} /></label></div>
-        <label><b>מקום</b><input type="text" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="המתנ״ס, חדר 2" /></label>
+        </>}
+        <label><b>מקום</b><input type="text" value={place} onChange={(e) => setPlace(e.target.value)} placeholder={prod ? "אצלך בבית" : "המתנ״ס, חדר 2"} /></label>
       </div>
     </Sheet>
   );

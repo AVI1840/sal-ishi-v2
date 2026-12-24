@@ -99,7 +99,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   back: shape({ comp: id }),
   prov: shape({ name: str(80, 1) }),
   provdoc: shape({ id, doc: oneOf(DOC_IDS), until: nullable(day) }),
-  svcadd: shape({ nb: id, tpl: id, provider: str(80, 1), days: arr(int(0, 6), 7), hour: str(5), place: str(120), walk: int(0, 120), cap: int(1, 500), start: day }, { price: num(0, 2000) }),
+  svcadd: shape({ nb: id, tpl: id, provider: str(80, 1), days: arr(int(0, 6), 7), hour: str(5), place: str(120), walk: int(0, 120), cap: int(1, 999), start: day }, { price: num(0, 2000) }),
   svcset: shape({ id }, { status: oneOf(["open", "paused", "closed"]), cap: int(1, 500) }),
   svcmove: shape({ id, from: day, hour: str(5), place: str(120, 1), provider: str(80, 1) }, { price: num(0, 2000) }),
   hospital: shape({ pid: id, on: bool }),
