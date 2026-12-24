@@ -15,13 +15,14 @@ const offline = (): Plugin => ({
     this.emitFile({
       type: "asset",
       fileName: "sw.js",
-      source: `const V = "sal-${version}", FILES = ${JSON.stringify(files)};
+      source: `const V = "sal-field-${version}", FILES = ${JSON.stringify(files)};
 addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => skipWaiting())));
-addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("sal-") && k !== V).map((k) => caches.delete(k)))).then(() => clients.claim())));
+addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("sal-field-") && k !== V).map((k) => caches.delete(k)))).then(() => clients.claim())));
 addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.includes("/api/")) return;
-  // הדף עצמו: מהרשת, ואם היא לא עונה תוך שלוש שניות, מהמכשיר
+  // הדף עצמו: מהרשת, ואם היא לא עונה תוך שלוש שניות, מהמכשיר. דפים אחרים באותו אתר לא נוגעים בהם
+  if (e.request.mode === "navigate" && u.pathname !== new URL("./", location).pathname && u.pathname !== new URL("./index.html", location).pathname) return;
   if (e.request.mode === "navigate") return e.respondWith(fetch(e.request, { signal: AbortSignal.timeout(3000) }).catch(() => caches.match("./")));
   e.respondWith(caches.match(e.request).then((x) => x || fetch(e.request)));
 });

@@ -56,3 +56,9 @@ describe("המערכת לחוד וההצגה לחוד", () => {
     for (const f of files("apps/show/src")) expect(read(f), f).not.toMatch(/href=|location\.(href|assign|replace)|window\.open/);
   });
 });
+
+describe("מה לא מוצג לפני שיש לו אישור", () => {
+  it("אין במסך ההרחבה הערכת עלות ארצית", () => {
+    expect(read("apps/sal/src/state/State.tsx")).not.toMatch(/עלות חודשית|s\.cost\b/);
+  });
+});

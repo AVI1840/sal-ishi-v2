@@ -118,3 +118,9 @@ export function flag(w: World, p: Person): Item | null {
 export const nextMeasure = (p: Person): number | null => (!p.meas.length ? null : p.meas.length === 1 ? p.meas[0]!.day + MEASURE_EVERY : p.joined + 365 * (p.meas.length - 1));
 export const queue = (w: World, comp: string): Item[] =>
   w.people.filter((p) => compNow(w, p) === comp).map((p) => flag(w, p)).filter((x): x is Item => !!x).sort((a, b) => b.sev - a.sev);
+/** כמה שיחות מלווה מספיקה ביום. השאר ממתין בתור, לפי אותו סדר */
+export const DAILY = 8;
+export function today(w: World, comp: string): { first: Item[]; rest: Item[] } {
+  const all = queue(w, comp);
+  return { first: all.slice(0, DAILY), rest: all.slice(DAILY) };
+}

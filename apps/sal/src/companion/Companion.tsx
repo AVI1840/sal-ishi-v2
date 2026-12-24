@@ -4,7 +4,7 @@ import { BARRIERS, CATS, CAT_IDS, GOALS } from "@sal-ishi/engine/data";
 import { ranked } from "@sal-ishi/engine/match";
 import { when } from "@sal-ishi/engine/world";
 import { myComp } from "../me";
-import { flag, queue, REASON, type Item } from "@sal-ishi/engine/triage";
+import { flag, queue, REASON, type Item, DAILY } from "@sal-ishi/engine/triage";
 import type { Person, World } from "@sal-ishi/engine/types";
 import { ago, dm, DOWS, pct, rel } from "@sal-ishi/engine/util";
 import { act, useCalc, useWorld } from "../store";
@@ -15,7 +15,6 @@ import { Case } from "./Case";
 import { Verify } from "./Verify";
 import { Suggest } from "./Track";
 
-const DAILY = 8;
 export function Companion({ view }: { view: string }) {
   const w = useWorld();
   const [v, id] = view.split("_") as [string, string | undefined];

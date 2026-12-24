@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { allTpl } from "@sal-ishi/engine/catalog";
 import { capOf, live, tpl } from "@sal-ishi/engine/core";
-import { BARRIERS, BARRIER_IDS, BASE, CATS, CAT_IDS, COST, FIRST_DAYS, FLOOR, SMALL, TPL, WALLET } from "@sal-ishi/engine/data";
+import { BARRIERS, BARRIER_IDS, BASE, CATS, CAT_IDS, FIRST_DAYS, FLOOR, SMALL, TPL } from "@sal-ishi/engine/data";
 import { fair, OVER, overs, ready } from "@sal-ishi/engine/fit";
 import { ranked } from "@sal-ishi/engine/match";
 import { byNb, cell, change, needs, outcome, scale, supply, trend, works, type Need } from "@sal-ishi/engine/metrics";
@@ -244,15 +244,12 @@ function Go() {
 function Range({ label, v, set, min, max, step, show, note }: { label: string; v: number; set: (n: number) => void; min: number; max: number; step: number; show: string; note?: string }) {
   return <label className="rng"><span className="row sp"><span>{label}</span><b className="num">{show}</b></span><input type="range" min={min} max={max} step={step} value={v} onChange={(e) => set(Number(e.target.value))} aria-valuetext={show} />{note && <span className="sm mut">{note}</span>}</label>;
 }
-const mil = (x: number) => (x >= 1e6 ? `${(x / 1e6).toLocaleString("he-IL", { maximumFractionDigits: x >= 1e8 ? 0 : 1 })} מיליון ₪` : `${num(x)} ₪`);
 function Scale() {
   const [people, setP] = useState(16000);
   const [ratio, setR] = useState(75);
   const [util, setU] = useState(0.7);
   const [hire, setH] = useState(20);
   const s = useCalc((x) => scale(x, { people, ratio, util, hire }), [people, ratio, util, hire]);
-  const parts: [string, number, string][] = [["שירותים שנצרכו", s.cost.used, "#1A385B"], ["ליווי", s.cost.companion, "#2C8C7E"], ["תשתית קהילתית", s.cost.community, "#8CCFC3"], ["ניהול", s.cost.overhead, "#CFCBC0"]];
-  const tot = parts.reduce((a, x) => a + x[1], 0);
   const big = s.cats.slice().sort((a, b) => b.need - a.need)[0]!;
   return (
     <div className="page">
@@ -268,12 +265,6 @@ function Scale() {
         </section>
         <div className="col" style={{ gap: 18 }}>
           <p className="lead" style={{ fontSize: 23 }}>{s.months > 12 ? `צוואר הבקבוק הוא גיוס: ${num(s.comps)} מלוות, ${s.months} חודשים בקצב הזה.` : `${num(s.comps)} מלוות אפשר לגייס ב-${s.months} חודשים. האתגר הוא לפתוח ${num(s.groups)} קבוצות.`}</p>
-          <section className="card pad col">
-            <div className="row sp wrap"><h2>עלות חודשית</h2><b className="num" style={{ fontSize: 22 }}>{mil(tot)}</b></div>
-            <div className="stack" role="img" aria-label={parts.map((x) => `${x[0]} ${mil(x[1])}`).join(", ")}>{parts.map((x) => <i key={x[0]} style={{ width: `${(x[1] / tot) * 100}%`, background: x[2] }} />)}</div>
-            <ul className="col" style={{ gap: 6 }}>{parts.map((x) => <li key={x[0]} className="row"><i style={{ width: 12, height: 12, borderRadius: 3, background: x[2] }} /><span className="grow">{x[0]}</span><span className="num">{mil(x[1])}</span></li>)}</ul>
-            <p className="sm mut">משלמים רק על שירות שניתן. בניצול מלא: {mil(s.cost.total)}, לפי {COST.total} ₪ לאדם בחודש, מתוכם {WALLET} בסל.</p>
-          </section>
           <section className="card pad">
             <h2>קבוצות שבועיות שצריך</h2>
             <p className="sm mut">הכי הרבה ב{CATS[big.c].name}</p>
@@ -281,7 +272,7 @@ function Scale() {
           </section>
         </div>
       </div>
-      <p className="sm mut">מה החישוב מניח: אותו תמהיל שירותים וקשיים כמו כאן, קבוצות ב-85% תפוסה, מחיר אחיד. הוא לא יודע לחזות מחסור במדריכים או הבדלים בין ערים.</p>
+      <p className="sm mut">מה החישוב מניח: אותו תמהיל שירותים וקשיים כמו כאן וקבוצות ב-85% תפוסה. הוא לא יודע לחזות מחסור במדריכים או הבדלים בין ערים.</p>
     </div>
   );
 }

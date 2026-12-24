@@ -8,7 +8,7 @@ import { ranked } from "@sal-ishi/engine/match";
 import { ready } from "@sal-ishi/engine/fit";
 import { needs, works } from "@sal-ishi/engine/metrics";
 import { HAIM, RONIT, slipOf, waiting } from "@sal-ishi/practice/story";
-import { queue } from "@sal-ishi/engine/triage";
+import { today } from "@sal-ishi/engine/triage";
 import type { BarrierId, Fix, GoalId, Person, Service, World } from "@sal-ishi/engine/types";
 import { DOW, num, pct } from "@sal-ishi/engine/util";
 import { act, reset, useCalc, useWorld } from "./store";
@@ -242,7 +242,7 @@ function Week({ w, h, bad, tight }: { w: World; h: Person; bad?: string; tight?:
 
 function Ronit({ w, h, ph, why, choose }: { w: World; h: Person; ph: Phase; why: BarrierId | null; choose: (i: Idea) => void }) {
   const n = w.people.filter((p) => p.comp === RONIT).length;
-  const q = useCalc((x) => queue(x, RONIT).length);
+  const q = useCalc((x) => today(x, RONIT));
   const xs = useMemo(() => (ph === "ronit" && why ? ideas(w, h, why) : []), [ph, why, w.day]);
   const log = w.log.filter((l) => l.pid === HAIM && l.kind !== "view" && (ph !== "back" || l.kind === "act")).slice(ph === "back" ? -3 : -5).reverse();
   const e = slipOf(w, h);
@@ -263,7 +263,7 @@ function Ronit({ w, h, ph, why, choose }: { w: World; h: Person; ph: Phase; why:
         ) : ph === "state" || ph === "wide" || ph === "land" ? (
           <p className="ct">חיים ממשיך להגיע. רונית פנויה למי שצריך אותה עכשיו.</p>
         ) : (
-          <p className="ct"><b className="num">{q}</b> אנשים צריכים אותה היום. {n - q} בסדר.</p>
+          <p className="ct"><b className="num">{q.first.length}</b> שיחות להיום, לפי דחיפות.{q.rest.length ? ` עוד ${q.rest.length} בתור.` : ""}</p>
         )}
         {ph === "back" && evidence && <div className="ev"><b>{evidence.companion.big}</b><span>{evidence.companion.text}<small>{evidence.companion.note}</small></span></div>}
         {ph !== "ronit" && (
