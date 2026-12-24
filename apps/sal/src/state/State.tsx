@@ -11,18 +11,29 @@ import { go } from "../nav";
 import { act, useCalc, useWorld } from "../store";
 import { Btn, Icon, Tag, Trend } from "../ui/kit";
 import { Shell } from "../ui/Shell";
+import { Goals } from "./Goals";
 import { Kpis, PolicyView } from "./Kpis";
+import { Learned } from "./Learned";
+import { Places } from "./Places";
+
+/** כל מה שהיה במטה, מאחורי "המספרים המלאים" */
+const FULL: [string, string][] = [["now", "תמונת מצב"], ["supply", "היצע וחוסרים"], ["kpis", "מדדים"], ["works", "תוצאות והוגנות"], ["scale", "הרחבה"], ["rules", "כללים ובקרה"]];
 
 export function State({ view }: { view: string }) {
   const w = useWorld();
   const n = useCalc((x) => needs(x).length);
+  const v = view === "numbers" ? "now" : view;
+  const full = FULL.some((x) => x[0] === v);
   return (
     <Shell
-      base="state" cur={view || "now"} who={{ name: "מטה התוכנית", role: "נתונים מצטברים", first: "מ", last: "" }}
-      items={[["now", "תמונת מצב", "Gauge", n || undefined], ["supply", "היצע וחוסרים", "LayoutGrid"], ["kpis", "מדדים", "Target"], ["works", "תוצאות", "ChartNoAxesColumn"], ["scale", "הרחבה", "Expand"], ["rules", "כללים ובקרה", "SlidersHorizontal"]]}
+      base="state" cur={full ? "numbers" : v || "goals"} who={{ name: "מטה התוכנית", role: "נתונים מצטברים", first: "מ", last: "" }}
+      items={[["goals", "מטרות התוכנית", "Target", n || undefined], ["places", "איפה להתמקד", "MapPin"], ["learn", "מה למדנו", "Lightbulb"], ["numbers", "המספרים המלאים", "Table"]]}
       foot={`בלי שמות ובלי תיקים. קבוצה של פחות מ-${SMALL} אנשים לא מוצגת.`}
     >
-      {view === "supply" ? <Supply w={w} /> : view === "kpis" ? <Kpis /> : view === "works" ? <Works w={w} /> : view === "scale" ? <Scale /> : view === "rules" ? <RulesView w={w} /> : <Now w={w} />}
+      {v === "places" ? <Places w={w} /> : v === "learn" ? <Learned /> : !full ? <Goals w={w} /> : <>
+        <div className="chips sub" role="group" aria-label="המספרים המלאים">{FULL.map(([k, t]) => <button type="button" className="chip" key={k} aria-pressed={v === k} onClick={() => go(`state-${k}`)}>{t}</button>)}</div>
+        {v === "supply" ? <Supply w={w} /> : v === "kpis" ? <Kpis /> : v === "works" ? <Works w={w} /> : v === "scale" ? <Scale /> : v === "rules" ? <RulesView w={w} /> : <Now w={w} />}
+      </>}
     </Shell>
   );
 }

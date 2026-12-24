@@ -135,3 +135,13 @@ describe("ביקוש גדול", () => {
     }
   });
 });
+
+describe("שדה הנקודות: תא מוסתר לא נעלם מהשדה", () => {
+  it("מי שלא מפורטים מוצגים יחד, בלי לגלות יותר ממה שכבר ידוע", () => {
+    for (const p of places(w)) {
+      const shown = Object.values({ m: p.field.moving, n: p.field.need, s: p.field.start }).filter((x): x is number => x !== null && x !== 1).reduce((a, b) => a + b, 0);
+      expect(shown + p.rest, p.name).toBe(p.n);
+      if (p.rest) expect(p.rest).toBeGreaterThanOrEqual(SMALL);
+    }
+  });
+});

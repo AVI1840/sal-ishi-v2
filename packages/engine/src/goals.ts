@@ -106,7 +106,7 @@ export const goals = agg("goals", (w: World): Goal[] => {
     person("choice", "בחירה ועצמאות", Q.choice, { value: up(Q.choice), what: "מרגישים שהם בוחרים בעצמם", note: "לפי שאלון, לא לפי הערכת הצוות", next: { title: "להרחיב את הבחירה", text: `בחירה אמיתית דורשת לפחות שלושה סוגי שירות בכל תחום. חסר ב-${supply(w).filter((s) => !s.ok).length} מקומות.`, go: "places" } }),
     {
       key: "equal", who: "state", name: "שוויון", value: `${gap} נק׳`, what: "פער ניצול בין רמת סיעוד 1 לרמה 3", note: `בין שפות: ${spread} נק׳`, evidence: "measured",
-      weak: { title: "לפי רמת סיעוד", bars: lv.map((l) => bar(`רמה ${l.level}`, l.n >= SMALL ? l.util : null)) },
+      weak: { title: "לפי רמת סיעוד", bars: worst(lv.map((l) => bar(`רמה ${l.level}`, l.n >= SMALL ? l.util : null))) },
       drivers: { title: "לפי שפה", bars: langs, lines: [], note: "ניצול הסל ב-30 יום, מי שבתוכנית חודש ומעלה." },
       next: { title: "שירותים שמגיעים הביתה", text: `${pct(lv[2]!.other)} מהאנשים ברמה 3 לא יוצאים מהבית, בהשהיה או יצאו מהתוכנית.`, go: "places" },
     },
@@ -140,6 +140,8 @@ export interface Place {
   late: number;
   first: number;
   field: NbField;
+  /** מי שהתאים שלהם מוסתרים, יחד. אפשר להציג: זה מה שנשאר אחרי התאים הגלויים */
+  rest: number;
   cats: { cat: Cat; n: number; ok: boolean; asked: number }[];
   /** כמה נמדדו פעמיים. 1: פחות מהסף */
   two: number;
@@ -154,10 +156,12 @@ export const places = agg("places", (w: World): Place[] => {
   const fl = field(w).map(hide);
   const sup = supply(w);
   const rows = nb.map((b) => {
+    const cells = fl.find((x) => x.id === b.id)!;
+    const left = b.n - [cells.moving, cells.need, cells.start].reduce((a: number, x) => a + (x !== null && x !== 1 ? x : 0), 0);
     const ps = twice(here(w).filter((p) => p.nb === b.id));
     const out = ([["יוצאים יותר", Q.out], ["פוגשים יותר", Q.people], ["פחות לבד", Q.alone]] as const).map(([name, i]) => bar(name, rate(ps.filter((p) => delta(p, i) > 0).length, ps.length)));
     return {
-      id: b.id, name: b.name, n: b.n, util: b.util, load: b.load, late: mask(b.late), first: b.first, field: fl.find((x) => x.id === b.id)!,
+      id: b.id, name: b.name, n: b.n, util: b.util, load: b.load, late: mask(b.late), first: b.first, field: cells, rest: left >= SMALL ? left : 0,
       cats: sup.filter((s) => s.nb === b.id).map((s) => ({ cat: s.cat, n: s.n, ok: s.ok, asked: mask(s.asked) })), two: mask(ps.length), out,
     };
   });
