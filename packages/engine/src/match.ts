@@ -72,6 +72,8 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
   const fit = Math.max(0, Math.min(1, 0.85 - bad.length * 0.4 + solves.length * 0.25 + pf.add - sour));
   const home = ["home", "remote", "product"].includes(t.kind);
   const near = home ? 1 : Math.max(0.15, 1.15 - s.walk * 0.07);
+  // גם מוצר יכול להיות שובר שצריך ללכת איתו: "לא יוצאים" נאמר רק כשבאמת לא יוצאים
+  const stay = home && !s.walk;
   let social = 0.6;
   let st = "עוד אין מספיק ניסיון";
   if (!light && t.kind !== "product") {
@@ -87,7 +89,7 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
     { id: "motivation", name: "מה חשוב לאדם", score: motivation, weight: r.motivation, text: g ? `מתחבר ל"${GOALS[g].about}", עדיפות ${gi + 1}` : "לא קשור למטרות שנאמרו" },
     { id: "fit", name: "התאמה לקשיים", score: fit, weight: r.fit, text: [solves.length ? `עוזר עם: ${solves.map((b) => BARRIERS[b].about).join(", ")}` : bad.length ? `דורש פתרון: ${bad.map((b) => BARRIERS[b].about).join(", ")}` : pf.yes.length || pf.no.length || sour ? "" : "אין קושי ידוע", ...pf.yes.map((x) => x.replace(", כמו שביקשת", ", כמו שביקש")), ...pf.no, sour ? "בפעם הקודמת לא היה טוב" : ""].filter(Boolean).join(", ") },
     { id: "social", name: "ניסיון של אחרים", score: social, weight: r.social, text: st },
-    { id: "proximity", name: "קרבה", score: near, weight: r.proximity, text: home ? "מגיע הביתה" : `${s.walk} דקות הליכה` },
+    { id: "proximity", name: "קרבה", score: near, weight: r.proximity, text: stay ? "מגיע הביתה" : `${s.walk} דקות הליכה` },
   ];
   const tot = layers.reduce((a, l) => a + l.weight, 0);
   const score = layers.reduce((a, l) => a + l.score * l.weight, 0) / tot;
@@ -99,7 +101,7 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
   else if (solves.includes("digital")) bits.push("לומדים לאט, על הטלפון שלך");
   else if (solves.includes("mood")) bits.push("יש שם מי שמקשיב");
   bits.push(...pf.yes.slice(0, 1).filter((x) => !bits.includes(x) && !(x === "קבוצה קטנה" && solves.includes("shy"))));
-  if (home) bits.push("לא צריך לצאת מהבית");
+  if (stay) bits.push("לא צריך לצאת מהבית");
   else if (s.walk <= 7) bits.push(`${s.walk} דקות הליכה מהבית`);
   return { s, score, layers, why: bits.slice(0, 2).join(". ") + (bits.length ? "." : "אפשרות נוספת בשכונה."), watch: bad, block: check(w, p, s) };
 }

@@ -1,7 +1,7 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
 import { allTpl } from "./catalog";
 import { ASK, BASE, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
-import { active, came, capOf, counts, live, runs, svcOf, tpl, course } from "./core";
+import { active, came, capOf, counts, live, runs, svcOf, tpl, course, util30 } from "./core";
 import { cancelRate, waiting } from "./world";
 import { kept } from "./match";
 import { flag, REASON } from "./triage";
@@ -60,6 +60,24 @@ export const byNb = agg("byNb", (w: World): NbStat[] => {
     };
   });
 });
+export interface NbField {
+  id: string;
+  name: string;
+  /** null: מוסתר, כדי שאי אפשר יהיה לחשב תא קטן מהסכום */
+  moving: number | null;
+  need: number | null;
+  start: number | null;
+}
+/** כמה ימים בתוכנית לפני שאפשר לדעת אם מישהו צריך יד */
+const SETTLED = 35;
+/** לכל שכונה: בתנועה, צריכים יד ובהתחלה. יחד כל המשתתפים */
+export const field = agg("field", (w: World): NbField[] =>
+  live(w).map((nb) => {
+    const ps = w.people.filter((p) => p.nb === nb.id && p.joined <= w.day);
+    const old = ps.filter((p) => p.joined <= w.day - SETTLED);
+    const need = old.filter((p) => util30(w, p) < w.rules.redFlag).length;
+    return { id: nb.id, name: nb.name, moving: old.length - need, need, start: ps.length - old.length };
+  }));
 export const trend = agg("trend", (w: World) => Array.from({ length: 12 }, (_, i) => { const d = w.day - (11 - i) * 7; return { d, u: utilOf(w, () => true, d) }; }));
 
 export interface Supply {
@@ -96,6 +114,8 @@ export interface Need {
   cost: string;
   owner: string;
   size: number;
+  /** לפני ואחרי צפוי. רק כשאפשר לחשב אותו מהמספרים עצמם */
+  shift?: { label: string; from: number; to: number; max: number };
 }
 /** מה דורש החלטה. כל כרטיס נגזר מהנתונים של אותו יום, ונעלם כשהבעיה נפתרת או כשהוחלט. */
 export const needs = agg("needs", (w: World): Need[] => {
@@ -113,7 +133,11 @@ export const needs = agg("needs", (w: World): Need[] => {
       if (done(`open|${nb.id}|${t.key}`)) continue;
       if (wt + ask < 7 || (!wt && c.ok)) continue;
       const month = Math.round(4.33 * t.price * Math.min(t.cap, wt + ask));
+      // קבוצה אחת נוספת: מי שלא ייכנס אליה נשאר בלי מענה. כשאחד המספרים קטן לא מציגים, כדי שלא יתגלה
+      const small = (n: number) => n > 0 && n < SMALL;
+      const shift = small(wt) || small(ask) ? undefined : { label: "בלי מענה", from: wt + ask, to: Math.max(0, wt + ask - t.cap), max: wt + ask };
       out.push({
+        ...(shift ? { shift } : {}),
         key: `open|${nb.id}|${t.key}`, title: wt ? `${nm(nb.id)}: ממתינים ל${t.short}` : `${nm(nb.id)}: אין ${t.short}`, size: wt * 1.6 + ask + (c.ok ? 0 : 12),
         why: wt ? `${num(wt)} אנשים מחכים, והקבוצה הקיימת מלאה.` : `${num(ask)} ביקשו ואין בשכונה. ${CATS[t.cat].name}: ${c.n} מתוך ${FLOOR} שירותים נדרשים.`,
         facts: [["ממתינים", cell(wt)], ["ביקשו ואין", cell(ask)], ["תפוסה", have.length ? `${have.reduce((a, s) => a + s.taken, 0)}/${have.reduce((a, s) => a + capOf(s), 0)}` : "אין שירות"], ["התמדה", pctN(kept(w, t.key))]],
@@ -126,10 +150,12 @@ export const needs = agg("needs", (w: World): Need[] => {
     const key = `load|${nb.id}|`;
     if (load <= w.rules.caseload || done(key)) continue;
     const s = byNb(w).find((x) => x.id === nb.id)!;
+    const next = Math.round((load * cs) / (cs + 1));
     out.push({
+      shift: { label: "אנשים למלווה", from: load, to: next, max: Math.max(load, w.rules.caseload) },
       key, title: `${nb.name}: עומס על המלוות`, size: 34, why: `${load} אנשים למלווה, מעל התקן של ${w.rules.caseload}. ${cell(s.late)} פניות עברו את מועד הטיפול.`,
       facts: [["אנשים למלווה", String(load)], ["פניות באיחור", cell(s.late)], ["מימוש", pct(s.util)], ["דגל אדום", cell(s.low)]],
-      yes: "לאשר מלווה נוספת", then: `מתחילה ב-${dm(w.day + 14)}. העומס יורד ל-${Math.round((load * cs) / (cs + 1))}, ובודקים שוב ב-${dm(w.day + 42)}.`, cost: `${num(COST.companion * w.rules.caseload)} ₪ בחודש, מרכיב הליווי`, owner: "הרשות המקומית",
+      yes: "לאשר מלווה נוספת", then: `מתחילה ב-${dm(w.day + 14)}. העומס יורד ל-${next}, ובודקים שוב ב-${dm(w.day + 42)}.`, cost: `${num(COST.companion * w.rules.caseload)} ₪ בחודש, מרכיב הליווי`, owner: "הרשות המקומית",
     });
   }
   for (const nb of live(w)) {
