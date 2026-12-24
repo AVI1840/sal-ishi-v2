@@ -42,7 +42,7 @@ export function Detail({ w, p, s, rec, close, done }: S & { s: Service; rec?: bo
     <Sheet
       title={x(t.name)} onClose={close}
       foot={
-        !blk ? <Btn v="ok" big wide icon="Check" onClick={join}>{one ? x("להזמין") : x("להירשם")}</Btn>
+        !blk ? <Btn v="ok" big wide icon="Check" onClick={join}>{one ? x("להזמין") : x("להצטרף")}</Btn>
         : blk.code === "full" ? <Btn v="main" big wide onClick={join}>{x("להיכנס לתור")}</Btn>
         : outs.length ? <Btn v="ok" big wide icon="ArrowLeftRight" disabled={!pick} onClick={join}>{x("להחליף")}</Btn>
         : <Btn big wide icon="Phone" onClick={() => { act({ t: "callback", pid: p.id }); done(x("ביקשנו מ{c} להתקשר אליך עד מחר.", { c: comp })); }}>{x("לדבר על זה עם {c}", { c: comp })}</Btn>

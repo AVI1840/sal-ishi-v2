@@ -84,7 +84,7 @@ function Work({ w, view, role, local }: { w: World; view: string; role: string; 
         </section>
       )}
       <div className="stage"><main id="main" tabIndex={-1}>
-        {me.role === "citizen" ? <div className="cst"><div className="phone"><Citizen pid={myPid()} /></div></div> : me.role === "companion" ? <Companion view={v} /> : me.role === "provider" ? <Provider view={v} /> : me.role === "ops" ? <Manage view={v} /> : <State view={v} />}
+        {me.role === "citizen" ? <div className="cst"><div className="phone"><Citizen pid={myPid()} view={v} /></div></div> : me.role === "companion" ? <Companion view={v} /> : me.role === "provider" ? <Provider view={v} /> : me.role === "ops" ? <Manage view={v} /> : <State view={v} />}
       </main></div>
       {help && <Help role={me.role} close={() => setHelp(false)} />}
       {find && <Finder w={w} close={() => setFind(false)} />}
