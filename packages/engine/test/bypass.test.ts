@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { view, type User } from "../src/access";
 import { step, type Book, type Identity } from "../src/step";
 import { USERS } from "@sal-ishi/practice/users";
-import { attempts, seed, type Mode } from "./bypass";
+import { attempts, keep, seed, type Mode } from "./bypass";
 import { SAID } from "./bypass.said";
 
 function engine(): Mode {
@@ -19,6 +19,7 @@ function engine(): Mode {
 describe("ניסיונות עקיפה, במנוע", () => {
   it("כולם נחסמים, עם אותן תשובות, בלי שנרשם דבר", async () => {
     const xs = await attempts(engine());
+    keep("engine", xs);
     expect(xs.map((x) => [x.n, x.say])).toEqual(SAID);
     expect(xs.map((x) => x.added)).toEqual(SAID.map(() => 0));
   }, 60_000);

@@ -1,10 +1,12 @@
 // הקמת שכונות ואנשים למבחן עומס, וקהל שעובד עליהן בבת אחת דרך הרשת. הכול בדוי.
 import { randomUUID } from "node:crypto";
 import type { User } from "@sal-ishi/engine/access";
+import { rosterOn } from "@sal-ishi/engine/attendance";
 import { TPL } from "@sal-ishi/engine/data";
 import type { Action, Intake } from "@sal-ishi/engine/types";
+import { wd } from "@sal-ishi/engine/util";
 import { sign } from "../src/auth";
-import type { Service } from "../src/service";
+import { Refused, type Service } from "../src/service";
 
 export const pick = <X,>(xs: X[], i: number) => xs[((i % xs.length) + xs.length) % xs.length]!;
 const HQ: User = { id: "hq", name: "ניהול", role: "ops", hq: true };
@@ -37,7 +39,11 @@ export async function build(s: Service, o: { people: number; nbs: number; provs:
   for (const [i, p] of s.world.people.slice().entries()) {
     const u: User = { id: "c", name: "מלווה", role: "companion", comp: p.comp };
     await go({ t: "welcome", pid: p.id, goals: ["people", "move"], barriers: [], a: [1, 1, 1, 1, 1, 1], channel: "app" }, u);
-    for (const k of [0, 5, 9]) await go({ t: "enroll", pid: p.id, svc: pick(by.get(p.nb)!, i + k).id, role: "companion" }, u);
+    // עד שלוש הרשמות. מה שהכללים דוחים (מעל הסל, אותה שעה, קבוצה מלאה) מדלגים אל הבאה
+    for (let k = 0, got = 0; got < 3 && k < 12; k++) {
+      try { await go({ t: "enroll", pid: p.id, svc: pick(by.get(p.nb)!, i + k * 5).id, role: "companion" }, u); got++; }
+      catch (e) { if (!(e instanceof Refused)) throw e; }
+    }
   }
   return s.world.nbs.filter((n) => n.setup).length;
 }
@@ -52,13 +58,25 @@ export const staff = (s: Service, citizens: number, auth?: string): User[] => [
 export function clicks(s: Service) {
   const mine = new Map<string, string[]>();
   for (const p of s.world.people) (mine.get(p.comp) ?? mine.set(p.comp, []).get(p.comp)!).push(p.id);
+  // המפעיל מדווח על מפגשי היום: בפעם הראשונה דיווח, ואחר כך תיקון
+  const day = s.world.day;
   const runs = new Map<string, string[]>();
-  const came = new Map<string, string[]>();
-  for (const x of s.world.services) if (x.days.length) (runs.get(x.provider) ?? runs.set(x.provider, []).get(x.provider)!).push(x.id);
-  for (const p of s.world.people) for (const e of p.enr) (came.get(e.svc) ?? came.set(e.svc, []).get(e.svc)!).push(e.id);
+  for (const x of s.world.services) if (x.days.includes(wd(day))) (runs.get(x.provider) ?? runs.set(x.provider, []).get(x.provider)!).push(x.id);
+  const rev = new Map<string, number>();
   return (u: User, i: number): Action | null => {
     if (u.role === "companion") { const pid = pick(mine.get(u.comp!) ?? [""], i * 7); return i % 3 ? { t: "talk", pid, note: "שיחה במבחן עומס", barriers: [], fixes: [], consent: "voice" } : { t: "noanswer", pid }; }
-    if (u.role === "provider") { const xs = runs.get(u.prov!); return xs ? { t: "roll", svc: pick(xs, i), came: (came.get(pick(xs, i)) ?? []).slice(0, 15) } : null; }
+    if (u.role === "provider") {
+      const xs = runs.get(u.prov!);
+      if (!xs) return null;
+      const svc = pick(xs, i);
+      const all = rosterOn(s.world, svc, day).slice(0, 15).map((m) => m.e.id);
+      if (!all.length) return null;
+      const at = rev.get(svc) ?? 0;
+      // כל תיקון משנה משהו: פעם בלי האחרון ופעם איתו
+      const came = at % 2 ? all.slice(0, -1) : all;
+      rev.set(svc, at + 1);
+      return at ? { t: "fix", svc, day, rev: at, n: came.length, came, guests: 0, why: "מבחן עומס" } : { t: "report", svc, day, n: came.length, came, guests: 0 };
+    }
     if (u.role === "citizen") return { t: "callback", pid: u.pid! };
     return u.role === "ops" && !u.hq ? { t: "nag", key: `k${i}`, who: "מפעיל 1", text: "תזכורת" } : null;
   };
@@ -101,7 +119,8 @@ export async function drive(base: string, key: string, users: { u: User; next: (
         const t = performance.now();
         const r = await fetch(`${base}/api/actions`, { method: "POST", headers: { cookie: `sal=${sign(key, u.id)}` }, body: JSON.stringify({ id: randomUUID(), a }), signal: AbortSignal.timeout(WAIT) }).catch(() => null);
         writes.push(performance.now() - t);
-        if (!r) miss("write net"); else { if (!r.ok) miss(`write ${r.status}`); await r.text(); }
+        if (!r) miss("write net");
+        else { const said = await r.text(); if (!r.ok) miss(`write ${r.status} ${a.t} ${(JSON.parse(said) as { say?: string }).say ?? ""}`); }
       }
       await world(u).catch(() => miss("read net"));
       await new Promise((q) => setTimeout(q, u.role === "citizen" ? 5000 : 2000 + ((k * 131 + i * 37) % 2000)));

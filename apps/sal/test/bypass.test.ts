@@ -1,7 +1,7 @@
 // מצב שני: גרסת הדפדפן עצמה, עם השמירה במכשיר.
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { World } from "@sal-ishi/engine/types";
-import { attempts, NOW, type Mode } from "../../../packages/engine/test/bypass";
+import { attempts, keep, NOW, type Mode } from "../../../packages/engine/test/bypass";
 import { SAID } from "../../../packages/engine/test/bypass.said";
 
 // אותם נתונים כמו בשני המצבים האחרים
@@ -49,6 +49,7 @@ describe("הודעה אחרי פעולה", () => {
 describe("ניסיונות עקיפה, בגרסת הדפדפן", () => {
   it("כולם נחסמים, עם אותן תשובות, בלי שנרשם דבר", async () => {
     const xs = await attempts(browser);
+    keep("browser", xs);
     expect(xs.map((x) => [x.n, x.say])).toEqual(SAID);
     expect(xs.map((x) => x.added)).toEqual(SAID.map(() => 0));
     expect(logged()).toBeGreaterThan(0);

@@ -268,7 +268,7 @@ function PayLine({ w, r, why, closed, open, show, toggle, confirm, sees, look }:
   const pad = { padding: "10px 12px 0" };
   return (
     <>
-      <tr><td><button type="button" className="lnk" aria-expanded={open} onClick={toggle}>{r.prov}</button></td><td className="num hide-m">{num(r.sessions)}</td><td className="num">{num(r.came)}</td><td className="num hide-m">{num(r.missed)}</td><td className="num"><button type="button" className="lnk num" aria-label={`פירוק הסכום של ${r.prov}`} onClick={() => look({})}><b>{num(r.due)}</b></button></td>
+      <tr><td><button type="button" className="lnk" aria-expanded={open} onClick={toggle}>{r.prov}</button></td><td className="num hide-m">{num(r.sessions)}</td><td className="num">{num(r.came)}</td><td className="num hide-m">{num(r.missed)}</td><td className="num"><button type="button" className="lnk num" aria-label={`${num(r.due)} ₪, פירוק הסכום של ${r.prov}`} onClick={() => look({})}><b>{num(r.due)}</b></button></td>
         <td><div className="row wrap">{approved ? <Tag tone={r.paid!.st === "paid" ? "green" : "blue"}>{r.paid!.st === "paid" ? "שולם" : `אושר ${dm(r.paid!.day)}`}</Tag> : <>
           {b && <Tag tone={closed ? "red" : ""}>{b}</Tag>}{!sees ? !b && "דווח" : <Btn onClick={() => { if (why) { setSaid(why); show(); } else confirm(); }}>{back ? "לאשר שוב" : "לאשר"}</Btn>}</>}</div></td></tr>
       {open && <tr className="sub"><td colSpan={6}>

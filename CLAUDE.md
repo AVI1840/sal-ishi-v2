@@ -24,6 +24,7 @@ npm run dev:sal              # המסכים החדשים, פורט 5177
 npm run dev:live             # הגרסה הקיימת להשוואה, פורט 5176
 npm run build:field-server   # השרת והמסכים שלו: dist/server, dist/sal-app
 npm run build:show           # המסלול המודרך: dist/show
+TEST_DATABASE_URL=postgres://... npm run proof   # הכול יחד, ודף הוכחות: dist/proof
 ```
 
 בסוף כל חבילה מדווחים: מה עבר, מה לא, ומה נשאר פתוח.

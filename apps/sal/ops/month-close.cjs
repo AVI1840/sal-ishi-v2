@@ -138,6 +138,17 @@ async function scenario(browser, size, viewport) {
   const treasury = await open("חשבות");
   const t = treasury.locator("main .card.xs").last().locator("tbody>tr:not(.sub)", { has: treasury.locator("button.lnk", { hasText: prov }) }).first();
   await t.locator("button.lnk").first().click();
+  // התשלום חוזר פעם אחת: מאשרים שוב את אותו חשבון, ורק אז נרשמת אסמכתה
+  await treasury.getByLabel("תשובת הכספים").fill("מספר חשבון שגוי");
+  await treasury.getByRole("button", { name: "חזר", exact: true }).click();
+  await treasury.locator(".said").getByText("נרשם שהתשלום חזר").waitFor();
+  await fin.bringToFront();
+  await fin.locator("button.chip", { hasText: "דצמבר" }).click();
+  await line(prov).getByRole("button", { name: "לאשר שוב" }).click();
+  await dialog(fin).getByRole("button", { name: /^לאשר [\d,]+ ₪/ }).click();
+  await fin.locator(".said").getByText("אושר לתשלום").waitFor();
+  need(sum(await dueBtn(prov).innerText()) === due, "החשבון השתנה אחרי שהתשלום חזר");
+  await treasury.bringToFront();
   await treasury.getByLabel("תשובת הכספים").fill("A-2001");
   await treasury.getByRole("button", { name: "שולם", exact: true }).click();
   await treasury.locator(".said").getByText("נרשם שהתשלום בוצע").waitFor();
@@ -145,7 +156,7 @@ async function scenario(browser, size, viewport) {
 
   need(!errors.length, errors.join("\n"));
   await ctx.close();
-  console.log(`${size}: ${prov}, אושרו ${due}, עוכבו ${held} ועברו לחשבון הבא, ${removed} הגעות הוסרו בדיעבד. עבר`);
+  console.log(`${size}: ${prov}, אושרו ${due}, עוכבו ${held} ועברו לחשבון הבא, ${removed} הגעות הוסרו בדיעבד, תשלום חזר ונשלח שוב. עבר`);
 }
 
 (async () => {

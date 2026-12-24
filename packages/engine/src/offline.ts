@@ -1,5 +1,6 @@
 // בלי רשת: התמונה האחרונה מהשרת, ועליה הפעולות שמחכות, באותם כללים ובאותן הרשאות.
 // זו תצוגה בלבד. הרישום נעשה בשרת, כשהפעולות מגיעות אליו.
+import { ACTION_NAMES } from "./names";
 import type { User } from "./access";
 import { tpl } from "./core";
 import { keep, redo, step, ENGINE, type Book, type Identity } from "./step";
@@ -60,16 +61,10 @@ export function remap<A>(a: A, map: Record<string, string>): A {
   return a;
 }
 
-const NAMES: Partial<Record<Action["t"], string>> = { verify: "אימות הגעה", verifyset: "הכרעה באימות",
-  report: "דיווח נוכחות", fix: "תיקון נוכחות", fixask: "בקשת תיקון", svcoff: "ביטול מפגש", deliver: "אישור אספקה",
-  enroll: "רישום לשירות", propose: "הצעה לשירות", leave: "הפסקת שירות", swap: "החלפת שירות", cancel: "ביטול הגעה", guest: "שיוך אורח",
-  talk: "תיעוד שיחה", noanswer: "לא הייתה תשובה", welcome: "שיחת היכרות", measure: "שאלות המדידה", edit: "עדכון פרטים", case: "דיווח על אירוע",
-  hospital: "עדכון אשפוז", book: "קביעת שיחה או ביקור", view: "פתיחת תיק", exit: "יציאה מהתוכנית", limit: "שאלת הבטיחות",
-};
 /** מה הייתה הפעולה, במילים של מי שעשה אותה */
 export function describeAction(w: World, a: Action): string {
   const x = a as { pid?: string; svc?: string; day?: number };
   const p = x.pid ? w.people.find((y) => y.id === x.pid) : undefined;
   const s = x.svc ? w.services.find((y) => y.id === x.svc) : undefined;
-  return [NAMES[a.t] ?? "פעולה", p ? `${p.first} ${p.last}`.trim() : "", s ? tpl(s).name : "", s && x.day !== undefined ? dm(x.day) : ""].filter(Boolean).join(", ");
+  return [ACTION_NAMES[a.t], p ? `${p.first} ${p.last}`.trim() : "", s ? tpl(s).name : "", s && x.day !== undefined ? dm(x.day) : ""].filter(Boolean).join(", ");
 }
