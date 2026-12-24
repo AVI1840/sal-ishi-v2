@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { allTpl } from "@sal-ishi/engine/catalog";
 import { capOf, live, tpl } from "@sal-ishi/engine/core";
 import { BARRIERS, BARRIER_IDS, BASE, CATS, CAT_IDS, COST, FIRST_DAYS, FLOOR, SMALL, TPL, WALLET } from "@sal-ishi/engine/data";
 import { fair, OVER, overs, ready } from "@sal-ishi/engine/fit";
@@ -110,7 +111,7 @@ function Supply({ w }: { w: World }) {
   const [nb, cat] = sel.split("|");
   const at = rows.find((r) => r.nb === nb && r.cat === cat)!;
   const list = w.services.filter((s) => s.nb === nb && s.status !== "closed" && tpl(s).cat === cat);
-  const miss = TPL.filter((t) => t.cat === cat && BASE(t) && !w.services.some((s) => s.nb === nb && s.tpl === t.key));
+  const miss = allTpl(w).filter((t) => t.cat === cat && BASE(t) && !w.services.some((s) => s.nb === nb && s.tpl === t.key));
   const short = rows.filter((r) => !r.ok).length;
   const tight = rows.filter((r) => r.ok && r.wait >= SMALL).length;
   const name = w.nbs.find((x) => x.id === nb)!.name;

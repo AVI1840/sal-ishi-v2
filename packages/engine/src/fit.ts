@@ -1,5 +1,5 @@
 // מה שקורה סביב ההתאמה: חלופה כשמשהו לא מתאים, איך היה, בחירה של המלווה בניגוד להמלצה, אירועים, והאם ההתאמה הוגנת.
-import { BODY, CAT_IDS, FLOOR, SMALL } from "./data";
+import { isBody, CAT_IDS, FLOOR, SMALL } from "./data";
 import { check, live, runs, say, slot, svcOf, tpl } from "./core";
 import { match, ranked, type Match } from "./match";
 import { agg } from "./agg";
@@ -46,7 +46,7 @@ export function alternatives(w: World, p: Person, svc: string, why: NopeId, eid?
     switch (why) {
       case "time": return !!x.hour && slot(x) < 13 !== slot(s) < 13 && same(x);
       case "far": return (x.walk < s.walk || !x.walk) && same(x);
-      case "hard": return y.key !== t.key && (y.helps.includes("fall") || !BODY.has(y.key)) && !y.hard.includes("fall") && same(x);
+      case "hard": return y.key !== t.key && (y.helps.includes("fall") || !isBody(y)) && !y.hard.includes("fall") && same(x);
       case "people": return y.key !== t.key && cosy(x) && !y.hard.includes("shy") && same(x);
       case "dull": return y.key !== t.key && y.goals.some((g) => p.goals.includes(g)) && y.goals[0] !== t.goals[0];
     }

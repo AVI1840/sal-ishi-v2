@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { capOf, full as fullName, priceOf, tpl } from "@sal-ishi/engine/core";
 import { outliers, refPrice } from "@sal-ishi/engine/policy";
-import { CATS, CAT_IDS, T, TPL } from "@sal-ishi/engine/data";
+import { allTpl, catalogFile, checkCatalog, tplBy } from "@sal-ishi/engine/catalog";
+import { CATS, CAT_IDS, T } from "@sal-ishi/engine/data";
+import { net } from "../link";
+import { readXlsx } from "../xlsx";
 import { DOCS, DOC_IDS, docState, groups, LOW_FILL, provOf, ready, type Fill } from "@sal-ishi/engine/ops";
 import type { DocId, Provider, World } from "@sal-ishi/engine/types";
 import { changePreview, moveBlock, type Move } from "@sal-ishi/engine/move";
@@ -9,14 +12,14 @@ import { DOW, DOWS, dm, fromIso, iso, pct } from "@sal-ishi/engine/util";
 import { go } from "../nav";
 import { act, useCalc } from "../store";
 import { Btn, Empty, Icon, Sheet, Tag } from "../ui/kit";
-import { Pick } from "./Manage";
+import { Pick, Save } from "./Manage";
 
 /** הקבוצות והמפעילים: תפוסה, אמינות, מסמכים */
-export function Services({ w, nb, prov }: { w: World; nb?: string; prov: boolean }) {
+export function Services({ w, nb, prov, cat }: { w: World; nb?: string; prov: boolean; cat?: boolean }) {
   return (
     <div className="page">
-      <div className="chips" role="group" aria-label="תצוגה"><button type="button" className="chip" aria-pressed={!prov} onClick={() => go("manage-services")}>קבוצות</button><button type="button" className="chip" aria-pressed={prov} onClick={() => go("manage-services_prov")}>מפעילים</button></div>
-      {prov ? <Provs w={w} /> : <Groups w={w} nb={nb} />}
+      <div className="chips" role="group" aria-label="תצוגה"><button type="button" className="chip" aria-pressed={!prov && !cat} onClick={() => go("manage-services")}>קבוצות</button><button type="button" className="chip" aria-pressed={prov} onClick={() => go("manage-services_prov")}>מפעילים</button>{net.me?.hq && <button type="button" className="chip" aria-pressed={!!cat} onClick={() => go("manage-services_cat")}>קטלוג</button>}</div>
+      {cat && net.me?.hq ? <Catalog w={w} /> : prov ? <Provs w={w} /> : <Groups w={w} nb={nb} />}
     </div>
   );
 }
@@ -114,6 +117,7 @@ function Add({ w, nb, close }: { w: World; nb?: string; close: () => void }) {
   const [hour, setHour] = useState("10:00");
   const [place, setPlace] = useState("");
   const [cap, setCap] = useState(T.gym!.cap);
+  const k = tplBy(w, key)!;
   const [price, setPrice] = useState(T.gym!.price);
   const ref = useCalc((x) => refPrice(x, key, x.nbs.find((n) => n.id === to)?.auth), [key, to]);
   const p = provOf(w, pv);
@@ -121,18 +125,49 @@ function Add({ w, nb, close }: { w: World; nb?: string; close: () => void }) {
   const miss = p ? DOC_IDS.filter((d) => docState(w, p, d) === "bad") : DOC_IDS;
   const stop = !to ? "קודם מקימים שכונה" : !p ? "קודם מוסיפים מפעיל" : !setup && miss.length ? `אי אפשר לפתוח: ל${pv} חסר ${miss.map((d) => DOCS[d].name).join(", ")}` : !days.length ? "לבחור יום" : !place.trim() ? "חסר מקום" : price <= 0 ? "חסר מחיר" : "";
   return (
-    <Sheet title="קבוצה חדשה" onClose={close} foot={<><Btn v="main" big disabled={!!stop} onClick={() => { act({ t: "svcadd", nb: to, tpl: key, provider: pv, days, hour, place: place.trim(), walk: 7, cap, start: w.day + 7, ...(price !== T[key]!.price ? { price } : {}) }); close(); }}>{setup ? "להוסיף לתוכנית" : `לפתוח ב-${dm(w.day + 7)}`}</Btn>{stop && <span className="sm mut" role="status" style={{ alignSelf: "center" }}>{stop}</span>}</>}>
+    <Sheet title="קבוצה חדשה" onClose={close} foot={<><Btn v="main" big disabled={!!stop} onClick={() => { act({ t: "svcadd", nb: to, tpl: key, provider: pv, days, hour, place: place.trim(), walk: 7, cap, start: w.day + 7, ...(price !== k.price ? { price } : {}) }); close(); }}>{setup ? "להוסיף לתוכנית" : `לפתוח ב-${dm(w.day + 7)}`}</Btn>{stop && <span className="sm mut" role="status" style={{ alignSelf: "center" }}>{stop}</span>}</>}>
       <div className="col form">
         <label><b>שכונה</b><select value={to} onChange={(e) => setTo(e.target.value)}>{w.nbs.map((n) => <option key={n.id} value={n.id}>{n.name}{n.setup ? ", בהקמה" : ""}</option>)}</select></label>
-        <label><b>סוג שירות</b><select value={key} onChange={(e) => { setKey(e.target.value); setCap(T[e.target.value]!.cap); setPrice(T[e.target.value]!.price); const s = w.services.find((x) => x.tpl === e.target.value); if (s) setPv(s.provider); }}>{[...CAT_IDS, "qol" as const].map((c) => <optgroup key={c} label={CATS[c].name}>{TPL.filter((t) => t.cat === c && t.kind !== "product").map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}</optgroup>)}</select></label>
-        <p className="sm mut">{T[key]!.desc}</p>
-        <label><b>מחיר למפגש בשקלים</b><input type="number" className="inp" min={1} value={price} onChange={(e) => setPrice(Math.max(0, Math.round(+e.target.value)))} /><span className="sm mut">{ref ? `המקובל ברשות: ${ref} ₪.${price > ref * 1.25 ? " המחיר הזה יסומן כחריג." : ""}` : `בקטלוג: ${T[key]!.price} ₪.`}</span></label>
+        <label><b>סוג שירות</b><select value={key} onChange={(e) => { const n = tplBy(w, e.target.value)!; setKey(n.key); setCap(n.cap); setPrice(n.price); const s = w.services.find((x) => x.tpl === e.target.value); if (s) setPv(s.provider); }}>{[...CAT_IDS, "qol" as const].map((c) => <optgroup key={c} label={CATS[c].name}>{allTpl(w).filter((t) => t.cat === c && t.kind !== "product").map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}</optgroup>)}</select></label>
+        {k.desc && <p className="sm mut">{k.desc}</p>}
+        <label><b>מחיר למפגש בשקלים</b><input type="number" className="inp" min={1} value={price} onChange={(e) => setPrice(Math.max(0, Math.round(+e.target.value)))} /><span className="sm mut">{ref ? `המקובל ברשות: ${ref} ₪.${price > ref * 1.25 ? " המחיר הזה יסומן כחריג." : ""}` : `בקטלוג: ${k.price} ₪.`}</span></label>
         <label><b>מפעיל</b><select value={pv} onChange={(e) => setPv(e.target.value)}>{w.ops.prov.map((x) => <option key={x.id}>{x.name}</option>)}</select></label>
         <div><b>ימים</b><div className="chips" role="group" aria-label="ימים" style={{ marginTop: 6 }}>{[0, 1, 2, 3, 4].map((d) => <button type="button" className="chip" key={d} aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort())}>{DOW[d]}</button>)}</div></div>
         <div className="row"><label className="grow"><b>שעה</b><input type="time" className="inp" value={hour} step={900} onChange={(e) => setHour(e.target.value)} /></label><label className="grow"><b>מקומות</b><input type="number" className="inp" min={4} max={80} value={cap} onChange={(e) => setCap(+e.target.value)} /></label></div>
         <label><b>מקום</b><input type="text" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="המתנ״ס, חדר 2" /></label>
       </div>
     </Sheet>
+  );
+}
+/** קטלוג השירותים: קובץ מתחיל מהקטלוג המשותף, ממלאים מחירים ומעלים. המנוע בודק כל שורה */
+function Catalog({ w }: { w: World }) {
+  const [text, setText] = useState("");
+  const [broken, setBroken] = useState("");
+  const ref = useRef<HTMLInputElement>(null);
+  const load = async (f: File) => {
+    setBroken("");
+    try { setText(/\.xls[xm]?$/i.test(f.name) ? await readXlsx(new Uint8Array(await f.arrayBuffer())) : await f.text()); } catch (e) { setText(""); setBroken(e instanceof Error ? e.message : "הקובץ לא נקרא"); }
+  };
+  const res = text ? checkCatalog(text) : null;
+  const ok = res?.lines.flatMap((l) => (l.ok ? [l.ok] : [])) ?? [];
+  const bad = res?.lines.filter((l) => !l.ok) ?? [];
+  return (
+    <>
+      <div><h1>{w.catalog?.length ? `${w.catalog.length} סוגי שירות מקובץ` : "עוד לא נקלט קטלוג מקובץ"}</h1><p className="mut">מורידים את הקובץ, ממלאים מחיר רק לשירותים שמפעילים, ומעלים. קבוצה שכבר פתוחה לא משתנה.</p></div>
+      <input ref={ref} type="file" accept=".xlsx,.csv,.txt,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ""; }} />
+      <div className="row wrap"><Save name="קטלוג שירותים" make={catalogFile}>הקובץ מהקטלוג המשותף</Save><Btn v="main" icon="FileUp" onClick={() => ref.current?.click()}>להעלות קובץ</Btn></div>
+      {broken && <p role="alert"><Tag tone="red">לא נקרא</Tag> {broken}</p>}
+      {res && res.missing.length > 0 && <p role="alert"><Tag tone="red">חסרות עמודות</Tag> {res.missing.join(", ")}</p>}
+      {res && !res.missing.length && (
+        <section className="card pad col" role="status">
+          <p className="row wrap"><Tag tone="green">{ok.length} מוכנים</Tag>{bad.length > 0 && <Tag tone="amber">{bad.length} לא ייקלטו</Tag>}</p>
+          {ok.length > 0 && <div className="xs"><table className="tb"><thead><tr><th>שירות</th><th>מחיר</th><th>מקומות</th><th>מאמץ גופני</th></tr></thead><tbody>{ok.map((r) => <tr key={r.code}><td>{r.name}</td><td className="num">{r.price} ₪</td><td className="num">{r.cap}</td><td>{r.body ? "כן" : "לא"}</td></tr>)}</tbody></table></div>}
+          {bad.length > 0 && <details><summary className="lnk" style={{ cursor: "pointer" }}>למה לא</summary><ul>{bad.slice(0, 60).map((l) => <li key={l.n} className="sm">שורה {l.n}: {l.errs.join(". ")}</li>)}</ul></details>}
+          <div><Btn v="main" big disabled={!ok.length} onClick={() => { act({ t: "catalog", rows: ok }); setText(""); }}>לקלוט {ok.length} סוגים</Btn></div>
+        </section>
+      )}
+      {!!w.catalog?.length && <div className="card xs"><table className="tb"><thead><tr><th>שירות</th><th>תחום</th><th>מחיר</th></tr></thead><tbody>{w.catalog.map((t) => <tr key={t.key}><td><b>{t.name}</b></td><td>{CATS[t.cat].name}</td><td className="num">{t.price} ₪</td></tr>)}</tbody></table></div>}
+    </>
   );
 }
 function Provs({ w }: { w: World }) {

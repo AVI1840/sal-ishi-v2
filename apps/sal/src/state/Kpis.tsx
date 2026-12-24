@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CATS, FLOOR, SMALL, T } from "@sal-ishi/engine/data";
+import { allTpl } from "@sal-ishi/engine/catalog";
+import { CATS, FLOOR, SMALL } from "@sal-ishi/engine/data";
 import { CARE, ROUTE, STAGE } from "@sal-ishi/engine/care";
 import { breadthOf, kpis, levels, routes, stages } from "@sal-ishi/engine/kpi";
 import type { Policy, World } from "@sal-ishi/engine/types";
@@ -12,6 +13,7 @@ export function Kpis() {
   const ks = useCalc((x) => kpis(x));
   const ls = useCalc((x) => levels(x));
   const bs = useCalc((x) => breadthOf(x));
+  const names = useCalc((x) => new Map(allTpl(x).map((t) => [t.key, t.name])));
   const bad = ks.filter((k) => k.ok === false);
   const thin = bs.flatMap((b) => b.types.filter((t) => t.n < FLOOR).map((t) => ({ ...t, auth: b.auth })));
   return (
@@ -31,7 +33,7 @@ export function Kpis() {
         <section className="card pad col">
           <h2>{thin.length ? `${thin.length} סוגי שירות עם פחות משלושה מפעילים` : "שלושה מפעילים לכל סוג שירות"}</h2>
           {bs.map((b) => <p key={b.auth} className="mut">{b.auth}: {b.cats.map((c) => `${CATS[c.c].short} ${c.n}`).join(", ")} סוגי שירות.</p>)}
-          <ul className="facts">{thin.map((t) => <li key={t.auth + t.key}><Icon n="Store" s={18} /><span>{T[t.key]!.name}: {t.n === 1 ? "מפעיל אחד" : `${t.n} מפעילים`}</span></li>)}</ul>
+          <ul className="facts">{thin.map((t) => <li key={t.auth + t.key}><Icon n="Store" s={18} /><span>{names.get(t.key)}: {t.n === 1 ? "מפעיל אחד" : `${t.n} מפעילים`}</span></li>)}</ul>
         </section>
       </div>
       <Escort />

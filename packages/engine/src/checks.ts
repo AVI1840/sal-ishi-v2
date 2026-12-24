@@ -85,6 +85,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   decide: shape({ key: str(200, 1), choice: str(80, 1) }),
   rules: shape({ rules: like(DEFAULT_RULES), label: str(200) }),
   view: shape({ pid: id }),
+  catalog: shape({ rows: arr(obj({ code: str(20, 1), name: str(60, 2), cat: oneOf(["belonging", "health_function", "resilience", "digital", "prevention_products", "qol"]), kind: oneOf(["group", "small", "single", "home", "remote", "product"]), price: num(1, 2000), cap: int(1, 500), body: bool, classes: bool }, { desc: str(200) }), 500) }),
   edit: shape({ pid: id }, { phone: PHONE, address: str(120), contact: obj({ name: str(60), rel: str(30), phone: PHONE }), lang: str(30, 1) }),
   import: shape({ nb: id, file: str(200), rows: arr(ROW, 5000), bad: int(0, 100000) }, { upd: arr(obj({ ext: id }, { level: int(1, 9), first: str(60, 1), last: str(60, 1), phone: PHONE, lang: str(30, 1), mobility: oneOf(["walk", "walker", "home"]), alone: bool }), 5000) }),
   reqset: shape({ id, ok: bool }),
@@ -318,7 +319,7 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     return a.until <= w.day + DOC_AHEAD && a.until >= w.day - DOC_AHEAD ? null : "התאריך רחוק מדי. תוקף עד חמש שנים";
   },
   svcadd: (w, a) => {
-    const p = provOf(w, a.provider), n = nbOf(w, a.nb), k = Object.hasOwn(T, a.tpl) ? T[a.tpl] : undefined;
+    const p = provOf(w, a.provider), n = nbOf(w, a.nb), k = Object.hasOwn(T, a.tpl) ? T[a.tpl] : w.catalog?.find((t) => t.key === a.tpl);
     if (!p || !n || !k) return GONE;
     if (!n.setup && !ready(w, p)) return "למפעיל חסרים מסמכים בתוקף";
     if (!(HOUR.test(a.hour) || (k.kind === "product" && a.hour === ""))) return "השעה לא תקינה";
@@ -327,6 +328,10 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     return !n.setup && a.start < w.day ? "אי אפשר לפתוח קבוצה בתאריך שעבר" : null;
   },
   svcmove: (w, a) => moveBlock(w, a),
+  catalog: (_, a) => {
+    if (!a.rows.length) return "אין שורות תקינות לקלוט";
+    return new Set(a.rows.map((r) => r.code)).size === a.rows.length ? null : "אותו קוד מופיע פעמיים";
+  },
   edit: (w, a) => {
     const p = who(w, a.pid);
     if (!p) return GONE;
@@ -383,6 +388,7 @@ export function said(a: Action): string {
     case "fixset": return a.ok ? "התיקון אושר" : "הבקשה נדחתה";
     case "guest": return "האורח שויך, וההגעה נרשמה";
     case "edit": return "הפרטים עודכנו";
+    case "catalog": return `נקלטו ${a.rows.length} סוגי שירות`;
     case "import": return `נקלטו ${a.rows.length} אנשים חדשים${a.upd?.length ? `, עודכנו ${a.upd.length}` : ""}${a.bad ? `. ${a.bad} שורות לתיקון` : ""}`;
     case "svcmove": return `השינוי נקבע מ-${dm(a.from)}. לנרשמים נרשם עדכון בתיק`;
     case "approve": return "אושר לתשלום";

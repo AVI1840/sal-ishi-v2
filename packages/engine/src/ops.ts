@@ -1,4 +1,5 @@
 // התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
+import { tplBy } from "./catalog";
 import { happened } from "./attendance";
 import { applyMove } from "./move";
 import { BASE, CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
@@ -513,9 +514,9 @@ export function applyOps(w: World, a: Action, ctx: Ctx = NOW): string | null {
     case "svcadd": {
       const p = provOf(w, a.provider);
       const nb = w.nbs.find((n) => n.id === a.nb);
-      if (!p || !nb || !T[a.tpl] || (!nb.setup && !ready(w, p))) return "";
-      w.services.push({ id: `${a.nb}-s${++w.seq}x`, tpl: a.tpl, nb: a.nb, days: a.days, hour: a.hour, walk: a.walk, place: a.place, provider: a.provider, opened: nb.setup ? nb.setup.opens : a.start, cancelP: 0.015, taken: 0, cap: a.cap, price: a.price, status: nb.setup ? "draft" : undefined });
-      return `נוספה קבוצה: ${T[a.tpl]!.name}, ${nb.name}${nb.setup ? "" : `. מתחילה ${dm(a.start)}`}`;
+      if (!p || !nb || !tplBy(w, a.tpl) || (!nb.setup && !ready(w, p))) return "";
+      w.services.push({ id: `${a.nb}-s${++w.seq}x`, tpl: a.tpl, nb: a.nb, days: a.days, hour: a.hour, walk: a.walk, place: a.place, provider: a.provider, opened: nb.setup ? nb.setup.opens : a.start, cancelP: 0.015, taken: 0, cap: a.cap, price: a.price, status: nb.setup ? "draft" : undefined, ...(T[a.tpl] ? {} : { own: { ...tplBy(w, a.tpl)! } }) });
+      return `נוספה קבוצה: ${tplBy(w, a.tpl)!.name}, ${nb.name}${nb.setup ? "" : `. מתחילה ${dm(a.start)}`}`;
     }
     case "svcmove":
       return applyMove(w, a);

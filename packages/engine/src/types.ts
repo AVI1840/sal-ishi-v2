@@ -32,11 +32,27 @@ export interface Template {
   gated?: boolean;
   /** הטבה: פעם אחת בכל מספר ימים */
   every?: number;
+  /** פעילות שמאמצת את הגוף, בסוג שנקלט מקובץ */
+  body?: boolean;
 }
 
+/** שורה בקובץ הקטלוג */
+export interface CatalogRow {
+  code: string;
+  name: string;
+  cat: Cat;
+  kind: Kind;
+  price: number;
+  cap: number;
+  body: boolean;
+  classes: boolean;
+  desc?: string;
+}
 export interface Service {
   id: string;
   tpl: string;
+  /** ההגדרה בזמן פתיחת הקבוצה, לסוג שנקלט מקובץ */
+  own?: Template;
   nb: string;
   days: number[];
   hour: string;
@@ -507,6 +523,8 @@ export interface Decision {
 }
 
 export interface World {
+  /** סוגי שירות שנקלטו מקובץ */
+  catalog?: Template[];
   day: number;
   nbs: Neighborhood[];
   comps: Companion[];
@@ -577,6 +595,7 @@ export type Action =
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }
   | { t: "view"; pid: string }
+  | { t: "catalog"; rows: CatalogRow[] }
   | { t: "edit"; pid: string; phone?: string; address?: string; contact?: Contact; lang?: string }
   // תפעול
   | { t: "import"; nb: string; file: string; rows: Intake[]; bad: number; upd?: Update[] }

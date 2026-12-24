@@ -1,5 +1,6 @@
 // העולם: קידום יום אחרי יום, והפעולות שמשנות אותו.
 // הכול דטרמיניסטי: אותן פעולות באותו סדר נותנות תמיד אותה תוצאה.
+import { template, tplBy } from "./catalog";
 import { switchOver } from "./move";
 import { BARRIERS, CATS, DEFAULT_RULES, GOALS, GOAL_IDS, T } from "./data";
 import { active, capOf, check, full, hits, lastCame, open, person, ptsOf, recorded, relief, say, svcOf, tpl, trailing } from "./core";
@@ -379,14 +380,14 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
     case "dismiss": {
       const p = person(w, a.pid);
       p.dismissed[a.tpl] = a.why;
-      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `${T[a.tpl]!.name} ירד מההמלצות: ${a.why}` });
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `${tplBy(w, a.tpl)!.name} ירד מההמלצות: ${a.why}` });
       return;
     }
     case "asked": {
       const p = person(w, a.pid);
       const k = `${p.nb}|${a.tpl}`;
       w.asked[k] = (w.asked[k] ?? 0) + 1;
-      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `ביקש ואין בשכונה: ${T[a.tpl]!.name}. נספר במטה בלי שם.` });
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `ביקש ואין בשכונה: ${tplBy(w, a.tpl)!.name}. נספר במטה בלי שם.` });
       return;
     }
     case "roll": {
@@ -490,6 +491,12 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
       log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `עודכנו פרטים: ${what}` });
       return;
     }
+    case "catalog": {
+      const keys = new Set(a.rows.map((r) => `c-${r.code}`));
+      w.catalog = [...(w.catalog ?? []).filter((t) => !keys.has(t.key)), ...a.rows.map(template)];
+      log(w, { role: "ops", who: "מטה", kind: "decision", text: `עודכן קטלוג השירותים: ${a.rows.length} סוגים` });
+      return;
+    }
     case "view": {
       const p = person(w, a.pid);
       if (w.log.some((l) => l.day === w.day && l.kind === "view" && l.pid === p.id)) return;
@@ -546,12 +553,12 @@ function decide(w: World, key: string, choice: string) {
   const name = w.nbs.find((x) => x.id === nb)?.name ?? "";
   const base = { id: `d${++w.seq}`, key, day: w.day, nb, tpl: t, choice };
   if (choice === "later") {
-    w.decisions.push({ ...base, title: `נדחה בשבועיים: ${T[t]?.name ?? name}`, owner: "מטה", check: w.day + 14, before: 0, metric: "wait" });
-    log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: `נדחתה החלטה: ${T[t]?.name ?? ""} ${name}` });
+    w.decisions.push({ ...base, title: `נדחה בשבועיים: ${tplBy(w, t)?.name ?? name}`, owner: "מטה", check: w.day + 14, before: 0, metric: "wait" });
+    log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: `נדחתה החלטה: ${tplBy(w, t)?.name ?? ""} ${name}` });
     return;
   }
   if (kind === "open") {
-    const tt = T[t]!;
+    const tt = tplBy(w, t)!;
     const like = w.services.find((s) => s.nb === nb && s.tpl === t);
     const hour = like ? (like.hour < "12" ? "10:15" : "11:30") : "11:00";
     const d0 = like ? (like.days[0]! + 3) % 5 : 1;

@@ -64,6 +64,7 @@ const SAMPLES: Record<Kind, Sample> = {
   svcadd: { u: "coord", a: { t: "svcadd", nb: "n1", tpl: "art", provider: "מפעיל א", days: [1], hour: "10:00", place: "חדר 2", walk: 5, cap: 12, start: DAY + 7 } },
   svcset: { u: "coord", a: { t: "svcset", id: "s2", cap: 30 } },
   edit: { u: "comp", a: { t: "edit", pid: "p2", phone: "0527654321" } },
+  catalog: { u: "hq", a: { t: "catalog", rows: [{ code: "T1", name: "פילאטיס", cat: "health_function", kind: "group", price: 40, cap: 10, body: true, classes: false }] } },
   svcmove: { u: "coord", a: { t: "svcmove", id: "s1", from: DAY + 7, hour: "11:00", place: "מתנ״ס", provider: "מפעיל א" } },
   hospital: { u: "comp", a: { t: "hospital", pid: "p1", on: true } },
   nag: { u: "coord", a: { t: "nag", key: "k", who: "מפעיל א", text: "תזכורת" } },

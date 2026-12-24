@@ -85,6 +85,7 @@ export function may(w: World, u: User, a: Action): boolean {
         case "sugset": { const x = w.ops.sug?.find((y) => y.id === a.id); return !!x && own(u, x.nb) && (x.st !== "committee" || !!u.hq || !!u.prof); }
         case "nbcheck": return own(u, a.nb) && (!["deal", "privacy"].includes(a.k) || !!u.hq);
         case "nbadd": case "prov": return a.t === "prov" || !!u.hq;
+        case "catalog": return !!u.hq;
         case "assign": return a.moves.length > 0 && a.moves.every(([pid]) => own(u, w.people.find((x) => x.id === pid)?.nb));
         case "away": case "back": return own(u, w.comps.find((c) => c.id === a.comp)?.nb);
         case "svcadd": return own(u, a.nb);

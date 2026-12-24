@@ -1,4 +1,5 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
+import { allTpl } from "./catalog";
 import { ASK, BASE, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
 import { active, came, capOf, counts, live, runs, svcOf, tpl, course } from "./core";
 import { cancelRate, waiting } from "./world";
@@ -77,7 +78,7 @@ export const supply = agg("supply", (w: World): Supply[] => {
     for (const cat of CAT_IDS) {
       const ss = w.services.filter((s) => s.nb === nb.id && tpl(s).cat === cat && BASE(tpl(s)) && runs(w, s));
       let wait = 0, asked = 0;
-      for (const t of TPL) if (t.cat === cat && BASE(t)) { wait += waiting(w, nb.id, t.key); asked += w.asked[`${nb.id}|${t.key}`] ?? 0; }
+      for (const t of allTpl(w)) if (t.cat === cat && BASE(t)) { wait += waiting(w, nb.id, t.key); asked += w.asked[`${nb.id}|${t.key}`] ?? 0; }
       const n = new Set(ss.map((s) => s.tpl)).size;
       const need = FLOOR;
       out.push({ nb: nb.id, cat, n, seats: ss.reduce((a, s) => a + capOf(s), 0), taken: ss.reduce((a, s) => a + s.taken, 0), wait, asked, ok: n >= need });
@@ -103,7 +104,7 @@ export const needs = agg("needs", (w: World): Need[] => {
   const nm = (id: string) => w.nbs.find((n) => n.id === id)!.name;
   const sup = supply(w);
   for (const nb of live(w))
-    for (const t of TPL) {
+    for (const t of allTpl(w)) {
       if (t.kind === "product" || !BASE(t)) continue;
       const wt = waiting(w, nb.id, t.key);
       const ask = w.asked[`${nb.id}|${t.key}`] ?? 0;
@@ -175,7 +176,7 @@ export const outcome = agg("outcome", (w: World, d: Decision): { now: string; be
 }, (d) => d.id);
 
 export const works = agg("works", (w: World, b: BarrierId | null) => {
-  return TPL.filter((t) => t.kind !== "product" && BASE(t)).map((t) => {
+  return allTpl(w).filter((t) => t.kind !== "product" && BASE(t)).map((t) => {
     const k = kept(w, t.key, b);
     let c = 0, m = 0;
     for (const p of w.people) if (!b || p.barriers.some((x) => x.id === b)) for (const e of p.enr) if (tpl(svcOf(w, e.svc)).key === t.key) for (const a of e.att) { if (a[1] === "came") c++; else if (a[1] === "missed") m++; }

@@ -1,4 +1,5 @@
 // מנוע ההתאמה: חמש שכבות עם משקלות גלויים, סינון קשיח לפני הדירוג, וסיבה לכל המלצה.
+import { allTpl } from "./catalog";
 import { prefs } from "./prefs";
 import { BARRIERS, BASE, GOALS, TPL } from "./data";
 import { check, hits, runs, say, svcOf, tpl, type Block, course } from "./core";
@@ -127,4 +128,4 @@ export function recommend(w: World, p: Person, n = 3): Match[] {
   }
   return out;
 }
-export const missingIn = (w: World, nb: string) => TPL.filter((t) => BASE(t) && t.kind !== "product" && !w.services.some((s) => s.nb === nb && s.tpl === t.key));
+export const missingIn = (w: World, nb: string) => allTpl(w).filter((t) => BASE(t) && t.kind !== "product" && !w.services.some((s) => s.nb === nb && s.tpl === t.key));

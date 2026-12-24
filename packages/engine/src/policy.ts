@@ -1,5 +1,6 @@
 // כללי הסל שאינם הרשמה ונוכחות: מסלולי ליווי, הנחות, תקציב קהילה, תרומה, ארוחות, הצעות מהשטח ויציאה.
 // מה שהוכרע פועל תמיד. מה שעוד לא הוכרע הוא null, ואז כל בקשה עולה לרמה הארצית או שהכלל כבוי.
+import { allTpl } from "./catalog";
 import { COST, OUTLIER, REF_MIN, T, TPL, BASE, FLOOR, CAT_IDS, WALLET } from "./data";
 import { active, costNow, live, perMonth, person, wallet, priceOf, svcOf, tpl, util30, lastCame } from "./core";
 import { CARE, CONTACT, setCare, STAGE, suggestStage } from "./care";
@@ -36,7 +37,7 @@ export function discLevel(w: World, p: Person, n: number): "comp" | "mgr" | "hq"
   if (discShare !== null && !p.disc && (ps.filter((x) => x.disc).length + 1) / ps.length > discShare) return "hq";
   return n <= (discComp ?? 0) ? "comp" : n <= (discMgr ?? 0) ? "mgr" : "hq";
 }
-const mealOf = (w: World, p: Person) => active(p).find((e) => T[svcOf(w, e.svc).tpl]!.gated);
+const mealOf = (w: World, p: Person) => active(p).find((e) => tpl(svcOf(w, e.svc)).gated);
 /** כמה מקבלים ארוחות היום וכמה מותר, לפי רמה */
 export function mealQuota(w: World, nb: string, l3: boolean) {
   const share = l3 ? w.rules.policy.meal3 : w.rules.policy.meal12;
@@ -103,7 +104,7 @@ export function breadth(w: World): Breadth[] {
     return {
       auth,
       cats: CAT_IDS.map((c) => ({ c, n: new Set(ss.filter((s) => tpl(s).cat === c).map((s) => s.tpl)).size })),
-      types: TPL.filter((t) => BASE(t) && ss.some((s) => s.tpl === t.key)).map((t) => ({ key: t.key, n: new Set(ss.filter((s) => s.tpl === t.key).map((s) => s.provider)).size })),
+      types: allTpl(w).filter((t) => BASE(t) && ss.some((s) => s.tpl === t.key)).map((t) => ({ key: t.key, n: new Set(ss.filter((s) => s.tpl === t.key).map((s) => s.provider)).size })),
     };
   });
 }
