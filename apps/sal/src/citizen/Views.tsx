@@ -134,7 +134,7 @@ export function Week({ w, p, fresh, open, choose }: P & { fresh?: Enrollment; op
                 );
               })}
               {day.past ? !day.items.length && <p className="mut sm">{x("לא היה כלום")}</p> : (
-              <button type="button" className="plus" onClick={() => choose(i)} aria-label={`${x("לבחור פעילות")}: ${x("יום {d}", { d: x(DOW[i]!) })}`}>
+              <button type="button" className="plus" onClick={() => choose(i)} aria-label={`${day.items.length ? x("עוד משהו") : x("לבחור פעילות")}: ${x("יום {d}", { d: x(DOW[i]!) })}`}>
                 <Icon n="Plus" s={20} />{day.items.length ? x("עוד משהו") : x("לבחור פעילות")}
               </button>
               )}
