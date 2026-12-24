@@ -22,10 +22,12 @@
 ### שלב 1: סביבת בדיקה עם נתונים בדויים
 צריך Docker ו-Git.
 ```bash
-git clone <כתובת המאגר> && cd sal-ishi-v2
+git clone --branch <ענף הגרסה> <כתובת המאגר> && cd sal-ishi-v2   # שם הענף כתוב בראש דף ההוכחות
 docker compose -f apps/server/compose.yaml up --build
 ```
 פותחים `http://localhost:8080`, בוחרים תפקיד ונכנסים בלי סיסמה. `http://localhost:8080/healthz` צריך לענות.
+
+אם הרשת של הספק עוברת דרך שער עם תעודה פנימית, צריך להוסיף את התעודה לשתי שכבות הבנייה ב-`apps/server/Dockerfile`, אחרת התקנת החבילות נכשלת.
 
 ### שלב 2: סביבה אמיתית
 ```bash
