@@ -5,7 +5,7 @@ import { active, came, live, runs, sessions, svcOf, tpl, trailing, util30 } from
 import { BASE, CATS, CAT_IDS, isBody, SMALL } from "./data";
 import { breadthOf, levels } from "./kpi";
 import { ranked } from "./match";
-import { byNb, cell, change, field, hide, needs, supply, works, type NbField } from "./metrics";
+import { byNb, cell, change, field, hide, needs, supply, works, type NbField, type Need } from "./metrics";
 import { docState, DOC_IDS, DOCS, gaps, payments, provOf, type DocState } from "./ops";
 import { flag, nextMeasure } from "./triage";
 import type { BarrierId, Cat, Person, World } from "./types";
@@ -130,6 +130,9 @@ export const goals = agg("goals", (w: World): Goal[] => {
     },
   ];
 });
+
+/** ההחלטות שבדף הראשון: קודם אלה שיש בהן היום מול צפוי */
+export const threeNeeds = (ns: Need[]) => [...ns.filter((n) => n.shift), ...ns.filter((n) => !n.shift)].slice(0, 3);
 
 export interface Place {
   id: string;

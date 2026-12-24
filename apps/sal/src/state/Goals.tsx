@@ -1,6 +1,6 @@
 // מטרות התוכנית: מה מושג, כמה אפשר לסמוך על זה, ומה להחליט. המסך לא מחשב: הכול מהמנוע.
 import { useState } from "react";
-import { EVIDENCE, goals, headline, type Bar, type Evidence, type Goal } from "@sal-ishi/engine/goals";
+import { EVIDENCE, goals, headline, threeNeeds, type Bar, type Evidence, type Goal } from "@sal-ishi/engine/goals";
 import { byNb, change, needs, outcome, type Need } from "@sal-ishi/engine/metrics";
 import type { World } from "@sal-ishi/engine/types";
 import { dm, num } from "@sal-ishi/engine/util";
@@ -21,7 +21,7 @@ export function Goals({ w }: { w: World }) {
   const d = useCalc((x) => ({ title: headline(x), gs: goals(x), c: change(x), ns: needs(x), n: byNb(x).reduce((a, b) => a + b.n, 0) }));
   const [k, setK] = useState(d.gs[0]!.key);
   const g = d.gs.find((x) => x.key === k)!;
-  const top = [...d.ns.filter((n) => n.shift), ...d.ns.filter((n) => !n.shift)].slice(0, 3);
+  const top = threeNeeds(d.ns);
   const approved = w.decisions.filter((x) => x.day === w.day && x.choice === "yes");
   const [go_, to] = NEXT[g.next.go];
   return (

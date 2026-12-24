@@ -4,7 +4,7 @@ import { world } from "@sal-ishi/practice/today";
 import { view } from "../src/access";
 import { runs, tpl } from "../src/core";
 import { CAT_IDS, SMALL } from "../src/data";
-import { agents, chances, goals, headline, learned, places, single, suppliers } from "../src/goals";
+import { agents, chances, goals, headline, learned, places, single, suppliers, threeNeeds } from "../src/goals";
 import { needs } from "../src/metrics";
 import type { World } from "../src/types";
 
@@ -143,5 +143,15 @@ describe("שדה הנקודות: תא מוסתר לא נעלם מהשדה", () =
       expect(shown + p.rest, p.name).toBe(p.n);
       if (p.rest) expect(p.rest).toBeGreaterThanOrEqual(SMALL);
     }
+  });
+});
+
+describe("שלוש ההחלטות שבדף הראשון", () => {
+  it("קודם אלה שאפשר להראות בהן היום מול צפוי, ולפי הסדר של הרשימה", () => {
+    const ns = needs(w);
+    const top = threeNeeds(ns);
+    expect(top).toHaveLength(Math.min(3, ns.length));
+    expect(top).toEqual([...ns.filter((n) => n.shift), ...ns.filter((n) => !n.shift)].slice(0, 3));
+    expect(threeNeeds([{ ...ns[0]!, shift: undefined, key: "a" }, { ...ns[0]!, shift: { label: "x", from: 2, to: 1, max: 2 }, key: "b" }]).map((n) => n.key)).toEqual(["b", "a"]);
   });
 });
