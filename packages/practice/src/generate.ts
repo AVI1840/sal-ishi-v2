@@ -11,9 +11,16 @@ import { hash, monthStart, pct, rng, sum } from "@sal-ishi/engine/util";
 import { open, sessions, tpl, util30 } from "@sal-ishi/engine/core";
 import { svcOf } from "@sal-ishi/engine/core";
 import "./simulate";
+import { shaping } from "./shape";
 
 export const START = -140;
 const pick = <X,>(r: () => number, xs: readonly X[]) => xs[Math.floor(r() * xs.length)]!;
+
+/** מקומות בקבוצה, אם הצורה של נתוני התרגול משנה אותם */
+function seats(nb: string, key: string): { cap?: number } {
+  const n = shaping()?.seats(nb, key) ?? 1;
+  return n === 1 || T[key]!.kind === "product" ? {} : { cap: Math.round(T[key]!.cap * n) };
+}
 
 /** מה שסיפור כתוב מוסיף ליצירה */
 export interface Script {
@@ -67,7 +74,7 @@ export function create(policy?: Partial<Policy>, story?: Script, ahead?: number)
   for (const nb of NBS) COMP_NAMES[nb.id]!.forEach((name, i) => w.comps.push({ id: `${nb.id}-c${i}`, name, nb: nb.id, from: START }));
   for (const nb of NBS)
     PLAN[nb.id]!.forEach(([key, days, hour, walk, place], i) => {
-      w.services.push({ id: `${nb.id}-s${i}`, tpl: key, nb: nb.id, days, hour, walk, place, provider: providerFor(key, nb.id), price: priceFor(key, nb.id), opened: START, cancelP: nb.id === "bv" && key === "club" ? 0.24 : 0.015, taken: 0 });
+      w.services.push({ id: `${nb.id}-s${i}`, tpl: key, nb: nb.id, days, hour, walk, place, provider: providerFor(key, nb.id), price: priceFor(key, nb.id), ...seats(nb.id, key), opened: START, cancelP: nb.id === "bv" && key === "club" ? 0.24 : 0.015, taken: 0 });
     });
   makePeople(w);
   story?.cast(w);
@@ -104,9 +111,9 @@ export function create(policy?: Partial<Policy>, story?: Script, ahead?: number)
 const lastMonth = (ahead?: number) => (ahead === undefined ? monthStart(-1 - 21) : monthStart(monthStart(ahead) - 1));
 
 /** אישורי התשלום של החודש הקודם. בסוף, אחרי כל שינוי בהיסטוריה, כי חשבון שאושר לא מחושב מחדש */
-export function seedPaid(w: World, ahead?: number) {
+export function seedPaid(w: World, ahead?: number, open: string[] = []) {
   const pm = lastMonth(ahead);
-  for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps) { approveRow(w, r, "ניהול"); w.ops.pay[`${pm}|${r.prov}`]!.day = Math.max(-12, monthStart(ahead ?? 0)); }
+  for (const r of payments(w, pm)) if (hash("paid", r.prov) < 0.6 && !r.gaps && !open.includes(r.prov)) { approveRow(w, r, "ניהול"); w.ops.pay[`${pm}|${r.prov}`]!.day = Math.max(-12, monthStart(ahead ?? 0)); }
 }
 
 /** מצב פתיחה של בקשות, הנחות, הצעות מהשטח ותקציב קהילה, בנתוני ההדגמה */

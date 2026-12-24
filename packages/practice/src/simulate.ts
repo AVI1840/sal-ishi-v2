@@ -10,6 +10,7 @@ import { hash, wd } from "@sal-ishi/engine/util";
 import { priceFor, providerFor } from "./data";
 import { ranked } from "@sal-ishi/engine/match";
 import { svcOf, trailing } from "@sal-ishi/engine/core";
+import { shaping } from "./shape";
 
 /** המלווה שהמבקר נכנס בתפקידה. אצלה מוצגות פניות מגוונות, ונרשם יומן */
 export const LEAD = "pz-c0";
@@ -28,6 +29,7 @@ export const scripted = (pid: string) => !!story?.is(pid);
 function routine(w: World, p: Person, r: number) {
   const it = flag(w, p);
   if (!it) return;
+  const fixed = shaping()?.sample.pid === p.id;
   p.handled = w.day;
   p.lastContact = w.day;
   p.tries = 0;
@@ -40,7 +42,7 @@ function routine(w: World, p: Person, r: number) {
   if (it.r === "wake") setCare(w, p, r < 0.8 ? "full" : "light", "השימוש ירד", by);
   if (it.r === "regress" || it.r === "stage") { stageNow(w, p, by); return; }
   if (it.r === "level3" || it.r === "review") p.rev = w.day;
-  if (["hospital", "routine", "half", "level3", "review", "meal", "back"].includes(it.r)) return;
+  if (fixed || ["hospital", "routine", "half", "level3", "review", "meal", "back"].includes(it.r)) return;
   const e = it.eid ? p.enr.find((x) => x.id === it.eid) : undefined;
   if (e && r < 0.55) {
     const s = svcOf(w, e.svc);
@@ -120,7 +122,7 @@ export const SIMULATOR: Simulator = {
         const s = svcOf(w, e.svc);
         const t = tpl(s);
         if (p.hospital !== undefined && !done) continue;
-        const k = done ? done[1] : off.has(e.svc) ? "provider" : story?.always(w, p.id) ? "came" : hash("att3", p.id, e.svc, d) < chance(p, s, e) ? "came" : "missed";
+        const k = done ? done[1] : off.has(e.svc) ? "provider" : story?.always(w, p.id) || shaping()?.sample.pid === p.id ? "came" : hash("att3", p.id, e.svc, d) < chance(p, s, e) + (shaping()?.come(p.nb, d) ?? 0) ? "came" : "missed";
         if (!done) e.att.push([d, k]);
         const pay = k === "came" || (k === "missed" && (t.kind === "single" || t.kind === "home"));
         if (pay && !(done && p.led.some((l) => l[0] === d && l[2] === e.id))) { charge(w, p, d, ptsOf(s), e.id); help(p, s, d, e.id); }
@@ -134,7 +136,7 @@ export const SIMULATOR: Simulator = {
           }
         }
         // החלטה רגילה להפסיק, לא קשורה לקושי
-        if (e.status === "active" && !scripted(p.id) && d - e.start > 20 && hash("quit", e.id, d) < 0.024) end(w, e, "בחר להפסיק");
+        if (e.status === "active" && !scripted(p.id) && shaping()?.sample.pid !== p.id && d - e.start > 20 && hash("quit", e.id, d) < 0.024 * (shaping()?.quit(p.nb, d) ?? 1)) end(w, e, "בחר להפסיק");
         else if (trailing(e) >= 5) {
           end(w, e, "הפסיק להגיע");
           if (mine) log(w, { role: "system", who: "מערכת", pid: p.id, kind: "event", text: `המקום ב${t.short} שוחרר אחרי חמישה מפגשים בלי הגעה` });
@@ -148,7 +150,7 @@ export const SIMULATOR: Simulator = {
     for (const p of w.people) for (const e of p.enr) if (e.status === "active" && e.order !== undefined && d - e.order >= 3) deliver(w, p, e);
     // מפעיל שקיבל תזכורת מדווח למחרת
     for (const g of gaps(w, d - 7, d + 1)) if (w.ops.nag[g.key] !== undefined) {
-      for (const p of w.people) for (const e of p.enr) if (e.svc === g.s.id && e.status === "active" && e.start <= g.day && p.hospital === undefined && !recorded(e, g.day)) mark(w, p, e, g.day, hash("att3", p.id, e.svc, g.day) < chance(p, g.s, e));
+      for (const p of w.people) for (const e of p.enr) if (e.svc === g.s.id && e.status === "active" && e.start <= g.day && p.hospital === undefined && !recorded(e, g.day)) mark(w, p, e, g.day, hash("att3", p.id, e.svc, g.day) < chance(p, g.s, e) + (shaping()?.come(p.nb, g.day) ?? 0));
       delete w.ops.nag[g.key];
       notes.push(`${g.s.provider} דיווחו נוכחות באיחור`);
     }
@@ -173,11 +175,20 @@ export const SIMULATOR: Simulator = {
       if (p.hospital !== undefined && n - p.hospital > 9) {
         p.hospital = undefined;
         if (p.comp === LEAD && lead) log(w, { role: "system", who: "מערכת", pid: p.id, kind: "event", text: "חזרה מאשפוז. המפגשים הופעלו מחדש." });
-      } else if (p.hospital === undefined && !scripted(p.id) && hash("hosp", p.id, n) < 0.0005 * p.level) {
+      } else if (p.hospital === undefined && !scripted(p.id) && shaping()?.sample.pid !== p.id && hash("hosp", p.id, n) < 0.0005 * p.level) {
         p.hospital = n;
         if (p.comp === LEAD && lead) log(w, { role: "system", who: "קופת חולים", pid: p.id, kind: "event", text: "דווח אשפוז. המפגשים הוקפאו." });
       }
       if (scripted(p.id)) continue;
+      const sample = shaping()?.sample;
+      if (sample?.pid === p.id) {
+        if (n === sample.from) for (const key of sample.does) {
+          const s = w.services.find((x) => x.nb === p.nb && x.tpl === key)!;
+          if (!p.enr.some((e) => e.svc === s.id && e.status === "active")) newEnr(w, p, s, "active", "companion").buddy = "שכנה";
+        }
+        continue;
+      }
+      if (hash("more", p.id, n) < (shaping()?.more(p.nb, n) ?? 0)) addBest(w, p, true);
       const k = n - p.joined;
       measured(w, p, k, lead);
       // עדכון שלב ברבעון, בצוות הרקע. אצל רונית מהיום והלאה המשתמש מעדכן
