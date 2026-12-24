@@ -3,7 +3,7 @@
 const path = require("node:path");
 const { chromium } = require("playwright");
 const page = "file://" + path.resolve(__dirname, "../../../dist/sal-single/index.html");
-const ROLES = ["מלווה", "מפעיל שירות", "רכזת שכונה", "בקרה כספית", "מטה", "הגורם המקצועי", "מדינה"];
+const ROLES = ["מלווה", "מפעיל שירות", "רכזת שכונה", "בקרה כספית", "ניהול ארצי", "הגורם המקצועי", "מדינה"];
 (async () => {
   const browser = await chromium.launch();
   const bad = [];

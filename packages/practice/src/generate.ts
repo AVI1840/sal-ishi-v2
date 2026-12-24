@@ -198,7 +198,7 @@ export function seedOps(w: World, ahead?: number) {
     return { id: `v${i}`, name, docs };
   });
   const set = (name: string, d: DocId, u?: number) => { const p = provOf(w, name); if (p) { if (u === undefined) delete p.docs[d]; else p.docs[d] = u; } };
-  set("יד לשכן", "insurance", -2);
+  set("מתנדבי הרובע", "insurance", -2);
   set("קול בשישים", "agreement", 9);
   set("מנוע חשיבה", "staff", 21);
   const pm = lastMonth(ahead);

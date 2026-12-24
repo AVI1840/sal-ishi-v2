@@ -7,6 +7,7 @@ import { canRecord } from "@sal-ishi/engine/access";
 import { refuse } from "@sal-ishi/engine/checks";
 import { gaps, seesPay, jobs, payBlock, payments, roster, team, type Job, type PayRow } from "@sal-ishi/engine/ops";
 import { budget } from "@sal-ishi/engine/budget";
+import { roleName } from "@sal-ishi/engine/names";
 import { REPORTS, CODEBOOK, csv } from "@sal-ishi/engine/reports";
 import { CLOSED, CLOSES, ready } from "@sal-ishi/engine/fit";
 import type { CaseEnd, Check, World } from "@sal-ishi/engine/types";
@@ -45,7 +46,7 @@ export function Manage({ view }: { view: string }) {
   const n = useCalc((x) => jobs(x).filter((j) => j.when === 0 && j.sent === undefined).length);
   const k = useCalc((x) => reqs(x).length + sugs(x).length);
   return (
-    <Shell base="manage" cur={v} who={{ name: net.me?.name ?? "ניהול ותפעול", role: net.me ? "ניהול ותפעול" : "רכזי שכונות ומטה", first: "נ", last: "" }}
+    <Shell base="manage" cur={v} who={{ name: net.me?.name ?? "ניהול ותפעול", role: net.me && roleName(net.me) !== net.me.name ? roleName(net.me) : "", first: net.me?.name ?? "נ", last: "" }}
       items={([["today", "היום", "ListChecks", n || undefined], ["asks", "בקשות", "Inbox", k || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "תמונה ודוחות", "FileDown"], ["users", "משתמשים", "KeyRound"]] as [string, string, string, number?][]).filter((x) => mine.includes(x[0]))}
       foot="כל פעולה כאן נרשמת ביומן, עם שם ותאריך.">
       {v === "users" ? <Users w={w} /> : v === "asks" ? <Asks w={w} nb={nb} /> : v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} cat={sub === "cat"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
@@ -241,7 +242,7 @@ function Pay({ w }: { w: World }) {
         <table className="tb"><thead><tr><th>תקציב מול ביצוע, {monthName(m)}</th><th>תקרה</th><th>ביצוע</th><th>ניצול</th></tr></thead><tbody>
           {([["הסל האישי", plan.services], ["תקציב הקהילה", plan.community]] as const).map(([name, x]) => <tr key={name}><th scope="row">{name}</th><td className="num">{num(x.plan)} ₪</td><td className="num">{num(x.actual)} ₪</td><td className="num">{pct(x.actual / Math.max(1, x.plan))}</td></tr>)}
         </tbody></table>
-        <p className="mut sm">{num(plan.people)} משתתפים.{carried ? ` תיקונים מחודשים קודמים בחשבון הזה: ${num(carried)} ₪.` : " אין תיקונים מחודשים קודמים."}{!closed && " החודש עוד לא נגמר."}</p>
+        <p className="mut sm">{num(plan.people)} משתתפים{plan.joined ? `, מהם ${num(plan.joined)} הצטרפו במהלך החודש. התקרה שלהם מלאה, והשימוש חלקי.` : "."}{carried ? ` תיקונים מחודשים קודמים בחשבון הזה: ${num(carried)} ₪.` : " אין תיקונים מחודשים קודמים."}{!closed && " החודש עוד לא נגמר."}</p>
       </div>
       {sees && okNow.length > 1 && <div><Btn v="main" onClick={all}>לאשר את {okNow.length} המפעילים בלי חריגים</Btn></div>}
       {bulk && <p role="status" className="card pad">{bulk}</p>}

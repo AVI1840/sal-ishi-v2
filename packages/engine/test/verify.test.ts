@@ -153,6 +153,15 @@ describe("תקציב וקובץ לכספים", () => {
     expect(b.services.plan).toBe(40 * 500);
     expect(b.services.actual).toBe(row(w).due);
   });
+  it("מי שהצטרף באמצע החודש נספר בנפרד, כי התקרה שלו מלאה והשימוש חלקי", () => {
+    const w = full();
+    expect(budget(w, MONTH).joined).toBe(0);
+    w.people[0]!.joined = MONTH;
+    w.people[1]!.joined = MONTH + 9;
+    w.people[2]!.joined = MONTH - 1;
+    expect(budget(w, MONTH).joined).toBe(2);
+    expect(budget(w, MONTH).people).toBe(40);
+  });
   it("קובץ הכספים מסתכם לחשבון שאושר, והמעוכב מופיע בנפרד", () => {
     const w = full();
     const x = chosen(w)[0]!;

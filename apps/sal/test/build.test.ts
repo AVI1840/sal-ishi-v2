@@ -42,7 +42,7 @@ const DEMO: Record<string, string[]> = {
 };
 const found = (text: string) => Object.values(DEMO).flat().filter((x) => text.includes(x));
 /** מה ששייך לנתוני תרגול, ולא נכנס לבנייה שמחוברת לשרת */
-const PRACTICE = ["גינה קהילתית", "חוג תנועה של שרה", "סטודיו תנועה", "רונית", "sal-field-1", "נתוני תרגול, האנשים בדויים"];
+const PRACTICE = ["גינה קהילתית", "חוג תנועה של שרה", "סטודיו תנועה", "רונית", "sal-field-1", "נתוני תרגול. האנשים והמספרים בדויים"];
 const CHARACTERS = /^(face|chess|ronit|alone|family|friends)-/;
 
 let browser: Built;
@@ -70,7 +70,7 @@ describe("שני מצבי ההרצה", () => {
   it("בדפדפן: נשמר בשם משלו, וכתוב שאלה נתוני תרגול", () => {
     expect(browser.text).toContain("sal-field-1");
     expect(browser.text).not.toContain("sal-live-4");
-    expect(browser.text).toContain("נתוני תרגול, האנשים בדויים");
+    expect(browser.text).toContain("נתוני תרגול. האנשים והמספרים בדויים");
   });
   it("מול השרת: בלי נתוני תרגול בכלל", () => {
     expect(PRACTICE.filter((x) => server.text.includes(x))).toEqual([]);

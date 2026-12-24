@@ -11,7 +11,7 @@ import { attach, emit, release } from "./store";
 
 const KEY = "sal-field-1";
 /** שורה קבועה בכל מסך, כדי שאיש לא יחשוב שאלה אנשים אמיתיים */
-export const NOTE = "נתוני תרגול, האנשים בדויים";
+export const NOTE = "נתוני תרגול. האנשים והמספרים בדויים";
 interface Saved { day: string; who: string; log: { u: string; a: Action; v: number }[] }
 /** היום לפי השעון של המכשיר, בצורה 2026-12-23 */
 const today = () => new Date().toLocaleDateString("sv");
@@ -135,7 +135,7 @@ export function restart() {
   render();
 }
 
-const OPS = (u: User) => (u.hq ? "מטה" : u.id === "fin2" ? "חשבות" : u.fin ? "בקרה כספית" : u.prof ? "הגורם המקצועי" : "רכזת שכונה");
+const OPS = (u: User) => (u.hq ? "ניהול ארצי" : u.id === "fin2" ? "חשבות" : u.fin ? "בקרה כספית" : u.prof ? "הגורם המקצועי" : "רכזת שכונה");
 const ROLE = { citizen: "אזרח", companion: "מלווה", provider: "מפעיל שירות", state: "מדינה" } as const;
 /** מי שאפשר להיכנס בשמו, לפי סדר העבודה ביום */
-export const roles = () => ["ronit", "studio", "ops-pz", "fin", "fin2", "ops", "prof", "state", "haim"].map((id) => user(id)!).map((u) => ({ id: u.id, title: u.role === "ops" ? OPS(u) : ROLE[u.role], sub: u.name }));
+export const roles = () => ["ronit", "studio", "ops-pz", "fin", "fin2", "ops", "prof", "state", "haim"].map((id) => user(id)!).map((u) => ({ id: u.id, title: u.role === "ops" ? OPS(u) : ROLE[u.role], sub: u.name })).map((x) => (x.sub === x.title ? { ...x, sub: "" } : x));

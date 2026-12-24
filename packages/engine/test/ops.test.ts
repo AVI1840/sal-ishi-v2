@@ -90,7 +90,7 @@ describe("מפעילים ותשלום", () => {
   });
   it("מפעיל בלי ביטוח לא פותח קבוצה, ותזכורת סוגרת את המשימה", () => {
     const w = fresh();
-    const p = provOf(w, "יד לשכן")!;
+    const p = provOf(w, "מתנדבי הרובע")!;
     expect(ready(w, p)).toBe(false);
     const n = w.services.length;
     const add = { t: "svcadd", nb: "rm", tpl: "give", provider: p.name, days: [2], hour: "09:00", place: "x", walk: 5, cap: 20, start: 7 } as const;
@@ -130,7 +130,7 @@ describe("הקמת שכונה", () => {
     expect(nb.setup).toBeDefined();
     expect(byNb(w).some((b) => b.id === nb.id)).toBe(false);
     apply(w, { t: "compadd", nb: nb.id, name: "מירי" });
-    apply(w, { t: "provdoc", id: provOf(w, "יד לשכן")!.id, doc: "insurance", until: 300 });
+    apply(w, { t: "provdoc", id: provOf(w, "מתנדבי הרובע")!.id, doc: "insurance", until: 300 });
     for (let i = 0; i < 4; i++) apply(w, { t: "import", nb: nb.id, file: `f${i}`, bad: 0, rows: checkFile(w, sample(`${nb.id}${i}`)).lines.flatMap((l) => (l.ok ? [l.ok] : [])) });
     apply(w, { t: "assign", moves: spread(w, unassigned(w, nb.id)) });
     for (const k of ["train", "drill"]) apply(w, { t: "nbcheck", nb: nb.id, k, on: true });

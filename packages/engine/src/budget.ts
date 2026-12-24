@@ -12,8 +12,11 @@ export function budget(w: World, month: number, nb?: string) {
   const sum = rows.reduce((a, r) => a + r.sum, 0);
   const relief = rows.reduce((a, r) => a + r.relief, 0);
   const spent = (w.ops.comm ?? []).filter((x) => (!nb || x.nb === nb) && x.day >= month && x.day < end).reduce((a, x) => a + x.sum, 0);
+  const joined = w.people.filter((p) => here(p) && p.joined >= month).length;
   return {
     people,
+    /** הצטרפו במהלך החודש: התקרה שלהם מלאה, והשימוש רק מחלק מהחודש */
+    joined,
     /** הסל האישי של כל משתתף */
     services: { plan: people * COST.wallet, actual: sum - relief },
     /** תקציב הקהילה: הנחות והוצאות משותפות */

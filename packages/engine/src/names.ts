@@ -1,4 +1,5 @@
 // שם לכל פעולה, במילים של מי שעושה אותה. לפס "לא נקלטה" ולטבלת ההרשאות.
+import type { User } from "./access";
 import type { Action } from "./types";
 
 export const ACTION_NAMES: Record<Action["t"], string> = {
@@ -16,3 +17,13 @@ export const ACTION_NAMES: Record<Action["t"], string> = {
   prov: "מפעיל חדש", provdoc: "מסמך של מפעיל", svcadd: "קבוצה חדשה", svcset: "שינוי מצב קבוצה", svcmove: "שינוי מועד קבוצה", catalog: "עדכון הקטלוג",
   reqset: "החלטה בבקשה", sugset: "החלטה בהצעה מהשטח", comm: "הוצאה מתקציב הקהילה", nag: "תזכורת", nbadd: "שכונה חדשה", nbcheck: "תנאי לפתיחת שכונה", nbopen: "פתיחת שכונה",
 };
+
+const ROLE_NAMES = { companion: "מלווה", provider: "מפעיל שירות", citizen: "אזרח", state: "מטה התוכנית" } as const;
+/** שם התפקיד של משתמש, לפי ההרשאות שלו */
+export function roleName(u: User): string {
+  if (u.role !== "ops") return ROLE_NAMES[u.role];
+  if (u.fin) return "בקרה כספית";
+  if (u.prof) return "גורם מקצועי";
+  if (u.hq) return "ניהול ארצי";
+  return u.admin && !u.nbs ? "מנהל משתמשים" : "רכז שכונה";
+}
