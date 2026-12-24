@@ -3,7 +3,7 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import pg from "pg";
 import { authsOf, touches, view, wide, type User } from "@sal-ishi/engine/access";
-import { named, redo, step, SYSTEM, type Book, type Who, type Why } from "@sal-ishi/engine/step";
+import { named, redo, step, SYSTEM, type Book, type Who, type Why, keep, type Identity } from "@sal-ishi/engine/step";
 import { empty } from "@sal-ishi/engine/world";
 import { csv, REPORTS } from "@sal-ishi/engine/reports";
 import type { Action, World } from "@sal-ishi/engine/types";
@@ -56,7 +56,7 @@ export class Service {
     return v;
   };
   private wide = new Map<string, { at: number; seq: number; w: World }>();
-  private names = new Map<string, { first: string; last: string; phone: string }>();
+  private names = new Map<string, Identity>();
   private busy: Promise<unknown> = Promise.resolve();
   readonly crypt: Crypt;
   constructor(readonly db: pg.Pool, readonly opt: { demo: boolean; /** עולם ההתחלה של הדגמה. בייצור אין */ seed?: () => World; secret: string; notes?: string; policy?: Partial<Policy>; part?: Part; /** עותק לחישוב ארצי: בלי שמות */ blind?: boolean }) {
@@ -95,14 +95,15 @@ export class Service {
   }
   private async identify(db: pg.Pool | pg.PoolClient = this.db) {
     if (this.opt.blind) return;
-    this.names = new Map((await db.query("select ext, first, last, phone from identities")).rows.map((r) => [r.ext, r]));
+    const { rows } = await db.query("select ext, first, last, phone, address, contact from identities");
+    this.names = new Map(rows.map((r) => [r.ext, { ext: r.ext, first: r.first, last: r.last, phone: r.phone, ...(r.address === null ? {} : { address: r.address }), ...(r.contact === null ? {} : { contact: JSON.parse(r.contact) }) } as Identity]));
     named(this.world, this.who);
   }
   private who: Who = (ext) => this.names.get(ext);
   /** אירועים שנרשמו בעותק אחר של השרת */
   private async catchUp(db: pg.Pool | pg.PoolClient) {
     const { rows } = await db.query("select seq, actor, engine, action from events where seq > $1 order by seq", [this.seq]);
-    if (rows.some((r) => r.action.t === "import")) await this.identify(db);
+    if (rows.some((r) => r.action.t === "import" || r.action.t === "edit")) await this.identify(db);
     for (const r of rows) {
       redo(this.world, { actor: r.actor, engine: r.engine, action: this.crypt.openAction(r.action) }, this.who);
       this.seq = r.seq;
@@ -155,10 +156,12 @@ export class Service {
         samplesOnly: this.opt.demo,
         who: this.who,
         record: async (e, ids) => {
-          for (const x of ids) {
-            await c.query("insert into identities (ext, first, last, phone) values ($1,$2,$3,$4) on conflict (ext) do nothing", [x.ext, x.first, x.last, x.phone]);
-            if (!this.names.has(x.ext)) this.names.set(x.ext, x);
-          }
+          // בקליטה הראשון קובע. בעדכון, מה שנשלח מחליף ומה שלא נשלח נשאר
+          for (const x of ids) await c.query(
+            `insert into identities as i (ext, first, last, phone, address, contact) values ($1, coalesce($2,''), coalesce($3,''), coalesce($4,''), $5, $6)
+             on conflict (ext) do ${x.over ? "update set first = coalesce($2, i.first), last = coalesce($3, i.last), phone = coalesce($4, i.phone), address = coalesce($5, i.address), contact = coalesce($6, i.contact)" : "nothing"}`,
+            [x.ext, x.first ?? null, x.last ?? null, x.phone ?? null, x.address ?? null, x.contact === undefined ? null : JSON.stringify(x.contact)]);
+          keep(this.names, ids);
           const { rows } = await c.query("insert into events (id, actor, role, rules_version, engine, action) values ($1,$2,$3,$4,$5,$6) returning seq", [id, e.actor, e.role, e.rules, e.engine, JSON.stringify(this.crypt.sealAction(e.action))]);
           for (const m of out) await c.query("insert into messages (event, kind, target, text) values ($1,$2,$3,$4) on conflict do nothing", [id, m.kind, m.to, m.text]);
           seq = rows[0].seq as number;
@@ -186,7 +189,7 @@ export class Service {
     }
   }
   private stripped(): World {
-    return { ...this.world, people: this.world.people.map((p) => (p.ext ? { ...p, first: "", last: "", phone: "" } : p)) };
+    return { ...this.world, people: this.world.people.map((p) => ({ ...p, ...(p.ext ? { first: "", last: "", phone: "" } : {}), address: undefined, contact: undefined })) };
   }
   /** שליחת ההודעות שמחכות. הטלפון נלקח ברגע השליחה, ולא נשמר ליד ההודעה */
   pump(send: Sender) {

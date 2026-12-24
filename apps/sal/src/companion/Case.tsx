@@ -62,6 +62,7 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
       {call && <Call w={w} p={p} it={it} close={() => setCall(false)} done={(t) => { setCall(false); setFin(t); document.querySelector(".case")?.scrollTo(0, 0); }} />}
       <Basket w={w} p={p} />
       <Guest w={w} p={p} />
+      <Fold title="פרטים ואיש קשר" sum={[p.phone, p.contact && `${p.contact.name}, ${p.contact.rel}`].filter(Boolean).join(". ")}><Details key={JSON.stringify([p.id, p.phone, p.address, p.contact, p.lang])} p={p} /></Fold>
       <Recs w={w} p={p} />
       <Fold title="הליווי וההתקדמות" sum={`${CARE[careNow(p)].name}${stageOf(p) ? `, שלב ${stageOf(p)!.n}: ${STAGE[stageOf(p)!.n].name}` : ""}`} open={it?.r === "wake" || it?.r === "half" || it?.r === "regress" || it?.r === "stage"}><Journey w={w} p={p} /></Fold>
       <Fold title="מה השתנה" sum={p.meas.length > 1 ? `${p.meas.length} מדידות` : p.meas.length ? "נמדד בכניסה" : "עוד לא נמדד"} open={it?.r === "measure"}><Measures w={w} p={p} /></Fold>
@@ -82,6 +83,29 @@ function Guest({ w, p }: { w: World; p: Person }) {
           <Btn onClick={() => act({ t: "guest", svc: x.svc, day: x.day, pid: p.id })}>זה היה {p.first}</Btn></li>;
       })}</ul>
     </Fold>
+  );
+}
+/** עדכון תוך כדי שיחה. רק מה שהשתנה נשלח, והמנוע בודק */
+function Details({ p }: { p: Person }) {
+  const [phone, setPhone] = useState(p.phone ?? "");
+  const [address, setAddress] = useState(p.address ?? "");
+  const [c, setC] = useState(p.contact ?? { name: "", rel: "", phone: "" });
+  const [lang, setLang] = useState(p.lang);
+  const was = p.contact ?? { name: "", rel: "", phone: "" };
+  const change = {
+    ...(phone !== (p.phone ?? "") ? { phone } : {}),
+    ...(address !== (p.address ?? "") ? { address: address.trim() } : {}),
+    ...(c.name !== was.name || c.rel !== was.rel || c.phone !== was.phone ? { contact: c } : {}),
+    ...(lang !== p.lang ? { lang } : {}),
+  };
+  return (
+    <form className="col form pad" onSubmit={(e) => { e.preventDefault(); act({ t: "edit", pid: p.id, ...change }); }}>
+      <div className="row wrap"><label className="grow"><b>טלפון</b><input type="tel" className="inp" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} /></label><label className="grow"><b>שפה</b><select value={lang} onChange={(e) => setLang(e.target.value)}>{[...new Set(["עברית", "ערבית", "רוסית", p.lang])].map((l) => <option key={l}>{l}</option>)}</select></label></div>
+      <label><b>כתובת</b><input type="text" value={address} maxLength={120} onChange={(e) => setAddress(e.target.value)} /></label>
+      <div className="row wrap"><label className="grow"><b>איש קשר</b><input type="text" value={c.name} maxLength={60} onChange={(e) => setC({ ...c, name: e.target.value })} /></label><label className="grow"><b>קרבה</b><input type="text" value={c.rel} maxLength={30} onChange={(e) => setC({ ...c, rel: e.target.value })} /></label></div>
+      <label><b>טלפון איש קשר</b><input type="tel" className="inp" dir="ltr" value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} /></label>
+      <div><button className="btn main" disabled={!Object.keys(change).length}>לשמור</button></div>
+    </form>
   );
 }
 /** חלק של התיק שנפתח לפי צורך. נפתח לבד כשהפנייה של היום עוסקת בו */

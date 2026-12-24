@@ -481,6 +481,15 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
       if (x.text) log(w, { role: x.role, who: x.who ?? actor(w, x.role, x.p), ...(x.p ? { pid: x.p.id } : {}), kind: "act", text: x.text });
       return;
     }
+    case "edit": {
+      // הערכים עצמם לא ברישום. כאן רק מה שהשתנה, ו-named מחזיר אותם
+      const p = person(w, a.pid);
+      if (a.lang !== undefined) p.lang = a.lang;
+      if (a.phone !== undefined) p.phoneSet = w.day;
+      const what = [a.phone !== undefined && "טלפון", a.address !== undefined && "כתובת", a.contact !== undefined && "איש קשר", a.lang !== undefined && "שפה"].filter(Boolean).join(", ");
+      log(w, { role: "companion", who: actor(w, "companion", p), pid: p.id, kind: "act", text: `עודכנו פרטים: ${what}` });
+      return;
+    }
     case "view": {
       const p = person(w, a.pid);
       if (w.log.some((l) => l.day === w.day && l.kind === "view" && l.pid === p.id)) return;

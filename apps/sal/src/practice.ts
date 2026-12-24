@@ -1,7 +1,7 @@
 // נתוני תרגול בדפדפן. נטען רק בבנייה שלא מחוברת לשרת.
 // אותם כללים ואותן הרשאות כמו בשרת: כל פעולה עוברת ב-step, והמסך מקבל רק את מה שב-view.
 import { view, type User } from "@sal-ishi/engine/access";
-import { ENGINE, step, type Book, type Identity } from "@sal-ishi/engine/step";
+import { ENGINE, keep, step, type Book, type Identity } from "@sal-ishi/engine/step";
 import type { Action, World } from "@sal-ishi/engine/types";
 import { world } from "@sal-ishi/practice/today";
 import { USERS } from "@sal-ishi/practice/users";
@@ -49,7 +49,7 @@ const STAFF = Object.fromEntries(USERS.filter((u) => u.role !== "citizen").map((
 
 /** השמות מקליטת קבצים נשמרים בנפרד מהרישום, כמו בשרת */
 const names = new Map<string, Identity>();
-const book: Book = { who: (x) => names.get(x), record: (_, ids) => { for (const i of ids) if (!names.has(i.ext)) names.set(i.ext, i); }, samplesOnly: true };
+const book: Book = { who: (x) => names.get(x), record: (_, ids) => keep(names, ids), samplesOnly: true };
 /** זריקה: הביצוע נקטע, וצריך לבנות מחדש */
 const doIt = (w: World, u: User, a: Action) => step(w, u, a, book);
 

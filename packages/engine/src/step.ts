@@ -1,6 +1,6 @@
 // השלב היחיד שבו פעולה נכנסת למערכת: צורה, הרשאה, תוכן, רישום, ביצוע ותשובה. הדפדפן והשרת קוראים לו, ולכן הכללים זהים.
 import { fromSample } from "./intake";
-import { may, split, type User } from "./access";
+import { key, may, split, type Identity, type User } from "./access";
 import { clean, refuse, said } from "./checks";
 import type { Action, Role, World } from "./types";
 import { ENGINE, type Ctx } from "./version";
@@ -10,8 +10,15 @@ export { ENGINE };
 /** שעון היום וערכי הפתיחה. לא משתמש, ולכן אי אפשר להיכנס בשמו */
 export const SYSTEM: User = { id: "system", name: "מערכת", role: "ops", hq: true };
 
-export type Identity = ReturnType<typeof split>["ids"][number];
-export type Who = (ext: string) => Omit<Identity, "ext"> | undefined;
+export type { Identity };
+export type Who = (ext: string) => Omit<Identity, "ext" | "over"> | undefined;
+/** שמירת פרטים בזיכרון: בקליטה הראשון קובע, ובעדכון השדות החדשים מחליפים */
+export function keep(names: Map<string, Identity>, ids: Identity[]) {
+  for (const i of ids) {
+    const old = names.get(i.ext);
+    if (!old || i.over) names.set(i.ext, { ...old, ...i });
+  }
+}
 /** מה שנרשם ביומן. בלי שמות וטלפונים: הם נשמרים בנפרד */
 export interface Entry {
   actor: string;
@@ -46,14 +53,18 @@ const allowed = (w: World, u: User, a: Action, practice: boolean) =>
 export function redo(w: World, e: Pick<Entry, "actor" | "engine" | "action">, who: Who) {
   const ctx: Ctx = { by: e.actor, engine: e.engine };
   apply(w, e.action, ctx);
-  if (e.action.t === "import") named(w, who);
+  if (e.action.t === "import" || e.action.t === "edit") named(w, who);
   w.agg = undefined;
 }
-/** מחזיר לתיקים את השמות והטלפונים, שלא נמצאים ברישום */
+/** מחזיר לתיקים את השמות ופרטי הקשר, שלא נמצאים ברישום */
 export function named(w: World, who: Who) {
-  for (const p of w.people) if (p.ext && !p.first) {
-    const x = who(p.ext);
-    if (x) Object.assign(p, { first: x.first, last: x.last, phone: x.phone });
+  for (const p of w.people) {
+    const x = who(key(p));
+    if (!x) continue;
+    if (p.ext && !p.first) Object.assign(p, { first: x.first ?? "", last: x.last ?? "" });
+    if (x.phone) p.phone = x.phone;
+    if (x.address !== undefined) p.address = x.address || undefined;
+    if (x.contact !== undefined) p.contact = x.contact ?? undefined;
   }
 }
 
@@ -65,7 +76,7 @@ export function step(w: World, u: User, a: Action, book: Book<void | Promise<voi
   if (!allowed(w, u, x, !!book.practice)) return { ok: false, why: "denied", say: SAY.denied };
   const stop = book.samplesOnly && x.t === "import" && !fromSample(x.nb, x.rows) ? "בנתוני תרגול קולטים רק את קובץ הדוגמה" : refuse(w, x, u);
   if (stop !== null) return { ok: false, why: "rule", say: stop };
-  const { a: action, ids } = split(x);
+  const { a: action, ids } = split(x, w);
   const entry: Entry = { actor: u.id, role: u.role, day: w.day, engine: ENGINE, rules: w.rules.version, action };
   const run = (): Outcome => {
     redo(w, entry, book.who);

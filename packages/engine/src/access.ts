@@ -9,7 +9,7 @@ import { byNb, change, needs, outcome, supply, trend, usage, works } from "./met
 import { provPay, type ProvPay } from "./ops";
 import { pals } from "./world";
 import { monthStart } from "./util";
-import type { Action, Person, Role, Service, World } from "./types";
+import type { Action, Person, Role, Service, World, Contact } from "./types";
 
 export interface User {
   id: string;
@@ -67,7 +67,7 @@ export function may(w: World, u: User, a: Action): boolean {
       if (a.t === "case") return a.nb === p.nb && (!a.svc || nbOf(a.svc)?.nb === p.nb);
       if (a.t === "guest") return nbOf(a.svc)?.nb === p.nb;
       if (a.t === "talk") return a.fixes.every((f) => !("svc" in f) || nbOf(f.svc)?.nb === p.nb);
-      return ["noanswer", "dismiss", "asked", "measure", "welcome", "limit", "prefs", "book", "view", "hospital", "review", "track", "stage", "spent", "exit", "disc", "appeal", "meal", "contrib"].includes(a.t);
+      return ["noanswer", "dismiss", "asked", "measure", "welcome", "limit", "prefs", "book", "view", "edit", "hospital", "review", "track", "stage", "spent", "exit", "disc", "appeal", "meal", "contrib"].includes(a.t);
     }
     case "provider":
       if (a.t === "deliver") return !!p && p.enr.some((e) => e.id === a.eid && nbOf(e.svc)?.provider === u.prov);
@@ -201,9 +201,29 @@ export function touches(w: World, u: User, a: Action): boolean {
     case "state": return true;
   }
 }
-/** פרטי זיהוי נשמרים בנפרד מהאירועים. כאן הם יורדים מפעולת קליטה לפני שהיא נרשמת */
-export function split(a: Action): { a: Action; ids: { ext: string; first: string; last: string; phone: string }[] } {
-  if (a.t !== "import") return { a, ids: [] };
-  return { a: { ...a, rows: a.rows.map((r) => ({ ...r, first: "", last: "", phone: "" })) }, ids: a.rows.map((r) => ({ ext: r.ext, first: r.first, last: r.last, phone: r.phone })) };
+/** פרטי זיהוי ויצירת קשר, ששמורים בנפרד מהרישום */
+export interface Identity {
+  /** המזהה מקובץ הזכאות, או id: ומזהה פנימי למי שאין לו */
+  ext: string;
+  first?: string;
+  last?: string;
+  phone?: string;
+  address?: string;
+  /** null: איש הקשר הוסר */
+  contact?: Contact | null;
+  /** עדכון של אדם קיים: השדות שנשלחו מחליפים את הקודמים */
+  over?: boolean;
+}
+export const key = (p: { id: string; ext?: string }) => p.ext ?? `id:${p.id}`;
+/** פרטי זיהוי נשמרים בנפרד מהאירועים. כאן הם יורדים מהפעולה לפני שהיא נרשמת */
+export function split(a: Action, w?: World): { a: Action; ids: Identity[] } {
+  if (a.t === "import") return { a: { ...a, rows: a.rows.map((r) => ({ ...r, first: "", last: "", phone: "" })) }, ids: a.rows.map((r) => ({ ext: r.ext, first: r.first, last: r.last, phone: r.phone })) };
+  if (a.t !== "edit") return { a, ids: [] };
+  const id: Identity = { ext: key(w!.people.find((p) => p.id === a.pid)!), over: true };
+  const out = { ...a };
+  if (a.phone !== undefined) { id.phone = a.phone; out.phone = ""; }
+  if (a.address !== undefined) { id.address = a.address; out.address = ""; }
+  if (a.contact !== undefined) { id.contact = a.contact.name ? a.contact : null; out.contact = { name: "", rel: "", phone: "" }; }
+  return { a: out, ids: [id] };
 }
 export { svcOf, trailing };

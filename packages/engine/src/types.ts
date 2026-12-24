@@ -144,6 +144,11 @@ export interface Limit {
   day: number;
   by: string;
 }
+export interface Contact {
+  name: string;
+  rel: string;
+  phone: string;
+}
 export interface Person {
   id: string;
   first: string;
@@ -185,6 +190,11 @@ export interface Person {
   /** מזהה פנימי מקובץ הזכאות. לא מספר זהות */
   ext?: string;
   phone?: string;
+  address?: string;
+  /** איש קשר. לא קשור להרשאה של בן משפחה לפעול בשם האדם */
+  contact?: Contact;
+  /** היום שבו הטלפון עודכן ביד. קובץ זכאות לא דורס אותו */
+  phoneSet?: number;
   assigned?: number;
   /** שירות שנסגר לאדם וצריך חלופה */
   lost?: { tpl: string; day: number };
@@ -556,6 +566,7 @@ export type Action =
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }
   | { t: "view"; pid: string }
+  | { t: "edit"; pid: string; phone?: string; address?: string; contact?: Contact; lang?: string }
   // תפעול
   | { t: "import"; nb: string; file: string; rows: Intake[]; bad: number; upd?: { ext: string; level: number }[] }
   | { t: "reqset"; id: string; ok: boolean }

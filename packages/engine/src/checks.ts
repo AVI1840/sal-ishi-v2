@@ -14,6 +14,10 @@ import { canLight, CONTRIB, contribLeft, discLevel, EXITS, fund, mealBlock } fro
 import { arr, BAD, bool, by, day, id, int, nullable, num, obj, oneOf, pair, str, type Sch } from "./shape";
 import type { Action, Person, World } from "./types";
 
+/** מספר טלפון בלי רווחים ומקפים. אם הוא תקין, נבדק בכלל */
+const PHONE: Sch = (v) => (typeof v === "string" && v.length <= 30 ? v.replace(/[\s-]/g, "") : BAD);
+const PHONE_OK = /^0\d{8,9}$/;
+const BAD_PHONE = "טלפון לא תקין. 9 או 10 ספרות, שמתחילות ב-0";
 const ROLE = oneOf(["citizen", "companion", "state", "provider", "ops"]);
 const NOPES = oneOf(Object.keys(NOPE));
 const OVER = oneOf(OVERS);
@@ -81,6 +85,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   decide: shape({ key: str(200, 1), choice: str(80, 1) }),
   rules: shape({ rules: like(DEFAULT_RULES), label: str(200) }),
   view: shape({ pid: id }),
+  edit: shape({ pid: id }, { phone: PHONE, address: str(120), contact: obj({ name: str(60), rel: str(30), phone: PHONE }), lang: str(30, 1) }),
   import: shape({ nb: id, file: str(200), rows: arr(ROW, 5000), bad: int(0, 100000) }, { upd: arr(obj({ ext: id, level: int(1, 9) }), 5000) }),
   reqset: shape({ id, ok: bool }),
   sugset: shape({ id, res: oneOf(["ok", "no", "committee"]), why: TEXT }),
@@ -316,6 +321,17 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     return !n.setup && a.start < w.day ? "אי אפשר לפתוח קבוצה בתאריך שעבר" : null;
   },
   svcmove: (w, a) => moveBlock(w, a),
+  edit: (w, a) => {
+    const p = who(w, a.pid);
+    if (!p) return GONE;
+    if (a.phone !== undefined && !PHONE_OK.test(a.phone)) return BAD_PHONE;
+    const c = a.contact;
+    if (c && !c.name.trim() && (c.rel.trim() || c.phone)) return "צריך שם לאיש הקשר";
+    if (c?.name.trim() && !PHONE_OK.test(c.phone)) return `${BAD_PHONE} (איש הקשר)`;
+    const same = (a.phone ?? p.phone) === p.phone && (a.address ?? p.address ?? "") === (p.address ?? "") && (a.lang ?? p.lang) === p.lang
+      && (!c || (c.name ? c.name === p.contact?.name && c.rel === p.contact.rel && c.phone === p.contact.phone : !p.contact));
+    return same ? "אין שינוי מול מה שכבר רשום" : null;
+  },
   svcset: (w, a) => {
     const s = svc(w, a.id);
     if (!s) return GONE;
@@ -360,6 +376,7 @@ export function said(a: Action): string {
     case "fixask": return "הבקשה נשלחה לרכזת";
     case "fixset": return a.ok ? "התיקון אושר" : "הבקשה נדחתה";
     case "guest": return "האורח שויך, וההגעה נרשמה";
+    case "edit": return "הפרטים עודכנו";
     case "svcmove": return `השינוי נקבע מ-${dm(a.from)}. לנרשמים נרשם עדכון בתיק`;
     case "approve": return "אושר לתשלום";
     case "transfer": return a.ok ? "נרשם שהתשלום בוצע" : "נרשם שהתשלום חזר";

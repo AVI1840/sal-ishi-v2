@@ -25,6 +25,9 @@ create table if not exists identities (
   phone text not null,
   created_at timestamptz not null default now()
 );
+-- כתובת ואיש קשר (JSON), נשמרים באותה טבלה נפרדת
+alter table identities add column if not exists address text;
+alter table identities add column if not exists contact text;
 
 -- משתמשים והרשאות משותפים לכל הרשויות. כל השאר נמצא בסכמה של הרשות.
 create table if not exists public.users (
