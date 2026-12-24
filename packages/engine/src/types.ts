@@ -144,6 +144,17 @@ export interface Limit {
   day: number;
   by: string;
 }
+/** שינוי לאדם שכבר בתוכנית, מקובץ זכאות. רק מה שהשתנה */
+export interface Update {
+  ext: string;
+  level?: number;
+  first?: string;
+  last?: string;
+  phone?: string;
+  lang?: string;
+  mobility?: Mobility;
+  alone?: boolean;
+}
 export interface Contact {
   name: string;
   rel: string;
@@ -568,7 +579,7 @@ export type Action =
   | { t: "view"; pid: string }
   | { t: "edit"; pid: string; phone?: string; address?: string; contact?: Contact; lang?: string }
   // תפעול
-  | { t: "import"; nb: string; file: string; rows: Intake[]; bad: number; upd?: { ext: string; level: number }[] }
+  | { t: "import"; nb: string; file: string; rows: Intake[]; bad: number; upd?: Update[] }
   | { t: "reqset"; id: string; ok: boolean }
   | { t: "sugset"; id: string; res: "ok" | "no" | "committee"; why: string }
   | { t: "comm"; nb: string; sum: number; what: string }

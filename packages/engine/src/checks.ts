@@ -86,7 +86,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   rules: shape({ rules: like(DEFAULT_RULES), label: str(200) }),
   view: shape({ pid: id }),
   edit: shape({ pid: id }, { phone: PHONE, address: str(120), contact: obj({ name: str(60), rel: str(30), phone: PHONE }), lang: str(30, 1) }),
-  import: shape({ nb: id, file: str(200), rows: arr(ROW, 5000), bad: int(0, 100000) }, { upd: arr(obj({ ext: id, level: int(1, 9) }), 5000) }),
+  import: shape({ nb: id, file: str(200), rows: arr(ROW, 5000), bad: int(0, 100000) }, { upd: arr(obj({ ext: id }, { level: int(1, 9), first: str(60, 1), last: str(60, 1), phone: PHONE, lang: str(30, 1), mobility: oneOf(["walk", "walker", "home"]), alone: bool }), 5000) }),
   reqset: shape({ id, ok: bool }),
   sugset: shape({ id, res: oneOf(["ok", "no", "committee"]), why: TEXT }),
   comm: shape({ nb: id, sum: num(1, 1e7), what: str(200, 1) }),
@@ -286,6 +286,12 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     if (!nbOf(w, a.nb)) return GONE;
     const have = new Set(w.people.map((p) => p.ext).filter(Boolean));
     if (new Set(a.rows.map((r) => r.ext)).size !== a.rows.length) return "אותו מזהה מופיע בקובץ יותר מפעם אחת";
+    for (const u of a.upd ?? []) {
+      if (u.phone === undefined) continue;
+      if (!PHONE_OK.test(u.phone)) return BAD_PHONE;
+      const p = w.people.find((x) => x.ext === u.ext);
+      if (p?.phoneSet !== undefined && p.phone !== u.phone) return "טלפון שעודכן ביד לא מוחלף מקובץ. לרענן ולקלוט שוב";
+    }
     return a.rows.some((r) => !have.has(r.ext)) || a.upd?.some((u) => have.has(u.ext)) ? null : "אין בקובץ אנשים חדשים או שינויים";
   },
   reqset: (w, a) => (w.ops.req?.some((r) => r.id === a.id && r.st === "open" && who(w, r.pid)) ? null : "הבקשה כבר טופלה"),
@@ -377,6 +383,7 @@ export function said(a: Action): string {
     case "fixset": return a.ok ? "התיקון אושר" : "הבקשה נדחתה";
     case "guest": return "האורח שויך, וההגעה נרשמה";
     case "edit": return "הפרטים עודכנו";
+    case "import": return `נקלטו ${a.rows.length} אנשים חדשים${a.upd?.length ? `, עודכנו ${a.upd.length}` : ""}${a.bad ? `. ${a.bad} שורות לתיקון` : ""}`;
     case "svcmove": return `השינוי נקבע מ-${dm(a.from)}. לנרשמים נרשם עדכון בתיק`;
     case "approve": return "אושר לתשלום";
     case "transfer": return a.ok ? "נרשם שהתשלום בוצע" : "נרשם שהתשלום חזר";

@@ -516,6 +516,13 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
       if (a.t === "import") for (const u of a.upd ?? []) {
         const p = w.people.find((q) => q.ext === u.ext);
         if (!p) continue;
+        if (u.lang !== undefined) p.lang = u.lang;
+        if (u.mobility !== undefined) p.mobility = u.mobility;
+        if (u.alone !== undefined) p.alone = u.alone;
+        // שמות וטלפון לא ברישום. named מחזיר אותם
+        const what = [(u.first !== undefined || u.last !== undefined) && "שם", u.phone !== undefined && "טלפון", u.lang !== undefined && "שפה", u.mobility !== undefined && "ניידות", u.alone !== undefined && "מגורים"].filter(Boolean).join(", ");
+        if (what) log(w, { role: "system", who: "קובץ זכאות", pid: p.id, kind: "event", text: `עדכון מקובץ: ${what}` });
+        if (u.level === undefined) continue;
         const was = p.level;
         if (u.level >= 4) leaveProgram(w, p, "level", (e, why) => end(w, e, why));
         else p.level = u.level as 1 | 2 | 3;

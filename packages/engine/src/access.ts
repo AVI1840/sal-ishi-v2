@@ -217,7 +217,15 @@ export interface Identity {
 export const key = (p: { id: string; ext?: string }) => p.ext ?? `id:${p.id}`;
 /** פרטי זיהוי נשמרים בנפרד מהאירועים. כאן הם יורדים מהפעולה לפני שהיא נרשמת */
 export function split(a: Action, w?: World): { a: Action; ids: Identity[] } {
-  if (a.t === "import") return { a: { ...a, rows: a.rows.map((r) => ({ ...r, first: "", last: "", phone: "" })) }, ids: a.rows.map((r) => ({ ext: r.ext, first: r.first, last: r.last, phone: r.phone })) };
+  if (a.t === "import") {
+    const ids: Identity[] = a.rows.map((r) => ({ ext: r.ext, first: r.first, last: r.last, phone: r.phone }));
+    const upd = a.upd?.map((u) => {
+      const { first, last, phone } = u;
+      if (first !== undefined || last !== undefined || phone !== undefined) ids.push({ ext: u.ext, ...(first !== undefined ? { first } : {}), ...(last !== undefined ? { last } : {}), ...(phone !== undefined ? { phone } : {}), over: true });
+      return { ...u, ...(first !== undefined ? { first: "" } : {}), ...(last !== undefined ? { last: "" } : {}), ...(phone !== undefined ? { phone: "" } : {}) };
+    });
+    return { a: { ...a, rows: a.rows.map((r) => ({ ...r, first: "", last: "", phone: "" })), ...(upd ? { upd } : {}) }, ids };
+  }
   if (a.t !== "edit") return { a, ids: [] };
   const id: Identity = { ext: key(w!.people.find((p) => p.id === a.pid)!), over: true };
   const out = { ...a };
