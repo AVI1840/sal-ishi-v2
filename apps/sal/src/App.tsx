@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import type { World } from "@sal-ishi/engine/types";
 import { DOWS, dm, wd } from "@sal-ishi/engine/util";
 import { go, useHash } from "./nav";
-import { emit, useWorld } from "./store";
-import { enter, leave, net, toAuth, users, ways } from "./link";
+import { emit, release, UNDO_MS, useWorld } from "./store";
+import { Finder } from "./ui/Finder";
+import { enter, leave, net, seen, toAuth, users, ways } from "./link";
 import { myPid } from "./me";
 import { Citizen } from "./citizen/Citizen";
 import { Companion } from "./companion/Companion";
@@ -39,6 +40,7 @@ export function App() {
 
 function Work({ w, view, role, local }: { w: World; view: string; role: string; local: Practice | null }) {
   const [help, setHelp] = useState(false);
+  const [find, setFind] = useState(false);
   const me = net.me!;
   // הגלילה של מסך הכניסה לא עוברת למסך העבודה
   // בלי להחזיר ערך: בדפדפנים חדשים scrollTo מחזיר Promise, ו-React היה מתייחס אליו כניקוי
@@ -52,25 +54,33 @@ function Work({ w, view, role, local }: { w: World; view: string; role: string; 
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>לתוכן</a>
       <header className="top">
         <span className="brand"><Mark s={28} /><span>הסל האישי</span></span>
-        <span className="demo" role="status">{net.waiting ? "שומר..." : net.note || (net.demo ? "נתוני תרגול" : "")}</span>
+        <span className="demo" role="status">{net.offline ? (net.waiting ? `אין רשת. ${net.waiting === 1 ? "פעולה אחת שמורה" : `${net.waiting} פעולות שמורות`} במכשיר` : "אין רשת. העבודה נשמרת במכשיר") : net.waiting ? "שומר..." : net.note || (net.demo ? "נתוני תרגול" : "")}</span>
         {net.auths.all.length > 1 && <label className="auth"><span className="sr">רשות</span><select value={net.auths.cur} disabled={net.waiting > 0} onChange={(e) => void toAuth(e.target.value, emit)}>{net.auths.all.map((x) => <option key={x}>{x}</option>)}</select></label>}
         <div className="day">
           <span className="dt num">{DOWS[wd(w.day)]} {dm(w.day)}</span>
+          {me.role === "companion" && <button type="button" className="ic" onClick={() => setFind(true)} aria-label="חיפוש אדם"><Icon n="Search" s={18} /></button>}
           <button type="button" className="ic" onClick={() => setHelp(true)} aria-label="נוהל עבודה ועזרה"><Icon n="CircleHelp" s={18} /></button>
           <details className="who">
             <summary aria-label={`תפריט משתמש, ${me.name}`}><Icon n="CircleUserRound" s={18} /><span>{me.name}</span></summary>
             <div>
-              {local && <button type="button" onClick={(e) => { e.currentTarget.closest("details")!.open = false; go(""); local.restart(); }}>להתחיל מחדש</button>}
-              <button type="button" onClick={() => { go(""); if (local) local.leave(); else void leave(emit); }}>יציאה</button>
+              {local && <button type="button" onClick={(e) => { e.currentTarget.closest("details")!.open = false; release(); go(""); local.restart(); }}>להתחיל מחדש</button>}
+              <button type="button" onClick={() => { release(); go(""); if (local) local.leave(); else void leave(emit); }}>יציאה</button>
             </div>
           </details>
         </div>
       </header>
       <Said />
+      {net.lost.length > 0 && (
+        <section className="lost" role="alert">
+          <b>{net.lost.length === 1 ? "פעולה אחת לא נקלטה" : `${net.lost.length} פעולות לא נקלטו`}</b>
+          <ul>{net.lost.map((x) => <li key={x.id} className="row sp wrap"><span>{x.what}. <span className="mut">{x.say}</span></span><Btn v="quiet" onClick={() => { seen(x.id); emit(); }}>הבנתי</Btn></li>)}</ul>
+        </section>
+      )}
       <div className="stage"><main id="main" tabIndex={-1}>
         {me.role === "citizen" ? <div className="cst"><div className="phone"><Citizen pid={myPid()} /></div></div> : me.role === "companion" ? <Companion view={v} /> : me.role === "provider" ? <Provider view={v} /> : me.role === "ops" ? <Manage view={v} /> : <State view={v} />}
       </main></div>
       {help && <Help role={me.role} close={() => setHelp(false)} />}
+      {find && <Finder w={w} close={() => setFind(false)} />}
     </div>
   );
 }
@@ -82,12 +92,12 @@ function Said() {
   const text = net.error || net.done;
   useEffect(() => {
     if (bad || !net.done) return;
-    const t = setTimeout(() => setShown(net.said), 4000);
+    const t = setTimeout(() => setShown(net.said), net.undo ? UNDO_MS : 4000);
     return () => clearTimeout(t);
   }, [net.said, bad]);
   return (
-    <div className="said" role={bad ? "alert" : "status"} data-bad={bad || undefined}>
-      {text && shown !== net.said && <p><span>{text}</span><button type="button" className="ic" aria-label="לסגור" onClick={() => setShown(net.said)}><Icon n="X" s={16} /></button></p>}
+    <div className="said" role={bad ? "alert" : "status"} data-bad={bad || undefined} data-undo={!!net.undo || undefined}>
+      {text && shown !== net.said && <p><span>{text}</span>{net.undo && <button type="button" className="ic txt" onClick={net.undo}>לבטל</button>}<button type="button" className="ic" aria-label="לסגור" onClick={() => setShown(net.said)}><Icon n="X" s={16} /></button></p>}
     </div>
   );
 }
@@ -97,12 +107,13 @@ function Login({ local }: { local: Practice | null }) {
   const [xs, setXs] = useState<Entry[]>([]);
   const [way, setWay] = useState({ dev: false, sso: false });
   const [busy, setBusy] = useState(false);
+  const [down, setDown] = useState(false);
   useEffect(() => {
     if (local) return setXs(local.roles());
     void ways().then((x) => {
       setWay(x);
       if (x.dev) void users().then((us) => setXs(us.map((u) => ({ id: u.id, title: u.name, sub: HELP[u.role as keyof typeof HELP].name }))));
-    }).catch(() => {});
+    }).catch(() => setDown(true));
   }, []);
   const pick = (id: string) => {
     go("");
@@ -114,6 +125,7 @@ function Login({ local }: { local: Practice | null }) {
   return (
     <main className="gate login"><div className="in"><div><Mark s={52} /><h1>הסל האישי</h1><p role="status">{busy ? "נכנסים..." : local ? local.NOTE : xs.length ? "כניסה לסביבת הבדיקה" : "הכניסה דרך ההזדהות הארגונית"}</p></div>
       {location.search === "?in=no" && <p role="alert">ההזדהות הצליחה, אבל אין לך הרשאה למערכת. מנהל המשתמשים יכול לפתוח אותה.</p>}
+      {down && <p role="alert">אין רשת, וכניסה דורשת חיבור. פעולות שעוד לא נשלחו שמורות במכשיר, ויישלחו כשתיכנסו שוב.</p>}
       {way.sso && <div><Btn v="main" onClick={() => { location.href = "/api/sso"; }}>כניסה</Btn></div>}
       <ul className="enter">{xs.map((u) => <li key={u.id}><button type="button" disabled={busy} onClick={() => pick(u.id)}><span className="t"><b>{u.title}</b><span>{u.sub}</span></span><Icon n="ChevronLeft" /></button></li>)}</ul></div></main>
   );

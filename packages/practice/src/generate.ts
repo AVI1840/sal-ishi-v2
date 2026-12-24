@@ -48,6 +48,8 @@ function makePeople(w: World) {
       while (used.has(`${first}|${last}`)) { first = pick(r, bank[g]); last = pick(r, LETTERS); }
       used.add(`${first}|${last}`);
       w.people.push({
+        // מספר בדוי, כדי שאפשר להדגים חיוג וחיפוש
+        phone: `050-555-${String(w.people.length % 10000).padStart(4, "0")}`,
         id: `${nb.id}-${String(i).padStart(3, "0")}`, first, last, g, age, level, nb: nb.id, comp: comps[i % comps.length]!.id,
         lang: nb.id === "bh" ? "ערבית" : r() < 0.2 ? "רוסית" : "עברית", mobility: mob, alone: r() < 0.55, morning: r() < 0.6, goals, barriers: bs.map((id) => ({ id, since: joined })),
         channel: r() < 0.58 ? "app" : "phone", joined, lastContact: joined, tries: 0, enr: [], led: [], dismissed: {}, share: r() < 0.6, meas: [],

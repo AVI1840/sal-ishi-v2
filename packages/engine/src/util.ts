@@ -71,3 +71,8 @@ export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b
 export const sum = <X,>(xs: X[], f: (x: X) => number) => xs.reduce((a, x) => a + f(x), 0);
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const num = (x: number) => Math.round(x).toLocaleString("he-IL");
+/** היום לפי שעון ישראל, במספור של המערכת. אותו חישוב בשרת ובמכשיר */
+export function today(now = new Date()): number {
+  const [d, m, y] = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem" }).format(now).split("/").map(Number) as [number, number, number];
+  return Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 864e5);
+}

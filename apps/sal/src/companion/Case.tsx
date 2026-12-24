@@ -10,6 +10,7 @@ import { when } from "@sal-ishi/engine/world";
 import { flag, nextMeasure, REASON, type Item } from "@sal-ishi/engine/triage";
 import type { BarrierId, CaseId, Enrollment, GoalId, Fix, OverId, Person, World } from "@sal-ishi/engine/types";
 import { ago, dm, DOW, MONTHS, date, monthStart, rel, wd } from "@sal-ishi/engine/util";
+import { Dial } from "../ui/Dial";
 import { act, useCalc } from "../store";
 import { myComp } from "../me";
 import { go } from "../nav";
@@ -44,6 +45,7 @@ export function Case({ w, pid, next, back }: { w: World; pid: string; next?: Ite
         </div>
         {p.goals.length > 0 && (p.hospital === undefined ? <Btn v="quiet" icon="TriangleAlert" onClick={() => setRep(true)}>לדווח</Btn> : <Btn onClick={() => act({ t: "hospital", pid: p.id, on: false })}>{say(p, "חזר הביתה", "חזרה הביתה")}</Btn>)}
       </div>
+      {(p.phone || p.contact?.phone) && <div className="row wrap"><Dial phone={p.phone} />{p.contact?.phone && <Dial phone={p.contact.phone} who={p.contact.name || "איש הקשר"} />}</div>}
       {rep && <Report p={p} close={() => setRep(false)} />}
       {!p.goals.length ? <Welcome w={w} p={p} it={it} /> : <>
       {fin || (talked && !call) ? (

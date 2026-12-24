@@ -7,7 +7,7 @@ import { named, redo, step, SYSTEM, type Book, type Who, type Why, keep, type Id
 import { empty } from "@sal-ishi/engine/world";
 import { csv, REPORTS } from "@sal-ishi/engine/reports";
 import type { Action, World } from "@sal-ishi/engine/types";
-import { EPOCH, monthStart } from "@sal-ishi/engine/util";
+import { monthStart, today } from "@sal-ishi/engine/util";
 import type { Policy } from "@sal-ishi/engine/types";
 import { Crypt } from "./crypt";
 import { outgoing, pump, type Sender } from "./messages";
@@ -18,11 +18,7 @@ const LOCK = 7201;
 const SNAP = 500;
 export { SYSTEM };
 
-/** היום לפי שעון ישראל, במספור של המערכת */
-export function today(now = new Date()): number {
-  const [d, m, y] = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem" }).format(now).split("/").map(Number) as [number, number, number];
-  return Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 864e5);
-}
+export { today };
 export class Denied extends Error {}
 /** פעולה שנדחתה: למה, ומה לומר למשתמש */
 export class Refused extends Denied {
@@ -128,14 +124,14 @@ export class Service {
     return (await this.actSay(u, a, id)).seq;
   }
   /** כמו act, ועם המשפט שהמשתמש רואה */
-  async actSay(u: User, a: Action, id: string = randomUUID()): Promise<{ seq: number; say: string }> {
+  async actSay(u: User, a: Action, id: string = randomUUID()): Promise<{ seq: number; say: string; from?: number }> {
     // שכונה חדשה שייכת תמיד לרשות שבה היא הוקמה
     if (a.t === "nbadd" && this.opt.part) a = { ...a, auth: this.opt.part.auth };
     const job = this.busy.then(() => this.write(u, a, id));
     this.busy = job.catch(() => {});
     return job;
   }
-  private async write(u: User, a: Action, id: string): Promise<{ seq: number; say: string }> {
+  private async write(u: User, a: Action, id: string): Promise<{ seq: number; say: string; from?: number }> {
     const c = await this.db.connect();
     let touched = false;
     try {
@@ -169,6 +165,7 @@ export class Service {
           touched = true;
         },
       };
+      const from = this.world.seq;
       const r = await step(this.world, u, a, book);
       if (!r.ok) throw new Refused(r.why, r.say);
       if (seq % SNAP === 0) await c.query("insert into snapshots values ($1, $2) on conflict do nothing", [seq, JSON.stringify({ sealed: this.crypt.seal(JSON.stringify(this.stripped())) })]);
@@ -179,7 +176,7 @@ export class Service {
       const money = ["report", "fix", "fixset", "approve", "transfer", "svcset", "svcmove"].includes(a.t);
       if (u.prov || clock || money) for (const k of this.kept.keys()) if (clock || (money ? k.startsWith("pay|") : k.startsWith(`pay|${u.prov}|`))) this.kept.delete(k);
       this.tell([r.entry.action]);
-      return { seq, say: r.say };
+      return { seq, say: r.say, from };
     } catch (e) {
       await c.query("rollback").catch(() => {});
       if (touched) await this.load();

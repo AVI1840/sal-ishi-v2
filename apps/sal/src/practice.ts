@@ -7,7 +7,7 @@ import { world } from "@sal-ishi/practice/today";
 import { USERS } from "@sal-ishi/practice/users";
 import { answer, net } from "./link";
 import "./practiceNames";
-import { attach, emit } from "./store";
+import { attach, emit, release } from "./store";
 
 const KEY = "sal-field-1";
 /** שורה קבועה בכל מסך, כדי שאיש לא יחשוב שאלה אנשים אמיתיים */
@@ -85,7 +85,7 @@ function render() {
 }
 
 export function start() {
-  attach((a) => {
+  attach((a, quiet) => {
     const me = user(saved.who);
     if (!full || !me) return;
     try {
@@ -95,7 +95,7 @@ export function start() {
         write();
       }
       // צפייה בתיק נרשמת לבד, ולכן אין מה להודיע
-      if (!r.ok || a.t !== "view") answer(r.ok, r.say);
+      if (!r.ok || (a.t !== "view" && !quiet)) answer(r.ok, r.say);
     } catch {
       build();
       answer(false, "הפעולה לא בוצעה. לנסות שוב");
@@ -112,6 +112,7 @@ export function start() {
   render();
 }
 export function enter(id: string) {
+  release();
   saved.who = id;
   whoHere(id);
   answer(true, "");
@@ -120,11 +121,13 @@ export function enter(id: string) {
   render();
 }
 export function leave() {
+  release();
   saved.who = "";
   whoHere("");
   render();
 }
 export function restart() {
+  release();
   saved.log = [];
   answer(true, "");
   write();

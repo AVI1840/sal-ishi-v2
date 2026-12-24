@@ -212,3 +212,7 @@ textarea,input[type=text],input[type=search],select{border:1px solid var(--line2
 .sheet .att .send{bottom:-18px;margin-bottom:-18px;padding-bottom:18px}
 /* בטלפון: מצב התשלום יורד לשורות, כדי שהטבלה לא תיחתך */
 @media(max-width:600px){.tb td .tag{white-space:normal}.tb td .row{flex-direction:column;align-items:flex-start;gap:4px}.tb th,.tb td{padding-inline:5px}.tb td{font-size:14px}}
+.said .ic.txt{width:auto;padding:0 10px;text-decoration:underline;font-weight:700}
+.lost{background:#FBEDEF;border-bottom:1px solid #E3B6BC;padding:10px 16px;font-size:14px}.lost ul{list-style:none;margin:6px 0 0;padding:0}.lost li{padding:6px 0;border-top:1px solid #E3B6BC;gap:8px}
+.found{list-style:none;margin:0;padding:0}.found li{padding:10px 0;border-top:1px solid var(--line);gap:8px}a.btn{text-decoration:none;color:var(--ink)}
+@media(max-width:1000px){.said[data-undo]{top:auto;bottom:calc(84px + env(safe-area-inset-bottom))}}
