@@ -5,8 +5,8 @@ import { USERS } from "@sal-ishi/practice/users";
 import { may, view, type User } from "../src/access";
 import { LIMITS, probe, rerank } from "../src/backstage";
 import { clean, refuse } from "../src/checks";
-import { active, svcOf, tpl, util30 } from "../src/core";
-import { AGENT_IDS, SMALL } from "../src/data";
+import { active, tpl } from "../src/core";
+import { AGENT_IDS, BARRIER_IDS, isBody, SMALL, TPL } from "../src/data";
 import { market, search } from "../src/find";
 import { fair } from "../src/fit";
 import { agents, goals, headline, suppliers } from "../src/goals";
@@ -193,7 +193,7 @@ describe("גבולות ואחריות: לכל שורה יש בדיקה", () => {
       const x = copy();
       x.ops.pay[`${paid()}|ספק`] = { sum: 1, day: x.day, by: "fin", st: "approved" } as never;
       const a: Action = { t: "transfer", prov: "ספק", month: paid(), ref: "1", ok: true } as never;
-      expect(refuse(x, a, user("fin"))).toBeTruthy();
+      expect(refuse(x, a, user("fin"))).toContain("מי שאישר");
     },
     "rules": () => {
       expect(may(w, user("ops"), { t: "rules", rules: {}, label: "x" })).toBe(false);
@@ -204,8 +204,10 @@ describe("גבולות ואחריות: לכל שורה יש בדיקה", () => {
     },
     "safe": () => {
       const p = structuredClone(w.people.find((q) => q.limit?.st === "ask" || q.limit?.st === "no") ?? { ...w.people[0]!, limit: { st: "ask", day: w.day, by: "ronit" } });
-      expect(recommend(w, p).some((m) => ["health_function"].includes(tpl(m.s).cat) && m.s.hour)).toBe(false);
-      expect(ranked(w, p).some((m) => m.block?.code === "safe")).toBe(false);
+      expect(ranked(w, p).some((m) => isBody(tpl(m.s)))).toBe(false);
+      expect(recommend(w, p).some((m) => isBody(tpl(m.s)))).toBe(false);
+      // ובלי ההנחיה כן מוצעת, כדי שהבדיקה תבדוק משהו
+      expect(ranked(w, { ...p, limit: undefined, mobility: "walk" }).some((m) => isBody(tpl(m.s)))).toBe(true);
     },
     "no-name": () => {
       const v = state();
@@ -232,18 +234,32 @@ describe("גבולות ואחריות: לכל שורה יש בדיקה", () => {
       expect(match(w, { ...p, first: "אחר", last: "שם", phone: "0500000000", address: "רחוב אחר", id: "x" }, s).score).toBe(match(w, p, s).score);
     },
     "fair": () => {
-      for (const r of fair(w)) if (r.gap.length) expect(r.n).toBeGreaterThanOrEqual(30);
+      const rows = fair(w);
+      for (const r of rows) if (r.gap.length) expect(r.n).toBeGreaterThanOrEqual(30);
+      // כשיש שתי קבוצות בלבד, "כל השאר" הוא הקבוצה השנייה, ואפשר לבדוק את הפער
+      for (const dim of ["מגדר", "גיל"]) {
+        const [a, b] = rows.filter((r) => r.dim === dim);
+        for (const [x, y] of [[a!, b!], [b!, a!]]) for (const k of ["fast", "kept", "open"] as const)
+          expect(x.gap.includes(k)).toBe(x.n >= 30 && x[k] !== null && y[k] !== null && y[k]! - x[k]! > 0.1);
+      }
     },
     "slip": () => {
-      for (const c of w.comps) for (const x of focus(w, c.id).slip) {
+      const slip = w.comps.flatMap((c) => focus(w, c.id).slip);
+      expect(slip.length).toBeGreaterThan(0);
+      for (const x of slip) {
         const n = (a: number, b: number) => x.p.enr.flatMap((e) => e.att).filter((y) => y[1] === "came" && y[0] >= a && y[0] < b).length;
         expect(n(w.day - 56, w.day - 28)).toBeGreaterThanOrEqual(3);
         expect(n(w.day - 28, w.day)).toBeLessThanOrEqual(n(w.day - 56, w.day - 28) * 0.6);
       }
     },
     "swap": () => {
-      for (const p of w.people.filter((q) => q.goals.length && active(q).length).slice(0, 300))
-        for (const i of ideas(w, p, flag(w, p))) if (i.fix.k === "swap") expect(Number(/^(\d+)%/.exec(i.basis)?.[1] ?? 100)).toBeGreaterThanOrEqual(40);
+      // אותם אנשים, פעם כשאחרים עם אותו קושי התמידו ופעם כשלא
+      const swaps = (kept: number) => {
+        const x: World = { ...w, agg: { kept: Object.fromEntries(TPL.flatMap((t) => ["", ...BARRIER_IDS.map((b) => `|${b}`)].map((b) => [`${t.key}${b}`, { n: 20, kept }]))) } };
+        return x.people.filter((q) => q.goals.length && q.hospital === undefined && active(q).length).slice(0, 200).flatMap((q) => ideas(x, { ...q, barriers: [{ id: "far", since: w.day - 30 }, ...q.barriers] }, { eid: active(q)[0]!.id } as never)).filter((i) => i.fix.k === "swap").length;
+      };
+      expect(swaps(20)).toBeGreaterThan(0);
+      expect(swaps(7)).toBe(0);
     },
     "off": () => expect(must(off(...AGENT_IDS))).toEqual(must(w)),
   };
