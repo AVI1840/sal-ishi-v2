@@ -79,9 +79,10 @@ async function main() {
         await main("לסיכום");
         await p.getByRole("button", { name: "להתחיל מחדש" }).waitFor();
         await look("סיכום");
-        // הסוף הוא תוצאות: לעומת לפני התוכנית, אצל חיים ואצל כולם
+        // הסוף: מה השתנה אצל חיים. בלי תוצאה "אצל כולם" מנתוני הדגמה, כדי שמבקר לא יקרא אותה כתוצאה אמיתית
         const end = await p.locator(".fin").innerText();
-        for (const x of ["אצל חיים: לפני ואחרי", "לעומת לפני התוכנית", "שמרו על התפקוד העצמאי או השתפרו", "בלי קבוצת השוואה", "נתונים בדויים"]) must(end.includes(x), `בסיכום חסר: ${x}`);
+        for (const x of ["אצל חיים: לפני ואחרי", "נתונים בדויים"]) must(end.includes(x), `בסיכום חסר: ${x}`);
+        must(!end.includes("אצל כולם") && !end.includes("שמרו על התפקוד העצמאי"), "בסיכום אין תוצאה בדויה של כולם");
         must(!/נשאר לספק|נשאר לבנות/.test(end), "בסיכום אין רשימת מה נשאר לבנות");
         // שום דבר בחזון לא עולה על שכנו
         must(await p.locator(".vis").evaluate((v) => { const k = [...v.firstElementChild.children].map((e) => e.getBoundingClientRect()); const t = [...v.firstElementChild.firstElementChild.children].map((e) => e.getBoundingClientRect()); return k.every((r, i) => !i || r.top >= k[i - 1].bottom) && t.every((r) => r.bottom <= k[0].bottom && r.height > 0); }), "בחזון יש טקסטים שעולים זה על זה");
