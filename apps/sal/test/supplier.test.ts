@@ -13,6 +13,8 @@ import { net } from "../src/link";
 vi.stubGlobal("location", { hash: "", search: "" });
 vi.stubGlobal("addEventListener", () => {});
 const { Provider } = await import("../src/provider/Provider");
+const { Manage } = await import("../src/manage/Manage");
+const { State } = await import("../src/state/State");
 
 let full: World;
 beforeAll(() => {
@@ -43,3 +45,25 @@ describe("ספק", () => {
   });
 });
 
+describe("ניהול ספקים", () => {
+  const heads = ["דורשים טיפול", "ביקוש להרחבה", "מצטיינים", "כולם", "הגעה", "התמדה", "מפגשים שהתקיימו", "מסמכים", "ספק יחיד"];
+  it("ניהול ותפעול: טבלה, פירוט, פעולה ומפת תלות", () => {
+    const w = as("ops");
+    const t = text(createElement(Manage, { view: "sups" }));
+    for (const x of heads) expect(t, x).toContain(x);
+    expect(t).toContain(suppliers(w)[0]!.todo[0]!.action);
+  });
+  it("רכזת רואה רק את השכונה שלה", () => {
+    as("ops-pz");
+    const t = text(createElement(Manage, { view: "sups" }));
+    for (const x of heads.slice(0, 8)) expect(t).toContain(x);
+    expect(t).not.toContain("בית וגן");
+  });
+  it("המדינה רואה, בלי כפתורי פעולה", () => {
+    const w = as("state");
+    const t = text(createElement(State, { view: "suppliers" }));
+    for (const x of heads) expect(t, x).toContain(x);
+    expect(t).toContain("הפעולה אצל ניהול הספקים");
+    expect(t).not.toContain(suppliers(w)[0]!.todo[0]!.action);
+  });
+});

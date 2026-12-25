@@ -11,6 +11,7 @@ import { go } from "../nav";
 import { act, useCalc, useWorld } from "../store";
 import { Btn, Icon, Tag, Trend } from "../ui/kit";
 import { Shell } from "../ui/Shell";
+import { Suppliers } from "../manage/Suppliers";
 import { Goals } from "./Goals";
 import { Kpis, PolicyView } from "./Kpis";
 import { Learned } from "./Learned";
@@ -27,10 +28,10 @@ export function State({ view }: { view: string }) {
   return (
     <Shell
       base="state" cur={full ? "numbers" : v || "goals"} who={{ name: "מטה התוכנית", role: "נתונים מצטברים", first: "מ", last: "" }}
-      items={[["goals", "מטרות התוכנית", "Target", n || undefined], ["places", "איפה להתמקד", "MapPin"], ["learn", "מה למדנו", "Lightbulb"], ["numbers", "המספרים המלאים", "Table"]]}
+      items={[["goals", "מטרות התוכנית", "Target", n || undefined], ["places", "איפה להתמקד", "MapPin"], ["learn", "מה למדנו", "Lightbulb"], ["suppliers", "ניהול ספקים", "Handshake"], ["numbers", "המספרים המלאים", "Table"]]}
       foot={`בלי שמות ובלי תיקים. קבוצה של פחות מ-${SMALL} אנשים לא מוצגת.`}
     >
-      {v === "places" ? <Places w={w} /> : v === "learn" ? <Learned /> : !full ? <Goals w={w} /> : <>
+      {v === "places" ? <Places w={w} /> : v === "learn" ? <Learned /> : v === "suppliers" ? <Suppliers w={w} can={false} /> : !full ? <Goals w={w} /> : <>
         <div className="chips sub" role="group" aria-label="המספרים המלאים">{FULL.map(([k, t]) => <button type="button" className="chip" key={k} aria-pressed={v === k} onClick={() => go(`state-${k}`)}>{t}</button>)}</div>
         {v === "supply" ? <Supply w={w} /> : v === "kpis" ? <Kpis /> : v === "works" ? <Works w={w} /> : v === "scale" ? <Scale /> : v === "rules" ? <RulesView w={w} /> : <Now w={w} />}
       </>}

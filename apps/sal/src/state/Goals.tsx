@@ -9,7 +9,7 @@ import { act, useCalc } from "../store";
 import { Btn, Icon } from "../ui/kit";
 
 const ICON: Record<string, string> = { prevent: "ShieldCheck", lonely: "Users", move: "Footprints", choice: "Heart", equal: "Scale", money: "ShoppingBasket", market: "Store", ready: "TrendingUp" };
-const NEXT: Record<Goal["next"]["go"], [string, string]> = { needs: ["להחלטה", "needs"], places: ["לראות איפה", "state-places"], learn: ["לראות מה למדנו", "state-learn"], numbers: ["לראות את המספרים", "state-kpis"], suppliers: ["לניהול ספקים", "state-numbers"] };
+const NEXT: Record<Goal["next"]["go"], [string, string]> = { needs: ["להחלטה", "needs"], places: ["לראות איפה", "state-places"], learn: ["לראות מה למדנו", "state-learn"], numbers: ["לראות את המספרים", "state-kpis"], suppliers: ["לניהול ספקים", "state-suppliers"] };
 /** סוג הראיה: צורה ומילה, לא רק צבע */
 const Ev = ({ e }: { e: Evidence }) => <span className="ev-k"><i className={e} aria-hidden />{EVIDENCE[e]}</span>;
 

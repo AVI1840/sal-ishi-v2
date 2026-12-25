@@ -22,12 +22,13 @@ import { Shell } from "../ui/Shell";
 import { Intake } from "./Intake";
 import { Launch } from "./Launch";
 import { Services } from "./Services";
+import { Suppliers } from "./Suppliers";
 import { Asks } from "./Asks";
 import { Team } from "./Team";
 import { Users } from "./Users";
 import { net } from "../link";
 
-const TABS = ["today", "asks", "intake", "team", "services", "pay", "launch", "reports", "users"];
+const TABS = ["today", "asks", "intake", "team", "services", "sups", "pay", "launch", "reports", "users"];
 /** מה פתוח למי שמחובר. בהדגמה הכול פתוח, חוץ מניהול המשתמשים שקיים רק בשרת */
 function tabs(): string[] {
   const m = net.me;
@@ -47,9 +48,9 @@ export function Manage({ view }: { view: string }) {
   const k = useCalc((x) => reqs(x).length + sugs(x).length);
   return (
     <Shell base="manage" cur={v} who={{ name: net.me?.name ?? "ניהול ותפעול", role: net.me && roleName(net.me) !== net.me.name ? roleName(net.me) : "", first: net.me?.name ?? "נ", last: "" }}
-      items={([["today", "היום", "ListChecks", n || undefined], ["asks", "בקשות", "Inbox", k || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "תמונה ודוחות", "FileDown"], ["users", "משתמשים", "KeyRound"]] as [string, string, string, number?][]).filter((x) => mine.includes(x[0]))}
+      items={([["today", "היום", "ListChecks", n || undefined], ["asks", "בקשות", "Inbox", k || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["sups", "ניהול ספקים", "Handshake"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "תמונה ודוחות", "FileDown"], ["users", "משתמשים", "KeyRound"]] as [string, string, string, number?][]).filter((x) => mine.includes(x[0]))}
       foot="כל פעולה כאן נרשמת ביומן, עם שם ותאריך.">
-      {v === "users" ? <Users w={w} /> : v === "asks" ? <Asks w={w} nb={nb} /> : v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} cat={sub === "cat"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
+      {v === "users" ? <Users w={w} /> : v === "asks" ? <Asks w={w} nb={nb} /> : v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "sups" ? <Suppliers w={w} can /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} cat={sub === "cat"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
     </Shell>
   );
 }
