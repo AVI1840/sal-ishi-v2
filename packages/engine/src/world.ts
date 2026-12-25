@@ -516,8 +516,8 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
       if (x) {
         const own = "pid" in a;
         const p = x.pid ? w.people.find((q) => q.id === x.pid) ?? w.past?.find((q) => q.id === x.pid) : undefined;
-        const by: Role = a.t === "appeal" ? a.role : "companion";
-        if (x.text) log(w, { role: own || a.t === "suggest" ? by : "ops", who: own ? actor(w, by, p) : a.t === "suggest" ? "מלווה" : "ניהול", pid: x.pid, kind: own || a.t === "suggest" ? "act" : "decision", text: x.text });
+        const by: Role = a.t === "appeal" ? a.role : a.t === "suggest" && a.role ? a.role : "companion";
+        if (x.text) log(w, { role: own || a.t === "suggest" ? by : "ops", who: own ? actor(w, by, p) : a.t === "suggest" ? (a.role === "provider" ? a.name : "מלווה") : "ניהול", pid: x.pid, kind: own || a.t === "suggest" ? "act" : "decision", text: x.text });
         return;
       }
       if (a.t === "import") for (const u of a.upd ?? []) {

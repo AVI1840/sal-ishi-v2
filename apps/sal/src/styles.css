@@ -328,3 +328,24 @@ body:has(.cz) .said{top:auto;bottom:calc(96px + env(safe-area-inset-bottom))}
 .nw{white-space:nowrap;display:inline-block}
 /* גם בטלפון הפס והיעד נשארים */
 @media(max-width:700px){.tiles .ub,.hood .ub{grid-template-columns:1fr}.tiles .ub .bar,.hood .ub .bar{display:block}}
+/* ספק וניהול ספקים */
+.nowc{display:flex;gap:14px;align-items:center;padding:12px;flex-wrap:wrap}.nowc img{width:96px;height:96px;object-fit:cover;border-radius:12px}
+.pflow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pflow li{border-top:6px solid var(--line);padding-top:6px;display:grid;align-content:start;line-height:1.35}.pflow li b{display:flex;gap:4px;align-items:center}.pflow li.done{border-color:#1B7A4E}.pflow li.now{border-color:#D9660A}
+.blocked{display:flex;gap:8px;align-items:flex-start;background:#FDF0D5;color:#653C00;border-radius:10px;padding:10px 12px;font-weight:600}.blocked svg{flex:none;margin-top:3px}
+.grp{display:grid;grid-template-columns:48px 1fr minmax(80px,130px);gap:10px;align-items:center}.grp img{width:48px;height:48px;object-fit:cover;border-radius:10px}.grp .fill{display:grid;gap:3px}.fill .bar{height:8px;background:#E7E9EC;border-radius:6px;overflow:hidden;display:block}.fill .bar i{display:block;height:100%;background:var(--navy2)}
+.opp{border:1px solid var(--line);border-radius:12px;padding:12px;gap:6px}
+.ub.vs{grid-template-columns:1fr}
+@media(max-width:700px){.ub.vs .bar{display:block}.pflow{grid-template-columns:1fr 1fr}}
+.sups{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}.sups .tb tr.on{background:var(--tint)}.sups .lnk{background:none;border:0;padding:6px 0;font-weight:700;text-align:start;text-decoration:underline;color:var(--navy2);min-height:32px}.todo-row{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.dep td.one{background:#FCEBDD;color:#8A3F00;font-weight:700}
+@media(max-width:1180px){.sups{grid-template-columns:1fr}}
+/* בטלפון: כל ספק הוא כרטיס, והמפגש הקרוב בשורות */
+@media(max-width:700px){
+.nowc img{width:72px;height:72px}.nowc .grow{flex:1 1 60%}.nowc .btn{width:100%}
+.sups>.xs{overflow:visible}.tb.rowcards{display:block}
+.tb.rowcards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tb.rowcards tbody,.tb.rowcards tr,.tb.rowcards th,.tb.rowcards td{display:block}
+.tb.rowcards tr{border-bottom:1px solid var(--line);padding:8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+.tb.rowcards th,.tb.rowcards td{border:0;padding:2px 0;text-align:start}.tb.rowcards th{grid-column:1/-1}
+.tb.rowcards td[data-l]::before{content:attr(data-l) ": ";color:var(--mut,#566170);font-weight:400}
+}

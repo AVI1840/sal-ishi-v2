@@ -75,7 +75,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   appeal: shape({ pid: id, why: TEXT, role: ROLE }),
   meal: shape({ pid: id, why: TEXT }),
   contrib: shape({ pid: id, what: oneOf(Object.keys(CONTRIB)) }),
-  suggest: shape({ nb: id, name: str(80, 1), tpl: id, note: TEXT }),
+  suggest: shape({ nb: id, name: str(80, 1), tpl: id, note: TEXT }, { role: oneOf(["provider"]) }),
   welcome: shape({ pid: id, goals: GOALS, barriers: BARS, a: ANSWERS, channel: oneOf(["app", "phone"]) }, { avoid: bool, prefs: PREFS }),
   roll: shape({ svc: id, came: arr(id, 500) }, { day }),
   report: shape({ svc: id, day, n: int(0, 2000), came: arr(id, 500), guests: int(0, 500) }, { why: TEXT }),
@@ -286,7 +286,7 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     const n = Math.min(contribLeft(w, p) ?? 0, w.rules.policy.contrib ?? 0);
     return n > 0 && fund(w, p.nb).free >= n ? null : "אין כרגע נקודות תרומה: הכלל לא פעיל, התקרה מלאה או תקציב הקהילה נגמר";
   },
-  suggest: (w, a) => (nbOf(w, a.nb) && (a.tpl === "new" || Object.hasOwn(T, a.tpl)) ? null : GONE),
+  suggest: (w, a) => (!(nbOf(w, a.nb) && (a.tpl === "new" || Object.hasOwn(T, a.tpl))) ? GONE : a.role === "provider" && w.ops.sug?.some((x) => x.nb === a.nb && x.tpl === a.tpl && x.by === a.name && (x.st === "open" || x.st === "committee")) ? "ההצעה כבר נשלחה" : null),
   decide: (w, a) => {
     const [kind, nb, tpl] = a.key.split("|");
     if (a.choice === "later") return null;

@@ -1,7 +1,7 @@
 // מה שהמדינה וניהול הספקים צריכים לדעת: מטרות, שכונות, סוכנים וספקים. מצטבר בלבד, ובלי תאים קטנים.
 import { agg } from "./agg";
 import { allTpl, tplBy } from "./catalog";
-import { active, came, live, runs, sessions, svcOf, tpl, trailing, util30 } from "./core";
+import { active, came, capOf, live, runs, sessions, svcOf, tpl, trailing, util30 } from "./core";
 import { BASE, CATS, CAT_IDS, isBody, SMALL } from "./data";
 import { breadthOf, levels } from "./kpi";
 import { ranked } from "./match";
@@ -29,7 +29,7 @@ export interface Goal {
   evidence: Evidence;
   weak: { title: string; bars: Bar[] };
   drivers: { title: string; bars: Bar[]; lines: string[]; note: string };
-  next: { title: string; text: string; go: "needs" | "places" | "learn" | "numbers" };
+  next: { title: string; text: string; go: "needs" | "places" | "learn" | "numbers" | "suppliers" };
 }
 
 /** שיעור בקבוצה. כשהקבוצה, המשתפרים או השאר הם פחות מהסף, לא מוצג */
@@ -120,7 +120,7 @@ export const goals = agg("goals", (w: World): Goal[] => {
       key: "market", who: "state", name: "שוק חזק ומגוון", value: String(provs), what: "ספקים בתוכנית, שירותים ומוצרים", note: `ב-${enough} מתוך ${types.length} סוגי שירות יש שלושה ומעלה`, evidence: "measured",
       weak: { title: "תחומים עם ספק יחיד", bars: live(w).map((n) => { const k = one.filter((x) => x.nb === n.id).length; return bar(n.name, k / CAT_IDS.length, `${k} מתוך ${CAT_IDS.length}`); }).sort((a, b) => b.v! - a.v!) },
       drivers: { title: "ביקוש שמחכה לספק", bars: [], lines: asked.length ? asked : ["אין כרגע בקשות בלי מענה."], note: "מה שאנשים ביקשו ואין בשכונה שלהם." },
-      next: thin.n ? { title: `ספק שני ב${CATS[thin.cat].short}`, text: `ב-${thin.n} שכונות יש בתחום ספק אחד בלבד. לפתוח לספק נוסף לפני הרחבה.`, go: "places" } : { title: "לשמור על המגוון", text: "בכל תחום ושכונה יש יותר מספק אחד.", go: "places" },
+      next: thin.n ? { title: `ספק שני ב${CATS[thin.cat].short}`, text: `ב-${thin.n} שכונות יש בתחום ספק אחד בלבד. לפתוח לספק נוסף לפני הרחבה.`, go: "suppliers" } : { title: "לשמור על המגוון", text: "בכל תחום ושכונה יש יותר מספק אחד.", go: "places" },
     },
     {
       key: "ready", who: "state", name: "מוכנות להרחבה", value: c.due >= SMALL ? pct(share) : "מעט נתונים", what: "מהמדידות החוזרות בוצעו בזמן", note: `${pct(c.t0 / Math.max(1, c.people))} נמדדו בכניסה`, evidence: "missing",
@@ -185,7 +185,16 @@ export interface Single { nb: string; name: string; cat: Cat }
 export const single = agg("single", (w: World): Single[] =>
   live(w).flatMap((n) => CAT_IDS.filter((cat) => new Set(w.services.filter((s) => s.nb === n.id && runs(w, s) && tpl(s).cat === cat).map((s) => s.provider)).size === 1).map((cat) => ({ nb: n.id, name: n.name, cat }))));
 
-export interface Todo { k: "doc" | "pay" | "cancel" | "grow" | "keep"; title: string; text: string; action: string; urgent: 1 | 2 | 3 }
+export interface Todo {
+  k: "doc" | "pay" | "cancel" | "grow" | "keep";
+  title: string;
+  text: string;
+  action: string;
+  urgent: 1 | 2 | 3;
+  /** המפתח שבו נרשמת הפעולה */
+  key: string;
+  sent?: number;
+}
 export interface Supplier {
   name: string;
   nbs: string[];
@@ -198,7 +207,9 @@ export interface Supplier {
   held: number | null;
   reporting: number | null;
   docs: DocState;
-  pay: { due: number; gaps: number; paid: string };
+  /** due null: למשתמש אין הרשאה לראות סכומים */
+  pay: { due: number | null; gaps: number; paid: string };
+  list: { id: string; name: string; nb: string; taken: number; cap: number }[];
   wait: number;
   todo: Todo[];
 }
@@ -228,10 +239,10 @@ export const suppliers = agg("suppliers", (w: World): Supplier[] => {
     const state = DOC_IDS.map((d) => ({ d, s: prov ? docState(w, prov, d) : ("bad" as DocState) }));
     const bad = state.find((x) => x.s === "bad") ?? state.find((x) => x.s === "soon");
     const row = month.find((r) => r.prov === name);
-    const pay = { due: row?.due ?? 0, gaps: row?.gaps ?? 0, paid: row?.paid?.st ?? "" };
-    const todo: Todo[] = [];
+    const pay = { due: w.ops.noPay ? null : row?.due ?? 0, gaps: row?.gaps ?? 0, paid: row?.paid?.st ?? "" };
+    const todo: Omit<Todo, "key" | "sent">[] = [];
     if (bad) todo.push(bad.s === "bad" ? { k: "doc", title: "מסמך חסר או פג", text: DOCS[bad.d].name, action: "לבקש מסמך", urgent: 3 } : { k: "doc", title: "מסמך עומד לפוג", text: DOCS[bad.d].name, action: "לבקש חידוש", urgent: 2 });
-    if (pay.gaps) todo.push({ k: "pay", title: "תשלום מעוכב", text: `${num(pay.due)} ₪ מחכים לדיווח על ${pay.gaps === 1 ? "מפגש אחד" : `${pay.gaps} מפגשים`}`, action: "להזכיר לדווח", urgent: 3 });
+    if (pay.gaps) todo.push({ k: "pay", title: "תשלום מעוכב", text: `${pay.due === null ? "התשלום מחכה" : `${num(pay.due)} ₪ מחכים`} לדיווח על ${pay.gaps === 1 ? "מפגש אחד" : `${pay.gaps} מפגשים`}`, action: "להזכיר לדווח", urgent: 3 });
     if (held !== null && 1 - held >= 0.075) todo.push({ k: "cancel", title: "מבטל מפגשים", text: `${pct(1 - held)} מהמפגשים בוטלו בחודש האחרון`, action: "לתאם שיחת בירור", urgent: 2 });
     if (n >= 15 && k / n < 0.6) todo.push({ k: "keep", title: "התמדה נמוכה", text: `${pct(k / n)} התמידו שמונה שבועות`, action: "לבדוק מה לא עובד", urgent: 2 });
     if (wait >= SMALL) todo.push({ k: "grow", title: "יש ביקוש להרחבה", text: `${wait} ממתינים, והקבוצות מלאות`, action: "להציע קבוצה נוספת", urgent: 1 });
@@ -239,7 +250,9 @@ export const suppliers = agg("suppliers", (w: World): Supplier[] => {
       name, nbs: [...new Set(ss.map((s) => w.nbs.find((x) => x.id === s.nb)!.name))], groups: ss.length, people: mask(people.size),
       arrival: came_ + missed >= SMALL ? came_ / (came_ + missed) : null, kept: n >= 15 ? { n, kept: k } : null, held,
       reporting: planned - off.size > 0 ? Math.max(0, 1 - missing / (planned - off.size)) : null,
-      docs: bad?.s ?? "ok", pay, wait: mask(wait), todo,
+      docs: bad?.s ?? "ok", pay, wait: mask(wait),
+      list: ss.map((s) => ({ id: s.id, name: tpl(s).short, nb: w.nbs.find((x) => x.id === s.nb)!.name, taken: s.taken, cap: capOf(s) })),
+      todo: todo.map((t) => ({ ...t, key: `sup|${name}|${t.k}`, ...(w.ops.nag[`sup|${name}|${t.k}`] !== undefined ? { sent: w.ops.nag[`sup|${name}|${t.k}`] } : {}) })),
     };
   }).sort((a, b) => Math.max(0, ...b.todo.map((t) => t.urgent)) - Math.max(0, ...a.todo.map((t) => t.urgent)) || b.todo.length - a.todo.length || b.people - a.people);
 });

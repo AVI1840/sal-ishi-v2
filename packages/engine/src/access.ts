@@ -8,6 +8,7 @@ import { keptAll } from "./match";
 import { byNb, change, field, hide, needs, outcome, supply, trend, usage, works } from "./metrics";
 import { since } from "./verify";
 import { agents, chances, goals, headline, places, single, suppliers } from "./goals";
+import { dependency, mine as mineOf, offers } from "./supplier";
 import { provPay, type ProvPay } from "./ops";
 import { pals } from "./world";
 import { monthStart } from "./util";
@@ -72,6 +73,8 @@ export function may(w: World, u: User, a: Action): boolean {
       return ["verify", "noanswer", "dismiss", "asked", "measure", "welcome", "limit", "prefs", "book", "view", "edit", "hospital", "review", "track", "stage", "spent", "exit", "disc", "appeal", "meal", "contrib"].includes(a.t);
     }
     case "provider":
+      // להציע קבוצה: רק בשם עצמו, ורק בסוג שירות שהוא כבר נותן
+      if (a.t === "suggest") return a.role === "provider" && a.name === u.prov && w.services.some((s) => s.provider === u.prov && s.tpl === a.tpl);
       if (a.t === "deliver") return !!p && p.enr.some((e) => e.id === a.eid && nbOf(e.svc)?.provider === u.prov);
       if (a.t === "svcoff") return nbOf(a.svc)?.provider === u.prov && a.day >= w.day;
       // המפעיל מדווח על אירוע בקבוצה שלו, בלי לנקוב באדם
@@ -163,7 +166,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
         const eids = new Set(enr.map((e) => e.id));
         return [{ id: p.id, first: p.first, last: p.last.slice(0, 1), g: p.g, age: 0, level: 1, nb: p.nb, comp: "", lang: "", mobility: "walk", alone: false, morning: false, goals: [], barriers: [], channel: "phone", joined: p.joined, lastContact: 0, tries: 0, enr: cut.map((e) => ({ ...e, note: undefined, why: undefined, sel: undefined, fb: undefined })), led: p.led.filter((l) => eids.has(l[2])), dismissed: {}, share: false, meas: [] }];
       });
-      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov), ses: sesOf(w, mine), asks: w.ops.asks?.filter((x) => mine.has(x.svc)) ?? [], adj: w.ops.adj?.filter((x) => x.prov === u.prov) ?? [] }, agg: { ...Object.fromEntries(months.map((m) => [`provpay|${u.prov}|${m}`, pays.get(m)])), [`chances|${u.prov}`]: chances(w, u.prov ?? "") } };
+      return { ...base, nbs: w.nbs.filter((n) => ss.some((s) => s.nb === n.id)), comps: [], services: ss, people: ps, ops: { ...base.ops, prov: w.ops.prov.filter((p) => p.name === u.prov), ses: sesOf(w, mine), asks: w.ops.asks?.filter((x) => mine.has(x.svc)) ?? [], adj: w.ops.adj?.filter((x) => x.prov === u.prov) ?? [], sug: w.ops.sug?.filter((x) => x.by === u.prov) ?? [] }, agg: { ...Object.fromEntries(months.map((m) => [`provpay|${u.prov}|${m}`, pays.get(m)])), [`chances|${u.prov}`]: chances(w, u.prov ?? ""), [`mine|${u.prov}`]: mineOf(w, u.prov ?? ""), [`offers|${u.prov}`]: offers(w, u.prov ?? "") } };
     }
     case "ops": {
       if (narrow(u)) {
@@ -185,7 +188,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
     case "state": {
       const mask = (n: number) => (n > 0 && n < SMALL ? 1 : n);
       const agg: Record<string, unknown> = {
-        "field|": field(w).map(hide), "goals|": goals(w), "headline|": headline(w), "places|": places(w), "agents|": agents(w), "suppliers|": suppliers(w), "single|": single(w),
+        "field|": field(w).map(hide), "goals|": goals(w), "headline|": headline(w), "places|": places(w), "agents|": agents(w), "suppliers|": suppliers(w), "single|": single(w), "depend|": dependency(w),
         "byNb|": byNb(w).filter((b) => b.n >= SMALL || !b.n).map((b) => ({ ...b, low: mask(b.low), wait: mask(b.wait), late: mask(b.late) })),
         "supply|": supply(w).map((s) => ({ ...s, wait: mask(s.wait), asked: mask(s.asked) })),
         "trend|": trend(w), "needs|": needs(w), "change|": change(w), "usage|": usage(w), "kpis|": kpis(w), "levels|": levels(w), "breadth|": breadthOf(w), "routes|": routes(w), "stages|": stages(w), "fair|": fair(w), "ready|": ready(w), "overs|": overs(w).map((x) => ({ ...x, n: mask(x.n), came: x.n < SMALL ? 0 : x.came })), kept: keptAll(w),

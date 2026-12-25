@@ -603,7 +603,7 @@ export type Action =
   | { t: "appeal"; pid: string; why: string; role: Role }
   | { t: "meal"; pid: string; why: string }
   | { t: "contrib"; pid: string; what: ContribId }
-  | { t: "suggest"; nb: string; name: string; tpl: string; note: string }
+  | { t: "suggest"; nb: string; name: string; tpl: string; note: string; role?: "provider" }
   | { t: "welcome"; pid: string; goals: GoalId[]; barriers: BarrierId[]; a: number[]; channel: "app" | "phone"; avoid?: boolean; prefs?: Prefs }
   | { t: "roll"; svc: string; came: string[]; day?: number }
   | { t: "report"; svc: string; day: number; n: number; came: string[]; guests: number; why?: string }

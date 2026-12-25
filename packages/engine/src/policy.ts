@@ -202,8 +202,8 @@ export function applyPolicy(w: World, a: Action, add: Add, end: End): { text: st
       return { pid: p.id, text: `${CONTRIB[a.what]}: ${n} נקודות נוספו לסל, מתקציב הקהילה` };
     }
     case "suggest":
-      (w.ops.sug ??= []).push({ id: `u${++w.seq}`, nb: a.nb, by: "צוות השכונה", name: a.name, tpl: a.tpl, note: a.note, day: w.day, st: "open" });
-      return { text: `הצעה חדשה מהשטח: ${a.name}, ${w.nbs.find((n) => n.id === a.nb)?.name ?? ""}` };
+      (w.ops.sug ??= []).push({ id: `u${++w.seq}`, nb: a.nb, by: a.role === "provider" ? a.name : "צוות השכונה", name: a.name, tpl: a.tpl, note: a.note, day: w.day, st: "open" });
+      return { text: `${a.role === "provider" ? "הצעה לקבוצה מספק" : "הצעה חדשה מהשטח"}: ${a.name}, ${w.nbs.find((n) => n.id === a.nb)?.name ?? ""}` };
     case "reqset": {
       const r = (w.ops.req ?? []).find((x) => x.id === a.id && x.st === "open");
       const p = r && w.people.find((x) => x.id === r.pid);
