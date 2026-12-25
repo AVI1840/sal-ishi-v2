@@ -50,7 +50,10 @@ const page = "file://" + path.resolve(__dirname, "../../../dist/sal-single/index
     console.log(`נגיעה: ${here} מתוך ${total} ברשימה, ${taps} נגיעות ו-${String(here).length} הקלדות, ${((Date.now() - start) / 1000).toFixed(1)} שניות מכונה`);
     await wide(p, "אחרי שליחה");
     // המונה בשורה אחת, וההודעה הצפה לא מכסה את השליחה של הקבוצה הבאה
-    const ys = await p.locator(".att .count").first().locator("button, input").evaluateAll((xs) => xs.map((x) => Math.round(x.getBoundingClientRect().top)));
+    // הטופס של הקבוצה הבאה סגור עד שפותחים. מודדים את מה שהמפעיל רואה, לא טופס מוסתר
+    if (!(await p.locator(".att .count:visible").count())) await p.locator("details.fold summary", { hasText: "מפגש" }).first().click();
+    await p.locator(".att .count:visible").first().waitFor();
+    const ys = await p.locator(".att .count:visible").first().locator("button, input").evaluateAll((xs) => xs.map((x) => Math.round(x.getBoundingClientRect().top)));
     if (Math.max(...ys) - Math.min(...ys) > 4) bad.push("המונה נשבר ליותר משורה: " + ys.join(","));
     const covered = await p.evaluate(() => [...document.querySelectorAll(".att .send .btn")].some((b) => {
       const q = b.getBoundingClientRect();
