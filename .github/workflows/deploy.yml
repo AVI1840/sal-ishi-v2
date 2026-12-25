@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FIELD: "7191c5a418eec60b593075f159b104c90060cb9f"
+  FIELD: "258612f92c05d26a991b1b65055c6fff49c504e7"
   SITES: "site-2026-12-22:v04 v0.5:next v0.5-merge:merge booth-live:booth"
 
 jobs:
