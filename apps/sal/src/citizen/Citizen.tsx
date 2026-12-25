@@ -171,7 +171,7 @@ function Main({ w, p, view, show, f, setF, fresh, open: set, mark, go: tabTo, do
           </div>
         </section>
       ) : null;
-  const choose = (day: number) => { setF({ day }); show("choose"); requestAnimationFrame(() => document.getElementById("want")?.scrollIntoView()); };
+  const choose = (day: number) => { setF(day < 0 ? {} : { day }); show("choose"); requestAnimationFrame(() => document.getElementById("want")?.scrollIntoView()); };
   return (
     <>
       <div className="row sp wrap head">
@@ -179,6 +179,8 @@ function Main({ w, p, view, show, f, setF, fresh, open: set, mark, go: tabTo, do
           <h1>{x("שלום, {n}", { n: p.first })}</h1>
           <p className="mut">{x("יום {d}, {n} ב{m}", { d: x(DOW[wd(w.day)]!), n: d.getUTCDate(), m: x(MONTHS[d.getUTCMonth()]!) })}</p>
         </div>
+        {/* במסך צר, כשהחיפוש נמצא הרבה למטה: קפיצה אליו כבר מהכניסה */}
+        <Btn v="main" big wide icon="Search" className="jump" onClick={() => choose(-1)}>{x("לבחור פעילות")}</Btn>
         <div className="row wrap">
           <Btn icon="Volume2" onClick={() => speak(text, x("he-IL"))} aria-label={x("להקריא את המסך")}>{x("להקריא")}</Btn>
           {help && <Btn icon="Phone" onClick={() => { act({ t: "callback", pid: p.id }); done(x("ביקשנו מ{c} להתקשר אליך עד מחר.", { c: comp })); }} title={`${x("{c}, המלווה שלך", { c: comp })}. ${x("דיברתם {d}", { d: x(ago(w.day - p.lastContact)) })}`}>{x("שתתקשר אליי")}</Btn>}

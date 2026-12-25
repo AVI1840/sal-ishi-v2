@@ -355,3 +355,8 @@ body:has(.cz) .said{top:auto;bottom:calc(96px + env(safe-area-inset-bottom))}
 .lays{display:grid;gap:8px;margin-top:8px}.lays li{display:grid;grid-template-columns:14px 1fr auto;gap:2px 8px;align-items:center;font-size:14px}.lays .sm{grid-column:2/-1}
 .wlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.wlegend li{display:flex;gap:5px;align-items:center}.wlegend i,.lays i{width:12px;height:12px;border-radius:3px;display:block}
 .l-prevention{background:#1F3A5F}.l-motivation{background:#D9660A}.l-fit{background:#1B7A4E}.l-social{background:#8A4F9E}.l-proximity{background:#6B7785}
+.gate .enter .ic6{flex:none;width:48px;height:48px;border-radius:12px;background:var(--tint);color:var(--navy);display:grid;place-items:center}
+.gate .others summary{min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--navy2);cursor:pointer;margin-bottom:8px}
+@media(max-width:700px){.gate.login{padding:16px 12px}.gate.login .in{gap:14px}.gate .doors6{gap:8px}.gate .enter .ic6{width:40px;height:40px}.gate .enter.doors6 li button{padding:9px 10px;min-height:64px}}
+@media(max-width:1180px){.sups #sup-detail{order:-1}}
+.cz .jump{display:none}@container (max-width:360px){.cz .jump{display:flex}}

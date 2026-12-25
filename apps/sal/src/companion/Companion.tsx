@@ -4,7 +4,7 @@ import { BARRIERS, CATS, CAT_IDS, GOALS } from "@sal-ishi/engine/data";
 import { ranked } from "@sal-ishi/engine/match";
 import { when } from "@sal-ishi/engine/world";
 import { myComp } from "../me";
-import { flag, queue, REASON, type Item, DAILY } from "@sal-ishi/engine/triage";
+import { flag, REASON, today, type Item } from "@sal-ishi/engine/triage";
 import { fileStats, focus, type Focus, type FocusRow } from "@sal-ishi/engine/insight";
 import type { Person, World } from "@sal-ishi/engine/types";
 import { ago, dm, DOWS, pct, rel } from "@sal-ishi/engine/util";
@@ -19,16 +19,16 @@ import { Suggest } from "./Track";
 export function Companion({ view }: { view: string }) {
   const w = useWorld();
   const [v, id] = view.split("_") as [string, string | undefined];
-  const q = useCalc((x) => queue(x, myComp()));
-  const me = w.comps.find((c) => c.id === myComp()) ?? { id: "", name: "מלווה", nb: "" };
+  const d = useCalc((x) => today(x, myComp()));
+    const me = w.comps.find((c) => c.id === myComp()) ?? { id: "", name: "מלווה", nb: "" };
   const mine = w.people.filter((p) => compNow(w, p) === myComp());
   return (
     <Shell
       base="companion" cur={v || "today"} who={{ name: me.name, role: `מלווה, ${w.nbs.find((n) => n.id === me.nb)?.name ?? ""}`, first: me.name, last: "" }}
-      items={[["today", "היום", "ListChecks", Math.min(DAILY, q.length) || undefined], ["people", "האנשים שלי", "Users"], ["services", "שירותים בשכונה", "Store"]]}
+      items={[["today", "היום", "ListChecks", d.first.length || undefined], ["people", "האנשים שלי", "Users"], ["services", "שירותים בשכונה", "Store"]]}
       foot={`${mine.length} אנשים בליווי. התקן: עד ${w.rules.caseload}.`}
     >
-      {v === "people" ? <People w={w} id={id} /> : v === "services" ? <Services w={w} /> : <Today w={w} q={q} id={id} />}
+      {v === "people" ? <People w={w} id={id} /> : v === "services" ? <Services w={w} /> : <Today w={w} d={d} id={id} />}
     </Shell>
   );
 }
@@ -40,10 +40,10 @@ const FOCUS: [keyof Focus, string, string, string][] = [
   ["wins", "הצלחות", "Sparkles", "עוד אין שיפור במדידה חוזרת."],
 ];
 
-function Today({ w, q, id }: { w: World; q: Item[]; id?: string }) {
+function Today({ w, d, id }: { w: World; d: { first: Item[]; rest: Item[] }; id?: string }) {
   const comp = myComp();
-  const first = q.slice(0, DAILY);
-  const rest = q.slice(DAILY);
+  const { first, rest } = d;
+  const q = [...first, ...rest];
   const [all, setAll] = useState(false);
   const [k, setK] = useState<keyof Focus>("today");
   const f = useCalc((x) => focus(x, comp));

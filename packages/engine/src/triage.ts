@@ -123,6 +123,7 @@ export const queue = (w: World, comp: string): Item[] =>
 /** כמה שיחות מלווה מספיקה ביום. השאר ממתין בתור, לפי אותו סדר */
 export const DAILY = 8;
 export function today(w: World, comp: string): { first: Item[]; rest: Item[] } {
-  const all = queue(w, comp);
+  // מי ששוחחו איתו היום לא חוזר לרשימה של היום, אלא אם ביקש שוב שיחזרו אליו
+  const all = queue(w, comp).filter((i) => i.p.handled !== w.day || i.r === "callback");
   return { first: all.slice(0, DAILY), rest: all.slice(DAILY) };
 }

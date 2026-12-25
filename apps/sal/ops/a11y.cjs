@@ -36,6 +36,8 @@ async function main() {
       for (const role of roles) {
         await p.evaluate(() => { sessionStorage.clear(); });
         await p.goto(page);
+        // תפקידים שאינם אחת משש הדלתות נמצאים תחת "עוד תפקידים"
+        if (!(await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).isVisible())) await p.locator(".others summary").click();
         await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).click();
         await p.waitForSelector(".ws nav button, .cz nav button");
         const nav = p.locator(".ws>nav>button, .cz nav button").filter({ visible: true });

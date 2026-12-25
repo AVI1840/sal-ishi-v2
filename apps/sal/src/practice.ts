@@ -137,5 +137,16 @@ export function restart() {
 
 const OPS = (u: User) => (u.hq ? "ניהול ארצי" : u.id === "fin2" ? "חשבות" : u.fin ? "בקרה כספית" : u.prof ? "הגורם המקצועי" : "רכזת שכונה");
 const ROLE = { citizen: "אזרח", companion: "מלווה", provider: "מפעיל שירות", state: "מדינה" } as const;
+/** שש דלתות הכניסה: מי, מה מקבלים שם, ולאן מגיעים */
+const DOORS: { id: string; title: string; sub: string; icon: string; view?: string }[] = [
+  { id: "haim", title: "אזרח", sub: "בוחרים מה לעשות השבוע, ורואים כמה נשאר", icon: "User" },
+  { id: "ronit", title: "מלווה", sub: "למי להתקשר היום, ומה להציע", icon: "HeartHandshake" },
+  { id: "studio", title: "מפעיל שירות", sub: "מי הגיע, וכמה מגיע לתשלום", icon: "ClipboardCheck" },
+  { id: "ops", title: "ניהול ספקים", sub: "איזה ספק צריך טיפול, ומה עושים", icon: "Handshake", view: "manage-sups" },
+  { id: "state", title: "מדינה", sub: "מה עובד, ואיפה להחליט עכשיו", icon: "Target" },
+  { id: "state", title: "מאחורי הקלעים", sub: "איך ההמלצה נבחרה, ומה אפשר לשנות", icon: "SlidersHorizontal", view: "state-back" },
+];
+/** שש הדלתות של מסך הכניסה */
+export const doors = () => DOORS.map((d) => ({ ...d, door: true }));
 /** מי שאפשר להיכנס בשמו, לפי סדר העבודה ביום */
 export const roles = () => ["ronit", "studio", "ops-pz", "fin", "fin2", "ops", "prof", "state", "haim"].map((id) => user(id)!).map((u) => ({ id: u.id, title: u.role === "ops" ? OPS(u) : ROLE[u.role], sub: u.name })).map((x) => (x.sub === x.title ? { ...x, sub: "" } : x));

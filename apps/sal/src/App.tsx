@@ -109,32 +109,34 @@ function Said() {
   );
 }
 
-type Entry = { id: string; title: string; sub: string };
+type Entry = { id: string; title: string; sub: string; icon?: string; view?: string; door?: boolean };
 function Login({ local }: { local: Practice | null }) {
   const [xs, setXs] = useState<Entry[]>([]);
   const [way, setWay] = useState({ dev: false, sso: false });
   const [busy, setBusy] = useState(false);
   const [down, setDown] = useState(false);
   useEffect(() => {
-    if (local) return setXs(local.roles());
+    if (local) return setXs([...local.doors(), ...local.roles().filter((r) => !local.doors().some((d) => d.title === r.title))]);
     void ways().then((x) => {
       setWay(x);
       if (x.dev) void users().then((us) => setXs(us.map((u) => ({ id: u.id, title: u.name, sub: HELP[u.role as keyof typeof HELP].name }))));
     }).catch(() => setDown(true));
   }, []);
-  const pick = (id: string) => {
-    go("");
+  const pick = ({ id, view }: Entry) => {
+    go(view ?? "");
     if (!local) return void enter(id, emit);
     // בניית נתוני התרגול אורכת רגע, ולכן קודם מציגים שמשהו קורה
     setBusy(true);
     setTimeout(() => local.enter(id), 30);
   };
+  const card = (u: Entry) => <li key={u.title}><button type="button" disabled={busy} onClick={() => pick(u)}>{u.icon && <i className="ic6" aria-hidden><Icon n={u.icon} s={26} /></i>}<span className="t"><b>{u.title}</b><span>{u.sub}</span></span><Icon n="ChevronLeft" /></button></li>;
   return (
     <main className="gate login"><div className="in"><div><Mark s={52} /><h1>הסל האישי</h1><p role="status">{busy ? "נכנסים..." : local ? local.NOTE : xs.length ? "כניסה לסביבת הבדיקה" : "הכניסה דרך ההזדהות הארגונית"}</p></div>
       {location.search === "?in=no" && <p role="alert">ההזדהות הצליחה, אבל אין לך הרשאה למערכת. מנהל המשתמשים יכול לפתוח אותה.</p>}
       {down && <p role="alert">אין רשת, וכניסה דורשת חיבור. פעולות שעוד לא נשלחו שמורות במכשיר, ויישלחו כשתיכנסו שוב.</p>}
       {way.sso && <div><Btn v="main" onClick={() => { location.href = "/api/sso"; }}>כניסה</Btn></div>}
-      <ul className="enter">{xs.map((u) => <li key={u.id}><button type="button" disabled={busy} onClick={() => pick(u.id)}><span className="t"><b>{u.title}</b><span>{u.sub}</span></span><Icon n="ChevronLeft" /></button></li>)}</ul></div></main>
+      {xs.some((u) => u.door) && <ul className="enter doors6">{xs.filter((u) => u.door).map(card)}</ul>}
+      {xs.some((u) => u.door) ? <details className="others"><summary>עוד תפקידים</summary><ul className="enter">{xs.filter((u) => !u.door).map(card)}</ul></details> : <ul className="enter">{xs.map(card)}</ul>}</div></main>
   );
 }
 

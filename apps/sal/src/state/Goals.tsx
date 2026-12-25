@@ -29,6 +29,7 @@ export function Goals({ w }: { w: World }) {
       <div>
         <h1 className="lead">{d.title}</h1>
         <p className="mut">{num(d.n)} אנשים, ו-{num(d.c.two)} מהם כבר נמדדו פעמיים. {dm(w.day)}</p>
+        {top.length > 0 && <div><Btn v="main" icon="ArrowDown" onClick={() => document.getElementById("decide")?.scrollIntoView({ block: "start" })}>{top.length === 1 ? "להחלטה שמחכה" : `ל-${top.length} ההחלטות שמחכות`}</Btn></div>}
       </div>
       {([["people", "בשביל האנשים"], ["state", "בשביל המדינה"]] as const).map(([who, title]) => (
         <section key={who} className="col">

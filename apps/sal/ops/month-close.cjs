@@ -20,6 +20,8 @@ async function scenario(browser, size, viewport) {
     // ראשון בתחילת ינואר: דצמבר נסגר, והשבועיים האחרונים נמצאים ברובם בדצמבר
     await p.clock.setFixedTime(new Date("2027-01-03T10:00:00"));
     await p.goto(page);
+    // תפקידים שאינם אחת משש הדלתות נמצאים תחת "עוד תפקידים"
+    if (!(await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).isVisible())) await p.locator(".others summary").click();
     await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).click();
     await p.waitForSelector(".ws nav button");
     return p;

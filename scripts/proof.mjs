@@ -57,7 +57,7 @@ const loadOk = lr.ok && !!load && load.errors === 0 && load.sameAfterRebuild;
 
 const scenarios = [
   ["monday", "יום שני: מפעיל, מלווה, רכזת ובקרה כספית"], ["month-close", "סגירת חודש, כולל תיקון בדיעבד ותשלום שחזר"], ["roll", "דיווח נוכחות במקלדת בלבד"],
-  ["nav", "כל כפתור נראה ולא מוסתר"], ["setup-day", "יום הקמה של שכונה, מקובץ Excel"], ["offline-day", "יום עבודה בלי רשת וסנכרון"], ["access-day", "200 משתמשים מקובץ וכניסה בקישור אישי"], ["show", "המסלול המודרך מקצה לקצה"],
+  ["nav", "כל כפתור נראה ולא מוסתר"], ["setup-day", "יום הקמה של שכונה, מקובץ Excel"], ["offline-day", "יום עבודה בלי רשת וסנכרון"], ["access-day", "200 משתמשים מקובץ וכניסה בקישור אישי"], ["show", "המסלול המודרך מקצה לקצה"], ["value", "הערך של כל דלת כניסה, גם באותיות גדולות"],
 ].map(([id, title]) => {
   const r = run("node", [`apps/sal/ops/${id}.cjs`]);
   return { id, title, ok: r.ok, said: r.text.trim().split("\n").pop() };

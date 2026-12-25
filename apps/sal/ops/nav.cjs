@@ -13,6 +13,8 @@ const ROLES = ["מלווה", "מפעיל שירות", "רכזת שכונה", "ב
     const p = await ctx.newPage();
     p.setDefaultTimeout(30000);
     await p.goto(page);
+    // תפקידים שאינם אחת משש הדלתות נמצאים תחת "עוד תפקידים"
+    if (!(await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).isVisible())) await p.locator(".others summary").click();
     await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).click();
     await p.waitForSelector(".ws nav button");
     const xs = await p.evaluate(() => [...document.querySelectorAll(".ws>nav>button")].filter((b) => b.offsetParent).map((b) => {

@@ -23,6 +23,8 @@ async function scenario(browser, date, size) {
     p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
     await p.clock.setFixedTime(new Date(date + "T10:00:00"));
     await p.goto(page);
+    // תפקידים שאינם אחת משש הדלתות נמצאים תחת "עוד תפקידים"
+    if (!(await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).isVisible())) await p.locator(".others summary").click();
     await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).click();
     await p.waitForSelector(".ws nav button");
     return p;
