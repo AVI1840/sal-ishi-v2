@@ -1,14 +1,18 @@
 // התפעול: קליטה, צוות, מפעילים, תשלומים והקמת שכונה. הכול נגזר מאותם אירועים שהמסכים האחרים רואים.
+import { tplBy } from "./catalog";
+import { happened } from "./attendance";
+import { applyMove } from "./move";
 import { BASE, CAT_IDS, CATS, COST, FLOOR, T, TPL } from "./data";
-import { away, enrolled, sesKey, session } from "./attendance";
-import { agreed, covered, sign } from "./billing";
+import { away, correct, enrolled, sesKey, session } from "./attendance";
+import { adjust, agreed, covered, settle, sign, total } from "./billing";
+import { disputes, isHeld, vKey } from "./verify";
 import { NOW, type Ctx } from "./version";
-import { active, capOf, compNow, everyone, live, priceOf, ptsOf, recorded, runs, sessions, svcOf, tpl } from "./core";
+import { active, capOf, compNow, everyone, live, priceOf, ptsOf, recorded, runs, say, sessions, svcOf, tpl, isOff } from "./core";
 import { CASE, cases, orders } from "./fit";
 import { byNb, scale, supply } from "./metrics";
 import { fund, outliers, reqs, reqText, sugs, sugType } from "./policy";
 import { flag, REASON, workdays } from "./triage";
-import type { Action, Cat, Companion, DocId, Enrollment, Neighborhood, Payment, Person, Provider, Service, World, Adj } from "./types";
+import type { Action, Cat, Check, Companion, DocId, Enrollment, Neighborhood, Payment, Person, Provider, Service, World, Adj } from "./types";
 import { DOW, dm, hash, monthEnd, monthName, monthStart, num, pct, rel, wd } from "./util";
 
 export const DOCS: Record<DocId, { name: string; why: string }> = {
@@ -44,8 +48,9 @@ export function gaps(w: World, from = w.day - 7, to = w.day): Gap[] {
   for (const p of everyone(w)) for (const e of p.enr) if (e.status === "active" || (e.end !== undefined && e.end >= from)) (by.get(e.svc) ?? by.set(e.svc, []).get(e.svc)!).push({ p, e });
   const out: Gap[] = [];
   for (const s of w.services) {
-    if (!runs(w, s) || !s.hour) continue;
-    for (const d of sessions(s, from, to)) {
+    if (!(runs(w, s) || s.next) || !s.hour) continue;
+    // גם קבוצה שהוחלפה: מה שלא דווח לפני השינוי עדיין חסר
+    for (const d of Array.from({ length: to - from }, (_, i) => from + i).filter((x) => happened(s, x))) {
       if (w.ops.ses?.[`${s.id}|${d}`]) continue;
       const xs = (by.get(s.id) ?? []).filter((x) => enrolled(x.e, d) && !away(x.p, d));
       if (xs.length && !xs.some((x) => x.e.att.some((a) => a[0] === d && a[1] !== "cancelled"))) out.push({ key: `gap|${s.id}|${d}`, s, day: d, n: xs.filter((x) => !recorded(x.e, d)).length });
@@ -136,6 +141,8 @@ export interface PayRow {
   noDocs: boolean;
   paid?: Payment;
   lines: PayLine[];
+  /** מפגשים שמעוכבים עד להכרעה באימות. לא בסכום */
+  held: { svc: string; day: number; sum: number }[];
 }
 /** בלי אישורי התשלום אי אפשר לדעת מה אושר, ולכן לא אומרים שמשהו מחכה */
 export const seesPay = (w: World) => !w.ops.noPay;
@@ -144,7 +151,7 @@ export const seesPay = (w: World) => !w.ops.noPay;
 function frozen(w: World, prov: string, month: number, paid: Payment): PayRow {
   const lines = paid.lines!.map((l): PayLine => ({ s: svcOf(w, l.svc), sessions: l.days.length, came: l.came, missed: l.missed, sum: l.sum, gaps: 0, days: l.days }));
   const n = (f: (l: PayLine) => number) => lines.reduce((a, l) => a + f(l), 0);
-  return { prov, month, sessions: n((l) => l.sessions), came: n((l) => l.came), missed: n((l) => l.missed), sum: paid.base!, relief: paid.relief ?? 0, excluded: paid.excluded ?? 0, outside: paid.outside ?? [], adj: paid.adj ?? [], due: paid.sum, gaps: 0, asks: 0, noDocs: false, paid, lines };
+  return { prov, month, sessions: n((l) => l.sessions), came: n((l) => l.came), missed: n((l) => l.missed), sum: paid.base!, relief: paid.relief ?? 0, excluded: paid.excluded ?? 0, outside: paid.outside ?? [], held: (paid.held ?? []).filter((h) => isHeld(w, h.svc, h.day)), adj: paid.adj ?? [], due: paid.sum, gaps: 0, asks: 0, noDocs: false, paid, lines };
 }
 
 /** תשלום לפי נוכחות. מפגש בלי דיווח לא משולם, ומופיע כחריג עד שמדווחים */
@@ -154,6 +161,8 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
   const xs = w.services.filter((s) => (!nb || s.nb === nb) && s.opened < to && s.status !== "draft");
   for (const s of xs) m.set(s.id, { s, sessions: 0, came: 0, missed: 0, sum: 0, gaps: 0, days: [], relief: 0, by: new Map(), prov: provOf(w, s.provider) });
   const outside = new Map<string, { svc: string; day: number; sum: number }>();
+  const stop = new Set(disputes(w).map((x) => sesKey(x.svc, x.day)));
+  const held = new Map<string, { svc: string; day: number; sum: number }>();
   const dayOf = (l: { by: Map<number, PayDay> }, d: number) => l.by.get(d) ?? l.by.set(d, { day: d, came: 0, sum: 0 }).get(d)!;
   /** מה קרה להרשמה ביום אחד: הגיעו או לא, וכמה ירד */
   interface Cell { eid: string; d: number; pts: number; sub: number; came: boolean }
@@ -166,6 +175,11 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
       if (!n) return;
       const k = `${id}|${c.d}`;
       const x = outside.get(k) ?? outside.set(k, { svc: id, day: c.d, sum: 0 }).get(k)!;
+      x.sum += n;
+      return;
+    }
+    if (stop.has(sesKey(id, c.d))) {
+      const x = held.get(sesKey(id, c.d)) ?? held.set(sesKey(id, c.d), { svc: id, day: c.d, sum: 0 }).get(sesKey(id, c.d))!;
       x.sum += n;
       return;
     }
@@ -186,7 +200,7 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
       own.set(e.id, e.svc);
       const l = m.get(e.svc);
       if (!l) continue;
-      for (const [d, k] of e.att) if (d >= month && d < to && (k === "came" || k === "missed")) {
+      for (const [d, k] of e.att) if (d >= month && d < to && (k === "came" || k === "missed") && !stop.has(sesKey(e.svc, d))) {
         const x = dayOf(l, d);
         if (k === "came") { l.came++; x.came++; cell(e.id, d).came = true; }
         else l.missed++;
@@ -198,16 +212,18 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
   }
   for (const g of gaps(w, month, to)) { const l = m.get(g.s.id); if (l) l.gaps++; }
   const out = new Map<string, PayRow>();
-  const row = (prov: string) => out.get(prov) ?? out.set(prov, { prov, month, sessions: 0, came: 0, missed: 0, sum: 0, relief: 0, excluded: 0, outside: [], adj: [], due: 0, gaps: 0, asks: 0, noDocs: false, lines: [], paid: w.ops.pay[`${month}|${prov}`] }).get(prov)!;
+  const row = (prov: string) => out.get(prov) ?? out.set(prov, { prov, month, sessions: 0, came: 0, missed: 0, sum: 0, relief: 0, excluded: 0, outside: [], adj: [], due: 0, gaps: 0, asks: 0, noDocs: false, lines: [], held: [], paid: w.ops.pay[`${month}|${prov}`] }).get(prov)!;
   for (const l of m.values()) {
     const { relief, by, prov: _, ...line } = l;
     line.days = [...by.values()].sort((a, b) => a.day - b.day);
     line.sessions = line.days.length;
     const out1 = [...outside.values()].filter((x) => x.svc === l.s.id);
-    if (!(l.came || l.gaps || l.sum || out1.length)) continue;
+    const held1 = [...held.values()].filter((x) => x.svc === l.s.id);
+    if (!(l.came || l.gaps || l.sum || out1.length || held1.length)) continue;
     const r = row(l.s.provider);
     r.sessions += line.sessions; r.came += l.came; r.missed += l.missed; r.sum += l.sum; r.relief += relief; r.gaps += l.gaps;
     r.outside.push(...out1.sort((a, b) => a.day - b.day));
+    r.held.push(...held1.sort((a, b) => a.day - b.day));
     r.lines.push(line);
   }
   // זיכוי או חיוב פתוח נבלע בחשבון הבא שמאשרים
@@ -226,14 +242,14 @@ export function payments(w: World, month: number, nb?: string): PayRow[] {
   }).sort((a, b) => b.sum - a.sum);
 }
 /** מה שהמפעיל רואה על התשלום של החודש: סכומים בלבד, כולל מה ששילם תקציב הקהילה, בלי לומר על מי */
-export interface ProvPay { paid?: Payment; /** מפגשים בלי דיווח, שבגללם החשבון מעוכב */ missing: { svc: string; day: number }[]; gaps: number; due: number; excluded: number; outside: PayRow["outside"]; adj: Adj[]; lines: { id: string; came: number; missed: number; sum: number }[] }
+export interface ProvPay { paid?: Payment; /** מפגשים בלי דיווח, שבגללם החשבון מעוכב */ missing: { svc: string; day: number }[]; gaps: number; due: number; excluded: number; outside: PayRow["outside"]; held: PayRow["held"]; adj: Adj[]; lines: { id: string; came: number; missed: number; sum: number }[] }
 export function provPay(w: World, prov: string, month: number): ProvPay {
   const ready = w.agg?.[`provpay|${prov}|${month}`] as ProvPay | undefined;
   if (ready) return ready;
   const r = payments(w, month).find((x) => x.prov === prov);
   const paid = r?.paid && { sum: r.paid.sum, day: r.paid.day, by: "", st: r.paid.st, ref: r.paid.ref };
   const missing = !r || (r.paid && r.paid.st !== "failed") ? [] : gaps(w, month, Math.min(monthEnd(month), w.day)).filter((g) => g.s.provider === prov).map((g) => ({ svc: g.s.id, day: g.day })).sort((a, b) => a.day - b.day);
-  return { paid, missing, gaps: r?.gaps ?? 0, due: r?.due ?? 0, excluded: r?.excluded ?? 0, outside: r?.outside ?? [], adj: r?.adj ?? [], lines: (r?.lines ?? []).map((l) => ({ id: l.s.id, came: l.came, missed: l.missed, sum: l.sum })) };
+  return { paid, missing, gaps: r?.gaps ?? 0, due: r?.due ?? 0, excluded: r?.excluded ?? 0, outside: r?.outside ?? [], held: r?.held ?? [], adj: r?.adj ?? [], lines: (r?.lines ?? []).map((l) => ({ id: l.s.id, came: l.came, missed: l.missed, sum: l.sum })) };
 }
 export const payBlock = (r: PayRow, closed: boolean) =>
   r.paid && r.paid.st !== "failed" ? ""
@@ -251,6 +267,7 @@ export function approveRow(w: World, r: PayRow, by: string) {
   const all = r.sum + r.adj.reduce((a, x) => a + x.sum, 0);
   w.ops.pay[key] = {
     sum: r.due, day: w.day, by, base: r.sum, relief: r.relief, excluded: r.excluded, outside: r.outside, adj: r.adj.map((x) => ({ ...x })),
+    ...(r.held.length ? { held: r.held.map((x) => ({ ...x })) } : {}),
     lines: r.lines.map((l) => ({ svc: l.s.id, came: l.came, missed: l.missed, sum: l.sum, days: l.days })),
   };
   for (const x of r.adj) x.used = r.month;
@@ -326,7 +343,7 @@ export function gates(w: World, nb: Neighborhood): Gate[] {
   ];
 }
 
-export type JobKind = "req" | "sug" | "price" | "fund" | "back" | "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure" | "case" | "order" | "fix";
+export type JobKind = "verify" | "req" | "sug" | "price" | "fund" | "back" | "gap" | "assign" | "late" | "load" | "doc" | "empty" | "pay" | "setup" | "measure" | "case" | "order" | "fix";
 export interface Job {
   key: string;
   kind: JobKind;
@@ -345,6 +362,8 @@ export interface Job {
   case?: string;
   /** בקשת תיקון נוכחות */
   ask?: string;
+  /** אי התאמה באימות */
+  check?: Check;
   /** האדם שהמשימה עליו, לאישור אספקה */
   at?: { pid: string; eid: string };
 }
@@ -409,13 +428,21 @@ export function jobs(w: World, nb?: string): Job[] {
   const un = live(w).filter((n) => inNb(n.id)).map((n) => ({ n, k: w.people.filter((p) => p.nb === n.id && p.comp && p.goals.length && w.day - p.joined >= 14 && !p.meas.length).length })).filter((x) => x.k).sort((x, y) => y.k - x.k);
   const tot = un.reduce((x, y) => x + y.k, 0);
   if (tot >= 5) out.push({ key: "measure", kind: "measure", nb, when: 1, size: 18, title: `${tot} אנשים בלי מדידת כניסה`, why: `${un.slice(0, 3).map((x) => `${x.n.name} ${x.k}`).join(", ")}. בלי נקודת התחלה אי אפשר להראות תוצאה.`, go: `team${nb ? `_${nb}` : ""}`, goText: "לצוות" });
+  for (const x of disputes(w)) {
+    const s = w.services.find((y) => y.id === x.svc);
+    if (!s || !inNb(s.nb)) continue;
+    const p = w.people.find((y) => y.id === x.pid);
+    out.push({ key: `verify|${vKey(x.svc, x.day, x.eid)}`, kind: "verify", nb: s.nb, when: 0, size: 75, check: x, svc: x.svc, day: x.day, title: `אי התאמה באימות: ${tpl(s).short}, ${nm(s.nb)}`, why: `${dm(x.day)}: ${p ? `${p.first} ${p.last.slice(0, 1)}` : "אדם ברשימה"} ${p ? say(p, "רשום שהגיע, ולפי הבדיקה לא היה", "רשומה שהגיעה, ולפי הבדיקה לא הייתה") : "לא היה לפי הבדיקה"}. המפגש לא משולם עד שמכריעים.` });
+  }
   for (const x of w.ops.asks ?? []) {
     const s = x.st === "open" ? w.services.find((y) => y.id === x.svc) : undefined;
     if (!s || !inNb(s.nb)) continue;
     const r = session(w, x.svc, x.day);
     out.push({ key: `fix|${x.id}`, kind: "fix", nb: s.nb, when: 0, size: 70, ask: x.id, svc: x.svc, day: x.day, title: `${r ? "בקשת תיקון נוכחות" : "בקשה לדווח באיחור"}: ${tpl(s).short}, ${nm(s.nb)}`, why: `${dm(x.day)}: ${r ? `${r.came.length} הגיעו` : "לא דווח"}, ומבקשים לרשום ${x.came.length} הגיעו. ${s.provider}: ${x.why}` });
   }
-  return out.sort((a, b) => a.when - b.when || b.size - a.size);
+  // כשסוכן העדכון כבוי אין תזכורות לספקים. מה שדחוף נשאר ברשימה
+  const list = isOff(w, "update") ? out.filter((j) => !(j.kind === "doc" && j.when === 1)).map((j) => ({ ...j, nag: undefined })) : out;
+  return list.sort((a, b) => a.when - b.when || b.size - a.size);
 }
 
 /** הפעולות של התפעול. מחזיר טקסט ליומן, או ריק אם הפעולה לא חוקית */
@@ -489,6 +516,27 @@ export function applyOps(w: World, a: Action, ctx: Ctx = NOW): string | null {
       x.refBy = ctx.by;
       return a.ok ? `${a.prov}: התשלום בוצע, אסמכתה ${x.ref}` : `${a.prov}: התשלום חזר. ${x.ref}`;
     }
+    case "verify": {
+      (w.ops.ver ??= {})[vKey(a.svc, a.day, a.eid)] = { svc: a.svc, day: a.day, pid: a.pid, eid: a.eid, came: a.came, by: ctx.by, at: w.day };
+      return a.came ? "האימות נרשם" : "אי התאמה נרשמה ועברה לרכזת";
+    }
+    case "verifyset": {
+      const x = w.ops.ver![vKey(a.svc, a.day, a.eid)]!;
+      const paid = w.ops.pay[`${monthStart(a.day)}|${svcOf(w, a.svc).provider}`];
+      const owed = !!paid?.held?.some((h) => h.svc === a.svc && h.day === a.day);
+      const drop = () => {
+        const r = session(w, a.svc, a.day)!;
+        const came = r.came.filter((eid) => eid !== a.eid);
+        if (came.length !== r.came.length) correct(w, a.svc, a.day, { n: came.length + r.guests, came, guests: r.guests }, ctx.by, a.why);
+      };
+      // כל עוד המפגש מעוכב ולא שולם, התיקון לא יוצר זיכוי. כשההכרעה האחרונה נופלת, המפגש כולו עובר לחשבון הבא
+      if (a.res === "removed") owed ? drop() : settle(w, a.svc, a.day, drop);
+      x.res = a.res;
+      x.resBy = ctx.by;
+      x.why = a.why;
+      if (owed && !isHeld(w, a.svc, a.day) && covered(provOf(w, svcOf(w, a.svc).provider), a.day)) adjust(w, a.svc, a.day, total(w, a.svc, a.day));
+      return a.res === "removed" ? "ההגעה הוסרה" : "ההגעה נשארת";
+    }
     case "approve": {
       const r = payments(w, a.month).find((x) => x.prov === a.prov)!;
       approveRow(w, r, ctx.by);
@@ -510,10 +558,12 @@ export function applyOps(w: World, a: Action, ctx: Ctx = NOW): string | null {
     case "svcadd": {
       const p = provOf(w, a.provider);
       const nb = w.nbs.find((n) => n.id === a.nb);
-      if (!p || !nb || !T[a.tpl] || (!nb.setup && !ready(w, p))) return "";
-      w.services.push({ id: `${a.nb}-s${++w.seq}x`, tpl: a.tpl, nb: a.nb, days: a.days, hour: a.hour, walk: a.walk, place: a.place, provider: a.provider, opened: nb.setup ? nb.setup.opens : a.start, cancelP: 0.015, taken: 0, cap: a.cap, price: a.price, status: nb.setup ? "draft" : undefined });
-      return `נוספה קבוצה: ${T[a.tpl]!.name}, ${nb.name}${nb.setup ? "" : `. מתחילה ${dm(a.start)}`}`;
+      if (!p || !nb || !tplBy(w, a.tpl) || (!nb.setup && !ready(w, p))) return "";
+      w.services.push({ id: `${a.nb}-s${++w.seq}x`, tpl: a.tpl, nb: a.nb, days: a.days, hour: a.hour, walk: a.walk, place: a.place, provider: a.provider, opened: nb.setup ? nb.setup.opens : a.start, cancelP: 0.015, taken: 0, cap: a.cap, price: a.price, status: nb.setup ? "draft" : undefined, ...(T[a.tpl] ? {} : { own: { ...tplBy(w, a.tpl)! } }) });
+      return `נוספה קבוצה: ${tplBy(w, a.tpl)!.name}, ${nb.name}${nb.setup ? "" : `. מתחילה ${dm(a.start)}`}`;
     }
+    case "svcmove":
+      return applyMove(w, a);
     case "svcset": {
       const s = w.services.find((x) => x.id === a.id);
       if (!s) return "";
@@ -547,7 +597,7 @@ export function applyOps(w: World, a: Action, ctx: Ctx = NOW): string | null {
     }
     case "nag":
       w.ops.nag[a.key] = w.day;
-      return `תזכורת ל${a.who}: ${a.text}`;
+      return a.did ? `${a.did === "check" ? "סומן לבדיקה מה לא עובד אצל" : a.did === "talk" ? "סומן לתיאום שיחת בירור עם" : "סומן להציע קבוצה נוספת של"} ${a.who}. ${a.text}` : `תזכורת ל${a.who}: ${a.text}`;
     case "pay": {
       const r = payments(w, a.month).find((x) => x.prov === a.prov);
       // יומן ישן: הסכום כולל הכול, כמו שחושב אז

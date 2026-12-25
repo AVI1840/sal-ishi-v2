@@ -1,76 +1,28 @@
 // המסלול המודרך: שלושה מבטים חיים על אותו עולם. נוגעים באחד, והשניים האחרים משתנים.
 import { useEffect, useMemo, useRef, useState } from "react";
 import evidence from "virtual:evidence";
-import { active, open, perMonth, person, slot, svcOf, tpl, wallet } from "@sal-ishi/engine/core";
+import { active, open, person, svcOf, tpl, wallet } from "@sal-ishi/engine/core";
 import { BARRIERS, CATS, GOALS, WALLET } from "@sal-ishi/engine/data";
-import { helpers, options, type Option } from "@sal-ishi/engine/fixes";
-import { ranked } from "@sal-ishi/engine/match";
 import { ready } from "@sal-ishi/engine/fit";
 import { needs, works } from "@sal-ishi/engine/metrics";
 import { HAIM, RONIT, slipOf, waiting } from "@sal-ishi/practice/story";
-import { queue } from "@sal-ishi/engine/triage";
-import type { BarrierId, Fix, GoalId, Person, Service, World } from "@sal-ishi/engine/types";
+import { ideas, journey, more, summary, type Idea } from "@sal-ishi/practice/booth";
+import { results as overall } from "@sal-ishi/practice/today";
+import { today } from "@sal-ishi/engine/triage";
+import type { BarrierId, GoalId, Person, World } from "@sal-ishi/engine/types";
 import { DOW, num, pct } from "@sal-ishi/engine/util";
 import { act, reset, useCalc, useWorld } from "./store";
 import { Btn, Icon, IMG, Mark, Meter, Tag } from "../../sal/src/ui/kit";
-import { H, imgOf } from "./images";
+import { H, heroOf, imgOf } from "./images";
+import { Shop } from "./Shop";
 import "./show.css";
 
-type Phase = "hello" | "pick" | "fill" | "week" | "slip" | "ronit" | "back" | "state" | "wide" | "land" | "end";
-const ACTIVE: Record<Phase, 0 | 1 | 2> = { hello: 0, pick: 0, fill: 0, week: 0, slip: 0, ronit: 1, back: 0, state: 2, wide: 2, land: 2, end: 2 };
+type Phase = "hello" | "pick" | "shop" | "week" | "slip" | "ronit" | "back" | "state" | "wide" | "land" | "end";
+const ACTIVE: Record<Phase, 0 | 1 | 2> = { hello: 0, pick: 0, shop: 0, week: 0, slip: 0, ronit: 1, back: 0, state: 2, wide: 2, land: 2, end: 2 };
 const PICKS: [GoalId, string][] = [["people", H.chess], ["move", H.walk], ["family", H.family], ["create", IMG.choir!], ["learn", IMG.phone!], ["give", IMG.give!]];
+/** שלוש דקות ההדגמה ומעבר: כמה זמן בלי נגיעה עד שחוזרים להתחלה */
+const IDLE = { choose: 120000, rest: 600000 };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion:reduce)").matches ? 60 : ms));
-
-/** שבוע שלם לפי מה שנבחר: שירות אחד לכל מטרה, בלי התנגשויות, בתוך הסל, ובכמה שיותר ימים שונים.
- *  משאירים מרווח קטן בסל, כדי שאפשר יהיה להחליף שירות כשמשהו לא עובד. */
-function plan(w: World, p: Person, gs: GoalId[]): Service[] {
-  const lists = gs.map((g) => {
-    const xs = ranked(w, { ...p, goals: [g] }).filter((m) => !m.block && tpl(m.s).kind !== "product" && tpl(m.s).goals.includes(g) && !tpl(m.s).helps.includes("fall"));
-    const own = xs.filter((m) => tpl(m.s).goals[0] === g);
-    return (own.length ? own : xs).slice(0, 6).map((m, i) => ({ s: m.s, i }));
-  });
-  let best: Service[] = [];
-  let top = -1e9;
-  const walk = (k: number, pick: Service[], pts: number, rank: number) => {
-    if (k === lists.length) {
-      const v = pick.length * 100 + new Set(pick.flatMap((s) => s.days)).size * 6 - rank * 2;
-      if (v > top) { top = v; best = pick; }
-      return;
-    }
-    for (const { s, i } of lists[k]!) {
-      const m = pts + perMonth(s);
-      if (m > WALLET - 20 || pick.some((o) => o.tpl === s.tpl || (o.days.some((d) => s.days.includes(d)) && Math.abs(slot(o) - slot(s)) < 1.25))) continue;
-      walk(k + 1, [...pick, s], m, rank + i);
-    }
-    walk(k + 1, pick, pts, rank);
-  };
-  walk(0, [], 0, 0);
-  return best;
-}
-
-interface Idea { id: string; title: string; sub: string; proof?: string; fixes: Fix[]; s: Service }
-/** שלוש הצעות לכל היותר, מתוך אותן אפשרויות שהמלווה רואה בתיק */
-function ideas(w: World, p: Person, b: BarrierId): Idea[] {
-  const e = slipOf(w, p);
-  if (!e) return [];
-  const cur = svcOf(w, e.svc);
-  const opts = options(w, p, e, [b]).filter((o) => o.s && o.fix.k === "swap");
-  const out: Idea[] = [];
-  const line = (o: Option) => o.sub;
-  for (const o of opts.slice(0, 1)) {
-    const pal = helpers(w, p, o.s!, [b, "alone"]).find((x) => x.fix.k === "buddy");
-    out.push({ id: o.id, title: `${tpl(o.s!).name}${pal && pal.fix.k === "buddy" ? `, יחד עם ${pal.fix.buddy}` : ""}`, sub: line(o), proof: o.proof, s: o.s!, fixes: [o.fix, ...(pal ? [pal.fix] : [])] });
-  }
-  const bars = options(w, p, e, [b]).find((o) => o.s && tpl(o.s).key === "bars");
-  for (const h of helpers(w, p, cur, [b, "alone"])) {
-    if (out.length >= 3) break;
-    if (h.fix.k === "buddy" && out.some((x) => x.id === "pal")) continue;
-    if (h.fix.k === "remind" && b !== "digital" && out.length >= 2) continue;
-    out.push({ id: h.fix.k === "buddy" ? "pal" : h.id, title: `להישאר ב${tpl(cur).short}. ${h.title}`, sub: h.sub, s: cur, fixes: [h.fix] });
-  }
-  if (bars && out.length < 3) out.push({ id: "bars", title: bars.title, sub: bars.sub, s: bars.s!, fixes: [bars.fix] });
-  return out;
-}
 
 export function Show() {
   const w = useWorld();
@@ -85,14 +37,16 @@ export function Show() {
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
-  // אחרי עשר דקות בלי נגיעה חוזרים להתחלה, כדי שמצגת לא תיעצר באמצע שיחה
+  // בלי נגיעה חוזרים להתחלה: במסכי הבחירה אחרי שתי דקות, כדי שהמבקר הבא יתחיל נקי, ובמצגת אחרי עשר
+  const choosing = ph === "pick" || ph === "shop";
   useEffect(() => {
     if (ph === "hello") return;
     let t = 0;
-    const arm = () => { clearTimeout(t); t = window.setTimeout(restart, 600000); };
+    const arm = () => { clearTimeout(t); t = window.setTimeout(restart, choosing ? IDLE.choose : IDLE.rest); };
     arm();
-    addEventListener("pointerdown", arm);
-    return () => { clearTimeout(t); removeEventListener("pointerdown", arm); };
+    const evs = ["pointerdown", "keydown", "wheel", "touchmove"];
+    evs.forEach((e) => addEventListener(e, arm, { passive: true }));
+    return () => { clearTimeout(t); evs.forEach((e) => removeEventListener(e, arm)); };
   }, [ph]);
   function restart() {
     reset();
@@ -100,20 +54,10 @@ export function Show() {
   }
   const start = () => { reset(); act({ t: "guide", k: "start" }); setPicked([]); setWhy(null); setPh("pick"); };
   const toggle = (g: GoalId) => setPicked((x) => (x.includes(g) ? x.filter((y) => y !== g) : x.length < 3 ? [...x, g] : x));
-  const fill = async () => {
-    setPh("fill"); setBusy(true);
-    act({ t: "goals", pid: HAIM, goals: picked, barriers: ["digital"], role: "citizen" });
-    for (const s of plan(w, person(w, HAIM), picked)) {
-      await wait(650);
-      if (!alive.current) return;
-      act({ t: "enroll", pid: HAIM, svc: s.id, role: "citizen" });
-    }
-    await wait(500);
-    if (alive.current) { setBusy(false); setPh("week"); }
-  };
+  const shop = () => { act({ t: "goals", pid: HAIM, goals: picked, barriers: ["digital"], role: "citizen" }); setPh("shop"); };
   const slip = async () => {
     setBusy(true);
-    for (let i = 0; i < 2; i++) { act({ t: "tick", days: 7 }); await wait(500); if (!alive.current) return; }
+    for (let i = 0; more(w, i); i++) { act({ t: "tick", days: 7 }); await wait(500); if (!alive.current) return; }
     act({ t: "guide", k: "slip" });
     setBusy(false); setPh("slip");
   };
@@ -149,25 +93,25 @@ export function Show() {
   if (ph === "end") return <End w={w} restart={restart} />;
   const on = ACTIVE[ph];
   const say: Record<string, string> = {
-    pick: "אתם חיים. מה חשוב לכם? בחרו שלושה", fill: "השבוע של חיים מתמלא", week: "זה השבוע שחיים בחר. עכשיו נראה אם הוא מחזיק",
+    pick: "אתם חיים. מה חשוב לכם? בחרו שלושה", shop: `${WALLET} נקודות. מה תבחרו?`, week: "זה השבוע שחיים בחר. עכשיו נראה אם הוא מחזיק",
     slip: "אחרי שבועיים משהו נעצר. מה קרה לחיים?", ronit: "עכשיו אתם רונית. מה תציעו לחיים?", back: busy ? "חיים אישר. עוד שבוע עובר" : "חיים חזר",
     state: "עכשיו אתם הרשות. חיים הוא אחד מאלף", wide: busy ? "ארבעה שבועות קדימה" : "החלטה אחת, והתור התקצר", land: "עכשיו אתם המדינה. מה עובד, ומתי מרחיבים?",
   };
-  const step = { pick: 0, fill: 0, week: 0, slip: 0, ronit: 1, back: 1, state: 2, wide: 2, land: 3 }[ph as Exclude<Phase, "hello" | "end">];
+  const step = { pick: 0, shop: 0, week: 0, slip: 0, ronit: 1, back: 1, state: 2, wide: 2, land: 3 }[ph as Exclude<Phase, "hello" | "end">];
   return (
-    <main className="show" data-on={on}>
+    <main className="show" data-on={on} data-ph={ph}>
       <header>
         <h1 aria-live="polite">{say[ph]}</h1>
         <ol className="pg" aria-label="שלבים">{["האדם", "המלווה", "הרשות", "המדינה"].map((t, i) => <li key={t} className={i <= step ? "z" : ""} aria-current={i === step ? "step" : undefined}><b className="num">{i + 1}</b>{t}</li>)}</ol>
         <button type="button" onClick={restart}><Icon n="RotateCcw" s={18} />מהתחלה</button>
       </header>
-      <div className="tri">
+      {ph === "shop" ? <Shop w={w} goals={picked} done={() => setPh("week")} /> : <div className="tri">
         <section className={`pn hm${on === 0 ? " on" : ""}`} aria-label="חיים">
-          <Haim w={w} h={h} ph={ph} picked={picked} toggle={toggle} fill={fill} slip={slip} tell={tell} why={why} busy={busy} next={() => setPh("state")} />
+          <Haim w={w} h={h} ph={ph} picked={picked} toggle={toggle} shop={shop} slip={slip} tell={tell} why={why} busy={busy} next={() => setPh("state")} />
         </section>
         <section className={`pn rn${on === 1 ? " on" : ""}`} aria-label="רונית, המלווה"><Ronit w={w} h={h} ph={ph} why={why} choose={choose} /></section>
         <section className={`pn st${on === 2 ? " on" : ""}`} aria-label={ph === "land" ? "המדינה" : "הרשות"}><StatePane w={w} ph={ph} why={why} need={need} decide={decide} before={before} busy={busy} land={land} finish={finish} /></section>
-      </div>
+      </div>}
     </main>
   );
 }
@@ -187,29 +131,33 @@ function Hello({ start }: { start: () => void }) {
   );
 }
 
-function Haim({ w, h, ph, picked, toggle, fill, slip, tell, why, busy, next }: { w: World; h: Person; ph: Phase; picked: GoalId[]; toggle: (g: GoalId) => void; fill: () => void; slip: () => void; tell: (b: BarrierId) => void; why: BarrierId | null; busy: boolean; next: () => void }) {
+function Haim({ w, h, ph, picked, toggle, shop, slip, tell, why, busy, next }: { w: World; h: Person; ph: Phase; picked: GoalId[]; toggle: (g: GoalId) => void; shop: () => void; slip: () => void; tell: (b: BarrierId) => void; why: BarrierId | null; busy: boolean; next: () => void }) {
   const xs = active(h);
   const bad = ph === "slip" || ph === "ronit" ? slipOf(w, h) : undefined;
   const wa = wallet(w, h);
-  const month = xs.reduce((a, e) => a + perMonth(svcOf(w, e.svc)), 0);
-  const last = xs.length ? tpl(svcOf(w, xs[xs.length - 1]!.svc)) : null;
-  const hero = ph === "pick" || !last ? H.alone : bad ? H.alone : ph === "back" ? imgOf(tpl(svcOf(w, (xs.find((e) => e.buddy) ?? xs[xs.length - 1]!).svc))) : imgOf(last);
+  const sum = summary(w);
+  const home = xs.map((e) => tpl(svcOf(w, e.svc))).filter((t) => t.kind === "product");
+  const lastOf = [...xs].reverse().find((e) => tpl(svcOf(w, e.svc)).kind !== "product");
+  const last = lastOf ? tpl(svcOf(w, lastOf.svc)) : null;
+  const hero = ph === "pick" || !last ? H.alone : bad ? H.alone : ph === "back" ? heroOf(tpl(svcOf(w, (xs.find((e) => e.buddy) ?? lastOf!).svc))) : heroOf(last);
   return (
     <>
       <figure className="hero"><img key={hero} src={hero} alt="" /><figcaption><b>חיים</b><span>הטלפון שלו</span></figcaption></figure>
-      <div className="in">
+      <div className="in" tabIndex={0}>
         {ph === "pick" ? (
           <>
             <div className="gl" role="group" aria-label="מה חשוב לחיים">
               {PICKS.map(([g, im]) => { const i = picked.indexOf(g); return (
                 <button type="button" key={g} aria-pressed={i >= 0} disabled={i < 0 && picked.length === 3} onClick={() => toggle(g)}><img src={im} alt="" /><span>{GOALS[g].self}</span>{i >= 0 && <em>{i + 1}</em>}</button>); })}
             </div>
-            <Btn v="main" big wide disabled={picked.length < 3} onClick={fill}>{picked.length < 3 ? `עוד ${3 - picked.length}` : "לבנות את השבוע"}</Btn>
+            <Btn v="main" big wide disabled={picked.length < 3} onClick={shop}>{picked.length < 3 ? `עוד ${3 - picked.length}` : "לבחור מהסל"}</Btn>
           </>
         ) : (
           <>
+            {ph === "week" && <p className="sum">חיים בחר {sum.n}, {sum.cats === 1 ? "מתחום אחד" : `מ-${sum.cats} תחומים`}, ונשארו {sum.left} נקודות.</p>}
             <Week w={w} h={h} bad={bad?.id} tight={ph === "slip"} />
-            {ph !== "slip" && <div className="pt"><Meter {...wa} used={0} held={month} total={WALLET} /><span className="num">{month} מתוך {WALLET} נקודות בחודש</span></div>}
+            {ph !== "slip" && home.length > 0 && <p className="athome"><Icon n="House" s={18} />ועוד בסל: {home.map((t) => t.short).join(", ")}</p>}
+            {ph !== "slip" && <div className="pt"><Meter {...wa} used={0} held={sum.used} total={WALLET} /><span className="num">{sum.used} מתוך {WALLET} נקודות בחודש</span></div>}
             {ph === "week" && <Btn v="main" big wide disabled={busy} onClick={slip}>{busy ? "הזמן עובר" : "לקפוץ שבועיים קדימה"}</Btn>}
             {ph === "slip" && bad && (
               <div className="talk">
@@ -232,7 +180,7 @@ function Week({ w, h, bad, tight }: { w: World; h: Person; bad?: string; tight?:
       {[0, 1, 2, 3, 4].map((d) => { const y = xs.filter((x) => x.s.days.includes(d)).sort((a, b) => a.s.hour.localeCompare(b.s.hour)); return (
         <li key={d}><b>{DOW[d]}</b>
           {y.length ? y.map(({ e, s }) => { const t = tpl(s); const came = e.att.filter((a) => a[1] === "came").length; return (
-            <div key={e.id} className={`ac${bad === e.id ? " off" : ""}`} style={{ borderColor: bad === e.id ? undefined : CATS[t.cat].c }}>
+            <div key={e.id} className={`ac${bad === e.id ? " off" : ""}`} style={{ borderColor: bad === e.id ? undefined : CATS[t.cat].c, animationDelay: `${d * 0.18}s` }}>
               <img src={imgOf(t)} alt="" /><span>{t.short}</span><small className="num">{bad === e.id ? "לא הגיע" : came && w.day > e.start ? <><Icon n="Check" s={13} />{s.hour}</> : s.hour}</small>
             </div>); }) : <div className="no">לבד בבית</div>}
         </li>); })}
@@ -242,7 +190,7 @@ function Week({ w, h, bad, tight }: { w: World; h: Person; bad?: string; tight?:
 
 function Ronit({ w, h, ph, why, choose }: { w: World; h: Person; ph: Phase; why: BarrierId | null; choose: (i: Idea) => void }) {
   const n = w.people.filter((p) => p.comp === RONIT).length;
-  const q = useCalc((x) => queue(x, RONIT).length);
+  const q = useCalc((x) => today(x, RONIT));
   const xs = useMemo(() => (ph === "ronit" && why ? ideas(w, h, why) : []), [ph, why, w.day]);
   const log = w.log.filter((l) => l.pid === HAIM && l.kind !== "view" && (ph !== "back" || l.kind === "act")).slice(ph === "back" ? -3 : -5).reverse();
   const e = slipOf(w, h);
@@ -250,7 +198,7 @@ function Ronit({ w, h, ph, why, choose }: { w: World; h: Person; ph: Phase; why:
   return (
     <>
       <figure className="hero sm"><img src={H.ronit} alt="" /><figcaption><b>רונית</b><span>מלווה {n} אנשים</span></figcaption></figure>
-      <div className="in">
+      <div className="in" tabIndex={0}>
         {ph === "ronit" && why ? (
           <>
             <div className="al"><b>חיים ביקש שיחה</b><p>"{BARRIERS[why].self}"</p>{good && <p className="mut">ל{tpl(svcOf(w, good.svc)).short} הוא ממשיך להגיע. זה לא חוסר רצון.</p>}</div>
@@ -263,7 +211,7 @@ function Ronit({ w, h, ph, why, choose }: { w: World; h: Person; ph: Phase; why:
         ) : ph === "state" || ph === "wide" || ph === "land" ? (
           <p className="ct">חיים ממשיך להגיע. רונית פנויה למי שצריך אותה עכשיו.</p>
         ) : (
-          <p className="ct"><b className="num">{q}</b> אנשים צריכים אותה היום. {n - q} בסדר.</p>
+          <p className="ct"><b className="num">{q.first.length}</b> שיחות להיום, לפי דחיפות.{q.rest.length ? ` עוד ${q.rest.length} בתור.` : ""}</p>
         )}
         {ph === "back" && evidence && <div className="ev"><b>{evidence.companion.big}</b><span>{evidence.companion.text}<small>{evidence.companion.note}</small></span></div>}
         {ph !== "ronit" && (
@@ -285,7 +233,7 @@ function StatePane({ w, ph, why, need, decide, before, busy, land, finish }: { w
   const now = last?.nb ? waiting(w, last.nb, last.tpl!) + (w.asked[`${last.nb}|${last.tpl}`] ?? 0) : 0;
   if (ph === "land") return <Land why={why} finish={finish} />;
   return (
-    <div className="in">
+    <div className="in" tabIndex={0}>
       <div className="sh"><b>הרשות</b><span>אותם נתונים, בלי שמות</span></div>
       {ph === "state" && why && need && (
         <div className="al">
@@ -325,7 +273,7 @@ function Land({ why, finish }: { why: BarrierId | null; finish: () => void }) {
   const go_ = rs.filter((r) => r.go).length;
   const block = rs[0]?.cs.map((c, i) => ({ c, n: rs.filter((r) => r.cs[i]!.ok === false).length })).filter((x) => x.n).sort((a, b) => b.n - a.n) ?? [];
   return (
-    <div className="in">
+    <div className="in" tabIndex={0}>
       <div className="sh"><b>המדינה</b><span>מצטבר בלבד, בלי שמות ובלי תיקים</span></div>
       {hi && lo && hi !== lo && (
         <section className="al">
@@ -344,14 +292,39 @@ function Land({ why, finish }: { why: BarrierId | null; finish: () => void }) {
   );
 }
 
-const DONE = ["בחירה, התאמה וחלופות, עם סיבה לכל הצעה", "עבודת המלווה: למי להתקשר ומה להציע", "נוכחות, אספקה וחישוב תשלום למפעיל", "מדידה בכניסה ואחרי שלושה חודשים", "הרשאות לפי תפקיד, והפרדה בין רשויות", "הקמת שכונה ותנאים להרחבה"];
-const LEFT = ["הזדהות ממשלתית וזכאות אוטומטית", "חיבור למערכת הכספים", "ענן מאושר, ניטור ומבדק חדירה", "בדיקת משתמשים ונגישות בידי מומחה", "מעבר מ-16,000 משתתפים להיקף ארצי"];
-/** הסיכום: מה ראינו בהדגמה, מה נמדד באמת, ומה כבר בנוי. שלושה דברים שלא מתערבבים */
+/** הסיכום: מה השתנה אצל חיים, ומה השתנה אצל כולם לעומת לפני התוכנית */
+/** החזון שבסוף המסלול. רק התחום הראשון בנוי ומודגם, והשאר מסומנים כשלב לבחינה. */
+const LIVES = [
+  { area: "זקנה", from: "מסיעוד", to: "לחיים פעילים", here: true },
+  { area: "עבודה", from: "מאבטלה", to: "לתעסוקה", here: false },
+  { area: "נכות ומוגבלות", from: "מנכות ומוגבלות", to: "לעצמאות ושיקום", here: false },
+];
+const METHOD = ["האדם במרכז", "תקציב אישי ובחירה", "ליווי", "תשלום על מה שבוצע", "מדידה מול יעד"];
+
+function Vision() {
+  return (
+    <section className="vis" aria-labelledby="vis-h">
+      <div>
+        <div className="hd"><p>שירות ציבורי 2.0: מגמלה לצמיחה</p><h2 id="vis-h">מערכת הפעלה משופרת לאזרח בישראל</h2><span>לא רק גמלה, אלא דרך: שירות שמותאם לאתגר החיים של האדם ונמדד בתוצאה.</span></div>
+        <ul>{LIVES.map((x) => (
+          <li key={x.area} className={x.here ? "here" : ""}>
+            <div className="row sp wrap"><b>{x.area}</b><em>{x.here ? "מודגם כאן" : "השלב הבא לבחינה"}</em></div>
+            <p><span>{x.from}</span> <strong>{x.to}</strong></p>
+          </li>
+        ))}</ul>
+        <p className="way"><b>אותה שיטה:</b>{METHOD.map((m) => <span key={m}>{m}</span>)}</p>
+      </div>
+    </section>
+  );
+}
+
 function End({ w, restart }: { w: World; restart: () => void }) {
   const h = person(w, HAIM);
   const xs = active(h);
-  const came = h.enr.reduce((a, e) => a + e.att.filter((x) => x[1] === "came").length, 0);
-  const days = new Set(xs.flatMap((e) => svcOf(w, e.svc).days)).size;
+  const all = useMemo(() => overall(), []);
+  const row = (k: string) => all.rows.find((r) => r.key === k);
+  const self = row("self");
+  const results = ([["out", "יוצאים יותר מהבית"], ["people", "נפגשים עם יותר אנשים"], ["move", "עושים יותר פעילות גופנית"], ["choice", "מחליטים יותר בעצמם"]] as const).flatMap(([k, text]) => { const v = row(k)?.up; return v == null ? [] : [{ big: pct(v), text }]; });
   return (
     <main className="fin">
       <header>
@@ -361,14 +334,10 @@ function End({ w, restart }: { w: World; restart: () => void }) {
           <div className="row wrap"><button type="button" className="btn big gh" onClick={restart}><Icon n="RotateCcw" s={20} />להתחיל מחדש</button></div></div>
       </header>
       <div className="cards">
-        <section className="card pad col">
-          <div className="row sp wrap"><h2><i className="num">1</i>מה ראיתם עכשיו</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
-          <ul className="four">
-            <li><b>בחירה</b>{h.goals.map((g) => GOALS[g].about).join(", ")}</li>
-            <li><b>התאמה</b>{xs.map((e) => tpl(svcOf(w, e.svc)).short).join(", ")}</li>
-            <li><b>עצמאות</b>{days} ימים בשבוע עם סיבה לצאת</li>
-            <li><b>התמדה</b>{came} מפגשים ב-{Math.round(w.day / 7)} שבועות</li>
-          </ul>
+        <section className="card pad col jr">
+          <div className="row sp wrap"><h2><i className="num">1</i>אצל חיים: לפני ואחרי</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
+          <ul>{journey(w).map((r) => <li key={r.name}><b>{r.name}</b><span className="was">{r.before}</span><Icon n="ArrowLeft" s={18} /><strong>{r.now}</strong></li>)}</ul>
+          <p className="mut">מה שחשוב לו: {h.goals.map((g) => GOALS[g].about).join(", ")}. מה שבחר: {xs.map((e) => tpl(svcOf(w, e.svc)).short).join(", ")}.</p>
         </section>
         {evidence && (
           <section className="card pad col evs">
@@ -378,13 +347,16 @@ function End({ w, restart }: { w: World; restart: () => void }) {
             <small className="mut">{evidence.source}</small>
           </section>
         )}
-        <section className="card pad col">
-          <h2><i className="num">{evidence ? 3 : 2}</i>מה כבר בנוי, ומה נשאר לספק</h2>
-          <div className="dl"><div><h3>כבר עובד</h3><ul className="facts">{DONE.map((t) => <li key={t}><Icon n="CircleCheck" s={18} /><span>{t}</span></li>)}</ul></div>
-            <div><h3>נשאר לבנות</h3><ul className="facts lf">{LEFT.map((t) => <li key={t}><Icon n="CircleDashed" s={18} /><span>{t}</span></li>)}</ul></div></div>
-          <p className="mut">ההתאמה עובדת לפי כללים גלויים עם גרסה, ולא לפי מודל סגור. כל הצעה באה עם סיבה, אדם מחליט, ויש בדיקה שהיא הוגנת בין קבוצות.</p>
-        </section>
+        {self?.held != null && (
+          <section className="card pad col res">
+            <div className="row sp wrap"><h2><i className="num">{evidence ? 3 : 2}</i>אצל כולם: לעומת לפני התוכנית</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
+            <p className="hl"><b className="num">{pct(self.held)}</b><span>שמרו על התפקוד העצמאי או השתפרו<small>{pct(self.down!)} ירדו</small></span></p>
+            <ul>{results.map((x) => <li key={x.text}><b className="num">{x.big}</b><span>{x.text}</span></li>)}</ul>
+            <small className="mut">{num(all.n)} אנשים שנמדדו פעמיים: בכניסה ואחרי כמה חודשים. בלי קבוצת השוואה עוד אי אפשר לייחס את זה לסל.</small>
+          </section>
+        )}
       </div>
+      <Vision />
     </main>
   );
 }

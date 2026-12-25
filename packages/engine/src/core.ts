@@ -1,18 +1,18 @@
 // חישובים על אדם ושירות: ארנק, מפגשים, אפשרות הרשמה, סיכוי הגעה. בלי מצב פנימי.
-import { BODY, BARRIERS, COPAY, PRODUCT_CAP, QOL_CAP, T, WALLET } from "./data";
-import type { BarrierId, Enrollment, Person, Service, Template, World } from "./types";
+import { isBody, BARRIERS, COPAY, PRODUCT_CAP, QOL_CAP, T, WALLET } from "./data";
+import type { BarrierId, Enrollment, Person, Service, Template, World, AgentId } from "./types";
 import { clamp, monthEnd, monthStart, sum, wd } from "./util";
 
 /** מה שהסל משלם על פעם אחת: המחיר פחות ההשתתפות העצמית */
 export const pts = (t: Template, price = t.price) => Math.round(price * (1 - (COPAY[t.tier] ?? 0)));
-export const priceOf = (s: Service) => s.price ?? T[s.tpl]!.price;
-export const ptsOf = (s: Service) => pts(T[s.tpl]!, priceOf(s));
+export const tpl = (s: Service) => s.own ?? T[s.tpl]!;
+export const priceOf = (s: Service) => s.price ?? tpl(s).price;
+export const ptsOf = (s: Service) => pts(tpl(s), priceOf(s));
 /** מה שתקציב הקהילה משלם במקום האדם, לפי ההנחה שאושרה לו */
 export const relief = (p: Person, s: Service) => Math.min(priceOf(s) - ptsOf(s), Math.round((priceOf(s) * (p.disc?.pct ?? 0)) / 100));
 /** מה שהאדם משלם מכיסו */
 export const extraOf = (p: Person, s: Service) => priceOf(s) - ptsOf(s) - relief(p, s);
-export const tpl = (s: Service) => T[s.tpl]!;
-export const capOf = (s: Service) => s.cap ?? T[s.tpl]!.cap;
+export const capOf = (s: Service) => s.cap ?? tpl(s).cap;
 /** השירות עובד היום: נפתח, ולא הוקפא או נסגר */
 export const runs = (w: World, s: Service) => !s.status && s.opened <= w.day;
 const index = new WeakMap<World, { n: number; m: Map<string, Service> }>();
@@ -23,14 +23,24 @@ export function svcOf(w: World, id: string): Service {
 }
 export const person = (w: World, id: string) => w.people.find((p) => p.id === id)!;
 export const open = (p: Person): BarrierId[] => p.barriers.filter((b) => b.solved === undefined).map((b) => b.id);
+/** האם הסוכן כובה בהגדרות */
+export const isOff = (w: World, id: AgentId) => !!w.rules.off?.includes(id);
 export const active = (p: Person) => p.enr.filter((e) => e.status === "active");
 
 /** ימי המפגשים של שירות בין from (כולל) ל-to (לא כולל) */
 export function sessions(s: Service, from: number, to: number): number[] {
   const out: number[] = [];
   if (s.status) return out;
-  for (let d = Math.max(from, s.opened); d < to; d++) if (s.days.includes(wd(d)) && !s.off?.includes(d)) out.push(d);
+  const end = Math.min(to, s.until ?? to);
+  for (let d = Math.max(from, s.opened); d < end; d++) if (s.days.includes(wd(d)) && !s.off?.includes(d)) out.push(d);
   return out;
+}
+/** ההרשמה כרצף אחד, גם אם הקבוצה השתנתה בדרך: מתי התחילה, וכל ההגעות */
+export function course(p: Person, e: Enrollment): { start: number; att: Enrollment["att"] } {
+  const old = e.was ? p.enr.find((x) => x.id === e.was) : undefined;
+  if (!old) return { start: e.start, att: e.att };
+  const past = course(p, old);
+  return { start: past.start, att: [...past.att, ...e.att] };
 }
 export const recorded = (e: Enrollment, d: number) => e.att.some((a) => a[0] === d);
 
@@ -99,9 +109,9 @@ export function check(w: World, p: Person, s: Service, ignore?: string): Block |
   const t = tpl(s);
   if (s.status) return { code: "closed", text: s.status === "closed" ? "השירות נסגר" : "השירות לא פעיל כרגע" };
   if (t.gated) return { code: "gate", text: "נפתח דרך המלווה, לפי צורך" };
-  if (held(p) && BODY.has(t.key)) return { code: "safe", text: p.limit!.st === "no" ? "לא מציעים פעילות גופנית" : "מחכה לבירור של המלווה" };
+  if (held(p) && isBody(t)) return { code: "safe", text: p.limit!.st === "no" ? "לא מציעים פעילות גופנית" : "מחכה לבירור של המלווה" };
   if (t.every) {
-    const last = p.enr.filter((e) => T[svcOf(w, e.svc).tpl]!.key === t.key).reduce((a, e) => Math.max(a, e.start), -1e9);
+    const last = p.enr.filter((e) => svcOf(w, e.svc).tpl === t.key).reduce((a, e) => Math.max(a, e.start), -1e9);
     if (w.day - last < t.every) return { code: "every", text: `אפשר שוב בעוד ${t.every - (w.day - last)} ימים` };
   }
   if (t.tier === "qol") {

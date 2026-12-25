@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { World } from "@sal-ishi/engine/types";
-import { attempts, NOW, seed, type Mode } from "../../../packages/engine/test/bypass";
+import { attempts, keep, NOW, seed, type Mode } from "../../../packages/engine/test/bypass";
 import { SAID } from "../../../packages/engine/test/bypass.said";
 import { server } from "../src/http";
 import { users } from "../src/practice";
@@ -47,6 +47,7 @@ const http: Mode = {
 describe("ניסיונות עקיפה, בשרת", () => {
   it("כולם נחסמים, עם אותן תשובות, בלי שנרשם דבר", async () => {
     const xs = await attempts(http);
+    keep("server", xs);
     expect(xs.map((x) => [x.n, x.say])).toEqual(SAID);
     expect(xs.map((x) => x.added)).toEqual(SAID.map(() => 0));
   }, 90_000);

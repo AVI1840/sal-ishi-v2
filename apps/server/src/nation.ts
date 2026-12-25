@@ -28,8 +28,10 @@ export class Nation {
   /** רשות שהצטרפה מאוחר מקבלת את הכללים הארציים שבתוקף */
   async level() {
     const top = this.parts.reduce((a, b) => (b.world.rules.version > a.world.rules.version ? b : a)).world.rules;
-    const text = (r: World["rules"]) => JSON.stringify({ ...r, version: 0 });
-    for (const s of this.parts) if (text(s.world.rules) !== text(top)) await s.act(SYSTEM, { t: "rules", rules: top, label: "הכללים הארציים שבתוקף" });
+    // ההיסטוריה של כל שכונה שלה. משווים רק את הערכים שבתוקף
+    const now = ({ past: _, off, ...r }: World["rules"]) => ({ ...r, off: off ?? [] });
+    const text = (r: World["rules"]) => JSON.stringify({ ...now(r), version: 0 });
+    for (const s of this.parts) if (text(s.world.rules) !== text(top)) await s.act(SYSTEM, { t: "rules", rules: now(top), label: "הכללים הארציים שבתוקף" });
   }
   /** לכל היותר פעם בשנייה, לא משנה כמה מסכים פתוחים */
   async sync() {

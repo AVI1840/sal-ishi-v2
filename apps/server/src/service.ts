@@ -3,11 +3,11 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import pg from "pg";
 import { authsOf, touches, view, wide, type User } from "@sal-ishi/engine/access";
-import { named, redo, step, SYSTEM, type Book, type Who, type Why } from "@sal-ishi/engine/step";
+import { named, redo, step, SYSTEM, type Book, type Who, type Why, keep, type Identity } from "@sal-ishi/engine/step";
 import { empty } from "@sal-ishi/engine/world";
 import { csv, REPORTS } from "@sal-ishi/engine/reports";
 import type { Action, World } from "@sal-ishi/engine/types";
-import { EPOCH, monthStart } from "@sal-ishi/engine/util";
+import { monthStart, today } from "@sal-ishi/engine/util";
 import type { Policy } from "@sal-ishi/engine/types";
 import { Crypt } from "./crypt";
 import { outgoing, pump, type Sender } from "./messages";
@@ -18,11 +18,7 @@ const LOCK = 7201;
 const SNAP = 500;
 export { SYSTEM };
 
-/** היום לפי שעון ישראל, במספור של המערכת */
-export function today(now = new Date()): number {
-  const [d, m, y] = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem" }).format(now).split("/").map(Number) as [number, number, number];
-  return Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 864e5);
-}
+export { today };
 export class Denied extends Error {}
 /** פעולה שנדחתה: למה, ומה לומר למשתמש */
 export class Refused extends Denied {
@@ -56,7 +52,7 @@ export class Service {
     return v;
   };
   private wide = new Map<string, { at: number; seq: number; w: World }>();
-  private names = new Map<string, { first: string; last: string; phone: string }>();
+  private names = new Map<string, Identity>();
   private busy: Promise<unknown> = Promise.resolve();
   readonly crypt: Crypt;
   constructor(readonly db: pg.Pool, readonly opt: { demo: boolean; /** עולם ההתחלה של הדגמה. בייצור אין */ seed?: () => World; secret: string; notes?: string; policy?: Partial<Policy>; part?: Part; /** עותק לחישוב ארצי: בלי שמות */ blind?: boolean }) {
@@ -95,14 +91,15 @@ export class Service {
   }
   private async identify(db: pg.Pool | pg.PoolClient = this.db) {
     if (this.opt.blind) return;
-    this.names = new Map((await db.query("select ext, first, last, phone from identities")).rows.map((r) => [r.ext, r]));
+    const { rows } = await db.query("select ext, first, last, phone, address, contact from identities");
+    this.names = new Map(rows.map((r) => [r.ext, { ext: r.ext, first: r.first, last: r.last, phone: r.phone, ...(r.address === null ? {} : { address: r.address }), ...(r.contact === null ? {} : { contact: JSON.parse(r.contact) }) } as Identity]));
     named(this.world, this.who);
   }
   private who: Who = (ext) => this.names.get(ext);
   /** אירועים שנרשמו בעותק אחר של השרת */
   private async catchUp(db: pg.Pool | pg.PoolClient) {
     const { rows } = await db.query("select seq, actor, engine, action from events where seq > $1 order by seq", [this.seq]);
-    if (rows.some((r) => r.action.t === "import")) await this.identify(db);
+    if (rows.some((r) => r.action.t === "import" || r.action.t === "edit")) await this.identify(db);
     for (const r of rows) {
       redo(this.world, { actor: r.actor, engine: r.engine, action: this.crypt.openAction(r.action) }, this.who);
       this.seq = r.seq;
@@ -127,14 +124,14 @@ export class Service {
     return (await this.actSay(u, a, id)).seq;
   }
   /** כמו act, ועם המשפט שהמשתמש רואה */
-  async actSay(u: User, a: Action, id: string = randomUUID()): Promise<{ seq: number; say: string }> {
+  async actSay(u: User, a: Action, id: string = randomUUID()): Promise<{ seq: number; say: string; from?: number }> {
     // שכונה חדשה שייכת תמיד לרשות שבה היא הוקמה
     if (a.t === "nbadd" && this.opt.part) a = { ...a, auth: this.opt.part.auth };
     const job = this.busy.then(() => this.write(u, a, id));
     this.busy = job.catch(() => {});
     return job;
   }
-  private async write(u: User, a: Action, id: string): Promise<{ seq: number; say: string }> {
+  private async write(u: User, a: Action, id: string): Promise<{ seq: number; say: string; from?: number }> {
     const c = await this.db.connect();
     let touched = false;
     try {
@@ -155,10 +152,12 @@ export class Service {
         samplesOnly: this.opt.demo,
         who: this.who,
         record: async (e, ids) => {
-          for (const x of ids) {
-            await c.query("insert into identities (ext, first, last, phone) values ($1,$2,$3,$4) on conflict (ext) do nothing", [x.ext, x.first, x.last, x.phone]);
-            if (!this.names.has(x.ext)) this.names.set(x.ext, x);
-          }
+          // בקליטה הראשון קובע. בעדכון, מה שנשלח מחליף ומה שלא נשלח נשאר
+          for (const x of ids) await c.query(
+            `insert into identities as i (ext, first, last, phone, address, contact) values ($1, coalesce($2,''), coalesce($3,''), coalesce($4,''), $5, $6)
+             on conflict (ext) do ${x.over ? "update set first = coalesce($2, i.first), last = coalesce($3, i.last), phone = coalesce($4, i.phone), address = coalesce($5, i.address), contact = coalesce($6, i.contact)" : "nothing"}`,
+            [x.ext, x.first ?? null, x.last ?? null, x.phone ?? null, x.address ?? null, x.contact === undefined ? null : JSON.stringify(x.contact)]);
+          keep(this.names, ids);
           const { rows } = await c.query("insert into events (id, actor, role, rules_version, engine, action) values ($1,$2,$3,$4,$5,$6) returning seq", [id, e.actor, e.role, e.rules, e.engine, JSON.stringify(this.crypt.sealAction(e.action))]);
           for (const m of out) await c.query("insert into messages (event, kind, target, text) values ($1,$2,$3,$4) on conflict do nothing", [id, m.kind, m.to, m.text]);
           seq = rows[0].seq as number;
@@ -166,6 +165,7 @@ export class Service {
           touched = true;
         },
       };
+      const from = this.world.seq;
       const r = await step(this.world, u, a, book);
       if (!r.ok) throw new Refused(r.why, r.say);
       if (seq % SNAP === 0) await c.query("insert into snapshots values ($1, $2) on conflict do nothing", [seq, JSON.stringify({ sealed: this.crypt.seal(JSON.stringify(this.stripped())) })]);
@@ -173,10 +173,10 @@ export class Service {
       this.seq = seq;
       this.wide.delete(u.id);
       // שינוי בנוכחות או בחשבון משנה את מה שהמפעיל רואה, גם כשמי שביצע הוא לא הוא
-      const money = ["report", "fix", "fixset", "approve", "transfer"].includes(a.t);
+      const money = ["report", "fix", "fixset", "approve", "transfer", "svcset", "svcmove"].includes(a.t);
       if (u.prov || clock || money) for (const k of this.kept.keys()) if (clock || (money ? k.startsWith("pay|") : k.startsWith(`pay|${u.prov}|`))) this.kept.delete(k);
       this.tell([r.entry.action]);
-      return { seq, say: r.say };
+      return { seq, say: r.say, from };
     } catch (e) {
       await c.query("rollback").catch(() => {});
       if (touched) await this.load();
@@ -186,7 +186,7 @@ export class Service {
     }
   }
   private stripped(): World {
-    return { ...this.world, people: this.world.people.map((p) => (p.ext ? { ...p, first: "", last: "", phone: "" } : p)) };
+    return { ...this.world, people: this.world.people.map((p) => ({ ...p, ...(p.ext ? { first: "", last: "", phone: "" } : {}), address: undefined, contact: undefined })) };
   }
   /** שליחת ההודעות שמחכות. הטלפון נלקח ברגע השליחה, ולא נשמר ליד ההודעה */
   pump(send: Sender) {
@@ -207,27 +207,37 @@ export class Service {
     const xs = (await this.db.query("select id, name, role, scope, active from public.users order by active desc, role, name")).rows as { scope: { auth?: string | string[] } }[];
     return u.auth ? xs.filter((x) => this.here(x.scope.auth)) : xs;
   }
-  async setUser(u: User, x: { id: string; name: string; role: string; scope: Record<string, unknown>; active: boolean }) {
-    if (!u.admin || x.id === u.id) throw new Denied("users");
-    if (!x.id?.trim() || !x.name?.trim() || !["citizen", "companion", "provider", "ops", "state"].includes(x.role) || typeof x.scope !== "object" || !x.scope) throw new SyntaxError("user");
+  async setUser(u: User, x: UserRow) {
+    await this.setUsers(u, [x]);
+  }
+  /** כמה משתמשים יחד, בעסקה אחת: או שכולם נשמרים, או שאף אחד */
+  async setUsers(u: User, xs: UserRow[]): Promise<number> {
+    if (!u.admin) throw new Denied("users");
+    if (!Array.isArray(xs) || !xs.length || xs.length > MAX_USERS) throw new SyntaxError("user");
+    const c = await this.db.connect();
+    try {
+      await c.query("begin");
+      for (const x of xs) await this.put(c, u, x);
+      await c.query("commit");
+    } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    return xs.length;
+  }
+  private async put(c: pg.PoolClient, u: User, x: UserRow) {
+    if (x.id?.trim?.() === u.id) throw new Denied("users");
+    if (typeof x.id !== "string" || typeof x.name !== "string" || !x.id.trim() || !x.name.trim() || !["citizen", "companion", "provider", "ops", "state"].includes(x.role) || typeof x.scope !== "object" || !x.scope) throw new SyntaxError("user");
     const scope = Object.fromEntries(Object.entries(x.scope).filter(([k]) => SCOPE.includes(k)));
     if ((x.role === "companion" && !scope.comp) || (x.role === "provider" && !scope.prov) || (x.role === "citizen" && !scope.pid)) throw new SyntaxError("scope");
     const part = this.opt.part?.auth;
     if (part) {
       // מנהל של רשות אחת לא נותן הרשאה ארצית, ולא נוגע במשתמש של רשות אחרת
       if (u.auth) {
-        const old = (await this.db.query("select scope from public.users where id = $1", [x.id.trim()])).rows[0];
+        const old = (await c.query("select scope from public.users where id = $1", [x.id.trim()])).rows[0];
         if (old && !this.only(old.scope.auth)) throw new Denied("users");
         scope.auth = part;
       } else if (!scope.auth && !wide({ role: x.role as User["role"], ...scope })) scope.auth = part;
     }
-    const c = await this.db.connect();
-    try {
-      await c.query("begin");
-      await c.query("insert into public.users (id, name, role, scope, active) values ($1,$2,$3,$4,$5) on conflict (id) do update set name = $2, role = $3, scope = $4, active = $5", [x.id.trim(), x.name.trim(), x.role, JSON.stringify(scope), !!x.active]);
-      await c.query("insert into public.user_log (actor, target, change) values ($1,$2,$3)", [u.id, x.id.trim(), JSON.stringify({ role: x.role, scope, active: !!x.active })]);
-      await c.query("commit");
-    } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+    await c.query("insert into public.users (id, name, role, scope, active) values ($1,$2,$3,$4,$5) on conflict (id) do update set name = $2, role = $3, scope = $4, active = $5", [x.id.trim(), x.name.trim(), x.role, JSON.stringify(scope), !!x.active]);
+    await c.query("insert into public.user_log (actor, target, change) values ($1,$2,$3)", [u.id, x.id.trim(), JSON.stringify({ role: x.role, scope, active: !!x.active })]);
   }
   /** שעון ייצור: כל יום שעבר נרשם כאירוע אחד */
   async clock(now = new Date()) {
@@ -270,6 +280,8 @@ export class Service {
     await this.load("events");
   }
 }
+const MAX_USERS = 2000;
+interface UserRow { id: string; name: string; role: string; scope: Record<string, unknown>; active: boolean }
 const SCOPE = ["auth", "comp", "prov", "pid", "nbs", "hq", "research", "fin", "prof", "admin"];
 const POLICY_ID = "00000000-0000-4000-8000-000000000001";
 /** מזהה קבוע ליום, כדי ששני עותקים של השרת לא יקדמו את השעון פעמיים */

@@ -25,6 +25,9 @@ create table if not exists identities (
   phone text not null,
   created_at timestamptz not null default now()
 );
+-- כתובת ואיש קשר (JSON), נשמרים באותה טבלה נפרדת
+alter table identities add column if not exists address text;
+alter table identities add column if not exists contact text;
 
 -- משתמשים והרשאות משותפים לכל הרשויות. כל השאר נמצא בסכמה של הרשות.
 create table if not exists public.users (
@@ -77,3 +80,17 @@ create table if not exists public.user_log (
 );
 drop trigger if exists user_log_append_only on public.user_log;
 create trigger user_log_append_only before update or delete or truncate on public.user_log for each statement execute function public.no_change();
+
+-- קישור אישי לאזרח. הקישור והקוד נשמרים רק כגיבוב.
+create table if not exists public.links (
+  user_id text primary key references public.users(id),
+  token text not null unique,
+  code text,
+  code_until timestamptz,
+  tries int not null default 0,
+  sent_at timestamptz,
+  sent_day date,
+  sent_n int not null default 0,
+  made_by text not null,
+  made_at timestamptz not null default now()
+);

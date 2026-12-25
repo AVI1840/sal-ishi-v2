@@ -3,18 +3,19 @@
 import { createHmac } from "node:crypto";
 import type pg from "pg";
 import type { Action, World } from "@sal-ishi/engine/types";
-import { monthName } from "@sal-ishi/engine/util";
+import { dm, monthName } from "@sal-ishi/engine/util";
 
 export interface Out { kind: "person" | "provider"; to: string; text: string }
 export type Sender = (m: { id: number; phone: string | null; to: string; text: string }) => Promise<void>;
 
 export function outgoing(w: World, a: Action): Out[] {
   switch (a.t) {
-    case "nag": return [{ kind: "provider", to: a.who, text: a.text }];
+    case "nag": return a.did ? [] : [{ kind: "provider", to: a.who, text: a.text }];
     case "approve": return [{ kind: "provider", to: a.prov, text: `התשלום של ${monthName(a.month)} אושר.` }];
     case "transfer": return a.ok ? [{ kind: "provider", to: a.prov, text: `התשלום של ${monthName(a.month)} הועבר. אסמכתה ${a.ref.trim()}.` }] : [];
     case "propose": return [{ kind: "person", to: a.pid, text: "יש לך הצעה חדשה בסל האישי. אפשר לראות ולענות באפליקציה, או לחכות לשיחה." }];
     case "talk": return a.consent === "app" && a.fixes.length ? [{ kind: "person", to: a.pid, text: "אחרי השיחה שלנו מחכה לך הצעה בסל האישי. אפשר לענות באפליקציה." }] : [];
+    case "svcmove": return w.people.filter((p) => p.enr.some((e) => e.svc === a.id && e.status === "active")).map((p) => ({ kind: "person" as const, to: p.id, text: `יש שינוי באחת הפעילויות שלך מ-${dm(a.from)}. נתקשר אליך בקרוב.` }));
     case "svcset": return a.status === "closed" || a.status === "paused" ? w.people.filter((p) => p.enr.some((e) => e.svc === a.id && e.status === "active")).map((p) => ({ kind: "person" as const, to: p.id, text: "יש שינוי באחת הפעילויות שלך. נתקשר אליך בקרוב." })) : [];
   }
   return [];

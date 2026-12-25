@@ -53,7 +53,7 @@ export const PLAN: Record<string, Row[]> = {
 
 export const PROVIDERS: Record<string, string> = {
   club: "עמותת שכנים", games: "עמותת שכנים", choir: "קול בשישים", art: "סדנת הצבע", gym: "סטודיו תנועה", chair: "סטודיו תנועה", balance: "מרכז צעד יציב", walk: "עמותת שכנים",
-  memory: "מנוע חשיבה", talkgrp: "מרכז אוזן קשבת", give: "יד לשכן", talk: "מרכז אוזן קשבת", phone1: "דור מחובר", phoneg: "דור מחובר", support: "דור מחובר", bars: "בית בטוח", watch: "בית בטוח", aids: "בית בטוח", meal: "מטבח חם", cafe: "קפה הפינה", groom: "מספרת הדר", flowers: "פרחי הדקל",
+  memory: "מנוע חשיבה", talkgrp: "מרכז אוזן קשבת", give: "מתנדבי הרובע", talk: "מרכז אוזן קשבת", phone1: "דור מחובר", phoneg: "דור מחובר", support: "דור מחובר", bars: "בית בטוח", watch: "בית בטוח", aids: "בית בטוח", meal: "מטבח חם", cafe: "קפה הפינה", groom: "מספרת הדר", flowers: "פרחי הדקל",
 };
 
 export const COMP_NAMES: Record<string, string[]> = {

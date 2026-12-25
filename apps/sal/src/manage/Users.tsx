@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { World } from "@sal-ishi/engine/types";
 import { listUsers, net, saveUser, type Row } from "../link";
 import { Btn, Sheet, Tag } from "../ui/kit";
+import { UserFile } from "./UserFile";
 
 const ROLE: Record<string, string> = { ops: "ניהול ותפעול", companion: "מלווה", provider: "מפעיל שירות", state: "מטה, נתונים מצטברים", citizen: "אזרח" };
 const EXTRA: [string, string, string][] = [["hq", "ניהול ארצי", "רואה את כל השכונות, מקים שכונה, מאשר הסכם ופרטיות"], ["fin", "בקרה כספית", "מאשר תשלום ורושם אסמכתאות, בלי שמות"], ["prof", "הגורם המקצועי", "מחליט בבקשות שעלו לרמה הארצית ובסוגי שירות חדשים"], ["research", "חוקר מאושר", "מוריד את דוח המדידה, בלי מזהים"], ["admin", "מנהל משתמשים", "פותח וסוגר הרשאות"]];
@@ -12,16 +13,20 @@ export function Users({ w }: { w: World }) {
   const [xs, setXs] = useState<Row[] | null>(null);
   const [ed, setEd] = useState<Row | null>(null);
   const [err, setErr] = useState("");
+  const [file, setFile] = useState(false);
+  const [opened, setOpened] = useState(0);
   const load = () => void listUsers().then(setXs).catch(() => setErr("אין גישה לרשימת המשתמשים"));
   useEffect(load, []);
   const what = (u: Row) => [net.auths.all.length > 1 && ([u.scope.auth ?? []].flat() as string[]).join(" ו-"), u.scope.comp && `מלווה ${w.comps.find((c) => c.id === u.scope.comp)?.name ?? ""}`, u.scope.prov, (u.scope.nbs as string[] | undefined)?.map((n) => w.nbs.find((x) => x.id === n)?.name).join(", "), ...EXTRA.filter((e) => u.scope[e[0]]).map((e) => e[1])].filter(Boolean).join(", ");
   return (
     <div className="page">
-      <div className="row sp wrap"><div><h1>{xs ? `${xs.filter((x) => x.active).length} משתמשים פעילים` : "משתמשים"}</h1><p className="mut">כל שינוי נרשם ביומן שאי אפשר למחוק. אי אפשר לשנות את עצמך.</p></div><Btn v="main" icon="UserPlus" onClick={() => setEd(NEW)}>משתמש חדש</Btn></div>
+      <div className="row sp wrap"><div><h1>{xs ? `${xs.filter((x) => x.active).length} משתמשים פעילים` : "משתמשים"}</h1><p className="mut">כל שינוי נרשם ביומן שאי אפשר למחוק. אי אפשר לשנות את עצמך.</p></div><div className="row wrap"><Btn v="main" icon="UserPlus" onClick={() => setEd(NEW)}>משתמש חדש</Btn><Btn icon="FileUp" onClick={() => setFile(true)}>לפתוח מקובץ</Btn></div></div>
+      {opened > 0 && <p role="status" className="card pad">{opened === 1 ? "נפתח משתמש אחד" : `נפתחו ${opened} משתמשים`}</p>}
       {err && <p role="alert">{err}</p>}
       <div className="card xs"><table className="tb"><thead><tr><th>שם</th><th>תפקיד</th><th className="hide-m">היקף</th><th>מצב</th></tr></thead><tbody>
         {(xs ?? []).map((u) => <tr key={u.id}><td>{u.id === net.me?.id ? <b>{u.name}</b> : <button type="button" className="lnk" onClick={() => setEd(u)}>{u.name}</button>}<div className="sm mut">{u.id}</div></td><td>{ROLE[u.role]}</td><td className="hide-m">{what(u)}</td><td>{u.active ? <Tag tone="green">פעיל</Tag> : <Tag>סגור</Tag>}</td></tr>)}
       </tbody></table></div>
+      {file && <UserFile w={w} xs={xs ?? []} close={() => setFile(false)} done={(n) => { setFile(false); setOpened(n); load(); }} />}
       {ed && <Edit w={w} x={ed} fresh={ed === NEW} close={() => setEd(null)} done={() => { setEd(null); load(); }} />}
     </div>
   );

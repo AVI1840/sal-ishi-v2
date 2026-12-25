@@ -23,6 +23,8 @@ async function scenario(browser, date, size) {
     p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
     await p.clock.setFixedTime(new Date(date + "T10:00:00"));
     await p.goto(page);
+    // תפקידים שאינם אחת משש הדלתות נמצאים תחת "עוד תפקידים"
+    if (!(await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).isVisible())) await p.locator(".others summary").click();
     await p.locator(".enter button").filter({ has: p.locator("b", { hasText: new RegExp(`^${role}$`) }) }).click();
     await p.waitForSelector(".ws nav button");
     return p;
@@ -141,7 +143,10 @@ async function scenario(browser, date, size) {
 
   // 6. בחדר 12, סומנו 13: לא נשלח
   await nav(studio, "מפגשים היום");
-  let box = studio.locator(".att").first();
+  // טופס הנוכחות נפתח בלחיצה
+  const report = studio.getByRole("button", { name: "לדווח מי הגיע" });
+  if (await report.count()) await report.click();
+  let box = studio.locator(".att:visible").first();
   if (!(await box.count())) {
     await studio.locator("details.fold").getByRole("button", { name: /^(לדווח|לבקש תיקון|לבקש לדווח)$/ }).first().click();
     box = dialog(studio).locator(".att");

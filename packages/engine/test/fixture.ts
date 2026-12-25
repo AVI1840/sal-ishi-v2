@@ -1,6 +1,6 @@
 // עולם קטן לבדיקות: שכונה אחת שעובדת ואחת בהקמה, שתי מלוות, שלושה מפעילים וכמה אנשים. הכול בדוי.
 import type { User } from "../src/access";
-import { step, type Book, type Entry, type Identity } from "../src/step";
+import { keep, step, type Book, type Entry, type Identity } from "../src/step";
 import type { Action, Enrollment, Person, Service, World } from "../src/types";
 import { wd } from "../src/util";
 import { empty } from "../src/world";
@@ -62,7 +62,7 @@ export function mk(): World {
 export function book(practice = false) {
   const entries: Entry[] = [];
   const names = new Map<string, Identity>();
-  const b: Book<void> = { practice, who: (x) => names.get(x), record: (e, ids) => { entries.push(e); for (const i of ids) names.set(i.ext, i); } };
+  const b: Book<void> = { practice, who: (x) => names.get(x), record: (e, ids) => { entries.push(e); keep(names, ids); } };
   return { b, entries };
 }
 /** מריץ פעולה ומחזיר את התשובה והרישום */

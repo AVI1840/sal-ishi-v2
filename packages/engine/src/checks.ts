@@ -1,11 +1,13 @@
 // כל פעולה נבדקת לפני שהיא נרשמת. קודם הצורה (סוג וטווח), ואחרי ההרשאה גם התוכן והמצב.
 // כל סוג פעולה חייב שורה כאן: סוג בלי בדיקה לא עובר typecheck.
-import { BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
+import { AGENT_IDS, BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
 import type { User } from "./access";
 import { countBlock, happened, sameCount, session, guestBlock } from "./attendance";
 import { handled } from "./billing";
+import { moveBlock } from "./move";
 import { payBlock, payments } from "./ops";
-import { monthEnd, monthStart } from "./util";
+import { reportedBy, sampled, VERIFY, vKey } from "./verify";
+import { dm, monthEnd, monthStart } from "./util";
 import { check, recorded, sessions } from "./core";
 import { CASE_IDS, CLOSES, NOPE, OVERS } from "./fit";
 import { DOC_IDS, gates, provOf, ready } from "./ops";
@@ -13,6 +15,10 @@ import { canLight, CONTRIB, contribLeft, discLevel, EXITS, fund, mealBlock } fro
 import { arr, BAD, bool, by, day, id, int, nullable, num, obj, oneOf, pair, str, type Sch } from "./shape";
 import type { Action, Person, World } from "./types";
 
+/** מספר טלפון בלי רווחים ומקפים. אם הוא תקין, נבדק בכלל */
+const PHONE: Sch = (v) => (typeof v === "string" && v.length <= 30 ? v.replace(/[\s-]/g, "") : BAD);
+const PHONE_OK = /^0\d{8,9}$/;
+const BAD_PHONE = "טלפון לא תקין. 9 או 10 ספרות, שמתחילות ב-0";
 const ROLE = oneOf(["citizen", "companion", "state", "provider", "ops"]);
 const NOPES = oneOf(Object.keys(NOPE));
 const OVER = oneOf(OVERS);
@@ -31,7 +37,8 @@ const FIX = by("k", {
 });
 const ROW = obj({ ext: id, first: str(60), last: str(60), g: oneOf(["m", "f"]), age: int(0, 130), level: oneOf([1, 2, 3]), lang: str(30), phone: str(30), alone: bool, mobility: oneOf(["walk", "walker", "home"]) });
 /** ערכי הכללים: אותם שדות כמו בברירת המחדל. ריק (null) מותר במה שעוד לא הוכרע */
-const like = (x: unknown): Sch => (x && typeof x === "object" ? obj({}, Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "halfTo" ? oneOf(["full", "light", null]) : like(v)]))) : typeof x === "boolean" ? bool : nullable(num(0, 1e6)));
+const fields = (x: object): Record<string, Sch> => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "halfTo" ? oneOf(["full", "light", null]) : like(v)]));
+const like = (x: unknown): Sch => (x && typeof x === "object" ? obj({}, fields(x)) : typeof x === "boolean" ? bool : nullable(num(0, 1e6)));
 
 
 const shape = (fields: Record<string, Sch>, optional: Record<string, Sch> = {}) => obj({ t: str(20), ...fields }, optional);
@@ -69,7 +76,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   appeal: shape({ pid: id, why: TEXT, role: ROLE }),
   meal: shape({ pid: id, why: TEXT }),
   contrib: shape({ pid: id, what: oneOf(Object.keys(CONTRIB)) }),
-  suggest: shape({ nb: id, name: str(80, 1), tpl: id, note: TEXT }),
+  suggest: shape({ nb: id, name: str(80, 1), tpl: id, note: TEXT }, { role: oneOf(["provider"]) }),
   welcome: shape({ pid: id, goals: GOALS, barriers: BARS, a: ANSWERS, channel: oneOf(["app", "phone"]) }, { avoid: bool, prefs: PREFS }),
   roll: shape({ svc: id, came: arr(id, 500) }, { day }),
   report: shape({ svc: id, day, n: int(0, 2000), came: arr(id, 500), guests: int(0, 500) }, { why: TEXT }),
@@ -78,9 +85,11 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   fixset: shape({ id, ok: bool, why: TEXT }),
   guest: shape({ svc: id, day, pid: id }),
   decide: shape({ key: str(200, 1), choice: str(80, 1) }),
-  rules: shape({ rules: like(DEFAULT_RULES), label: str(200) }),
+  rules: shape({ rules: obj({}, { ...fields(DEFAULT_RULES), off: arr(oneOf(AGENT_IDS), AGENT_IDS.length) }), label: str(200) }),
   view: shape({ pid: id }),
-  import: shape({ nb: id, file: str(200), rows: arr(ROW, 5000), bad: int(0, 100000) }, { upd: arr(obj({ ext: id, level: int(1, 9) }), 5000) }),
+  catalog: shape({ rows: arr(obj({ code: str(20, 1), name: str(60, 2), cat: oneOf(["belonging", "health_function", "resilience", "digital", "prevention_products", "qol"]), kind: oneOf(["group", "small", "single", "home", "remote", "product"]), price: num(1, 2000), cap: int(1, 500), body: bool, classes: bool }, { desc: str(200) }), 500) }),
+  edit: shape({ pid: id }, { phone: PHONE, address: str(120), contact: obj({ name: str(60), rel: str(30), phone: PHONE }), lang: str(30, 1) }),
+  import: shape({ nb: id, file: str(200), rows: arr(ROW, 5000), bad: int(0, 100000) }, { upd: arr(obj({ ext: id }, { level: int(1, 9), first: str(60, 1), last: str(60, 1), phone: PHONE, lang: str(30, 1), mobility: oneOf(["walk", "walker", "home"]), alone: bool }), 5000) }),
   reqset: shape({ id, ok: bool }),
   sugset: shape({ id, res: oneOf(["ok", "no", "committee"]), why: TEXT }),
   comm: shape({ nb: id, sum: num(1, 1e7), what: str(200, 1) }),
@@ -92,14 +101,17 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   back: shape({ comp: id }),
   prov: shape({ name: str(80, 1) }),
   provdoc: shape({ id, doc: oneOf(DOC_IDS), until: nullable(day) }),
-  svcadd: shape({ nb: id, tpl: id, provider: str(80, 1), days: arr(int(0, 6), 7), hour: str(5), place: str(120), walk: int(0, 120), cap: int(1, 500), start: day }, { price: num(0, 2000) }),
+  svcadd: shape({ nb: id, tpl: id, provider: str(80, 1), days: arr(int(0, 6), 7), hour: str(5), place: str(120), walk: int(0, 120), cap: int(1, 999), start: day }, { price: num(0, 2000) }),
   svcset: shape({ id }, { status: oneOf(["open", "paused", "closed"]), cap: int(1, 500) }),
+  svcmove: shape({ id, from: day, hour: str(5), place: str(120, 1), provider: str(80, 1) }, { price: num(0, 2000) }),
   hospital: shape({ pid: id, on: bool }),
-  nag: shape({ key: str(120, 1), who: str(80, 1), text: str(300, 1) }),
+  nag: shape({ key: str(120, 1), who: str(80, 1), text: str(300, 1) }, { did: oneOf(["check", "talk", "grow"]) }),
   pay: shape({ month: day, prov: str(80, 1), sum: num(0, 1e9) }),
   nbadd: shape({ name: str(60, 1), n: int(1, 100000), opens: day, lang: str(30, 1) }, { copy: id, auth: str(60) }),
   nbcheck: shape({ nb: id, k: id, on: bool }),
   nbopen: shape({ nb: id }),
+  verify: shape({ pid: id, eid: id, svc: id, day, came: bool }),
+  verifyset: shape({ pid: id, eid: id, svc: id, day, res: oneOf(["stands", "removed"]), why: str(200, 1) }),
   approve: shape({ month: day, prov: str(80, 1), sum: num(0, 1e9) }),
   transfer: shape({ month: day, prov: str(80, 1), ok: bool, ref: str(80) }),
 };
@@ -146,6 +158,20 @@ const meeting = (w: World, sid: string, d: number): string | null => {
 };
 
 const RULES: { [K in Action["t"]]?: Rule<K> } = {
+  verify: (w, a, u) => {
+    const p = w.people.find((x) => x.id === a.pid);
+    const e = p?.enr.find((x) => x.id === a.eid && x.svc === a.svc);
+    if (!p || !e?.att.some(([d, k]) => d === a.day && k === "came") || a.day < w.day - VERIFY.late) return GONE;
+    if (!sampled(w, a.svc, a.day, a.eid, p)) return "ההגעה הזאת לא נבחרה לאימות";
+    if (w.ops.ver?.[vKey(a.svc, a.day, a.eid)]) return "כבר נענה";
+    return reportedBy(w, a.svc, a.day, u.id) ? "מי שדיווח על המפגש לא מאמת אותו" : null;
+  },
+  verifyset: (w, a, u) => {
+    const x = w.ops.ver?.[vKey(a.svc, a.day, a.eid)];
+    if (!x || x.came || x.res) return "אין אי התאמה פתוחה על ההגעה הזאת";
+    if (x.by === u.id) return "מי שפתח את אי ההתאמה לא מכריע בה. צריך משתמש נוסף";
+    return a.why.trim() ? null : "צריך לכתוב מה נבדק";
+  },
   approve: (w, a, u) => {
     if (a.month !== monthStart(a.month)) return GONE;
     const r = payments(w, a.month).find((x) => x.prov === a.prov);
@@ -261,7 +287,7 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     const n = Math.min(contribLeft(w, p) ?? 0, w.rules.policy.contrib ?? 0);
     return n > 0 && fund(w, p.nb).free >= n ? null : "אין כרגע נקודות תרומה: הכלל לא פעיל, התקרה מלאה או תקציב הקהילה נגמר";
   },
-  suggest: (w, a) => (nbOf(w, a.nb) && (a.tpl === "new" || Object.hasOwn(T, a.tpl)) ? null : GONE),
+  suggest: (w, a) => (!(nbOf(w, a.nb) && (a.tpl === "new" || Object.hasOwn(T, a.tpl))) ? GONE : a.role === "provider" && w.ops.sug?.some((x) => x.nb === a.nb && x.tpl === a.tpl && x.by === a.name && (x.st === "open" || x.st === "committee")) ? "ההצעה כבר נשלחה" : null),
   decide: (w, a) => {
     const [kind, nb, tpl] = a.key.split("|");
     if (a.choice === "later") return null;
@@ -279,6 +305,12 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     if (!nbOf(w, a.nb)) return GONE;
     const have = new Set(w.people.map((p) => p.ext).filter(Boolean));
     if (new Set(a.rows.map((r) => r.ext)).size !== a.rows.length) return "אותו מזהה מופיע בקובץ יותר מפעם אחת";
+    for (const u of a.upd ?? []) {
+      if (u.phone === undefined) continue;
+      if (!PHONE_OK.test(u.phone)) return BAD_PHONE;
+      const p = w.people.find((x) => x.ext === u.ext);
+      if (p?.phoneSet !== undefined && p.phone !== u.phone) return "טלפון שעודכן ביד לא מוחלף מקובץ. לרענן ולקלוט שוב";
+    }
     return a.rows.some((r) => !have.has(r.ext)) || a.upd?.some((u) => have.has(u.ext)) ? null : "אין בקובץ אנשים חדשים או שינויים";
   },
   reqset: (w, a) => (w.ops.req?.some((r) => r.id === a.id && r.st === "open" && who(w, r.pid)) ? null : "הבקשה כבר טופלה"),
@@ -305,7 +337,7 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     return a.until <= w.day + DOC_AHEAD && a.until >= w.day - DOC_AHEAD ? null : "התאריך רחוק מדי. תוקף עד חמש שנים";
   },
   svcadd: (w, a) => {
-    const p = provOf(w, a.provider), n = nbOf(w, a.nb), k = Object.hasOwn(T, a.tpl) ? T[a.tpl] : undefined;
+    const p = provOf(w, a.provider), n = nbOf(w, a.nb), k = Object.hasOwn(T, a.tpl) ? T[a.tpl] : w.catalog?.find((t) => t.key === a.tpl);
     if (!p || !n || !k) return GONE;
     if (!n.setup && !ready(w, p)) return "למפעיל חסרים מסמכים בתוקף";
     if (!(HOUR.test(a.hour) || (k.kind === "product" && a.hour === ""))) return "השעה לא תקינה";
@@ -313,9 +345,26 @@ const RULES: { [K in Action["t"]]?: Rule<K> } = {
     if (new Set(a.days).size !== a.days.length) return "אותו יום נבחר פעמיים";
     return !n.setup && a.start < w.day ? "אי אפשר לפתוח קבוצה בתאריך שעבר" : null;
   },
+  svcmove: (w, a) => moveBlock(w, a),
+  catalog: (_, a) => {
+    if (!a.rows.length) return "אין שורות תקינות לקלוט";
+    return new Set(a.rows.map((r) => r.code)).size === a.rows.length ? null : "אותו קוד מופיע פעמיים";
+  },
+  edit: (w, a) => {
+    const p = who(w, a.pid);
+    if (!p) return GONE;
+    if (a.phone !== undefined && !PHONE_OK.test(a.phone)) return BAD_PHONE;
+    const c = a.contact;
+    if (c && !c.name.trim() && (c.rel.trim() || c.phone)) return "צריך שם לאיש הקשר";
+    if (c?.name.trim() && !PHONE_OK.test(c.phone)) return `${BAD_PHONE} (איש הקשר)`;
+    const same = (a.phone ?? p.phone) === p.phone && (a.address ?? p.address ?? "") === (p.address ?? "") && (a.lang ?? p.lang) === p.lang
+      && (!c || (c.name ? c.name === p.contact?.name && c.rel === p.contact.rel && c.phone === p.contact.phone : !p.contact));
+    return same ? "אין שינוי מול מה שכבר רשום" : null;
+  },
   svcset: (w, a) => {
     const s = svc(w, a.id);
     if (!s) return GONE;
+    if (s.next && a.status) return "כבר קבוע שינוי לקבוצה הזאת";
     if ((a.status === undefined) === (a.cap === undefined)) return "צריך לבחור שינוי אחד";
     if (a.cap !== undefined) return a.cap >= s.taken ? null : `יש ${s.taken} רשומים. אי אפשר לרדת מתחת לזה`;
     if (a.status === "open") {
@@ -356,6 +405,12 @@ export function said(a: Action): string {
     case "fixask": return "הבקשה נשלחה לרכזת";
     case "fixset": return a.ok ? "התיקון אושר" : "הבקשה נדחתה";
     case "guest": return "האורח שויך, וההגעה נרשמה";
+    case "edit": return "הפרטים עודכנו";
+    case "catalog": return `נקלטו ${a.rows.length} סוגי שירות`;
+    case "import": return `נקלטו ${a.rows.length} אנשים חדשים${a.upd?.length ? `, עודכנו ${a.upd.length}` : ""}${a.bad ? `. ${a.bad} שורות לתיקון` : ""}`;
+    case "svcmove": return `השינוי נקבע מ-${dm(a.from)}. לנרשמים נרשם עדכון בתיק`;
+    case "verify": return a.came ? "נרשם, תודה" : "נרשמה אי התאמה. הרכזת תבדוק";
+    case "verifyset": return a.res === "removed" ? "ההגעה הוסרה מהמפגש" : "ההגעה נשארת, והמפגש חוזר לתשלום";
     case "approve": return "אושר לתשלום";
     case "transfer": return a.ok ? "נרשם שהתשלום בוצע" : "נרשם שהתשלום חזר";
     default: return "נשמר";

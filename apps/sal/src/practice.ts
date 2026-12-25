@@ -1,17 +1,17 @@
 // נתוני תרגול בדפדפן. נטען רק בבנייה שלא מחוברת לשרת.
 // אותם כללים ואותן הרשאות כמו בשרת: כל פעולה עוברת ב-step, והמסך מקבל רק את מה שב-view.
 import { view, type User } from "@sal-ishi/engine/access";
-import { ENGINE, step, type Book, type Identity } from "@sal-ishi/engine/step";
+import { ENGINE, keep, step, type Book, type Identity } from "@sal-ishi/engine/step";
 import type { Action, World } from "@sal-ishi/engine/types";
 import { world } from "@sal-ishi/practice/today";
 import { USERS } from "@sal-ishi/practice/users";
 import { answer, net } from "./link";
 import "./practiceNames";
-import { attach, emit } from "./store";
+import { attach, emit, release } from "./store";
 
 const KEY = "sal-field-1";
 /** שורה קבועה בכל מסך, כדי שאיש לא יחשוב שאלה אנשים אמיתיים */
-export const NOTE = "נתוני תרגול, האנשים בדויים";
+export const NOTE = "נתוני תרגול. האנשים והמספרים בדויים";
 interface Saved { day: string; who: string; log: { u: string; a: Action; v: number }[] }
 /** היום לפי השעון של המכשיר, בצורה 2026-12-23 */
 const today = () => new Date().toLocaleDateString("sv");
@@ -49,7 +49,7 @@ const STAFF = Object.fromEntries(USERS.filter((u) => u.role !== "citizen").map((
 
 /** השמות מקליטת קבצים נשמרים בנפרד מהרישום, כמו בשרת */
 const names = new Map<string, Identity>();
-const book: Book = { who: (x) => names.get(x), record: (_, ids) => { for (const i of ids) if (!names.has(i.ext)) names.set(i.ext, i); }, samplesOnly: true };
+const book: Book = { who: (x) => names.get(x), record: (_, ids) => keep(names, ids), samplesOnly: true };
 /** זריקה: הביצוע נקטע, וצריך לבנות מחדש */
 const doIt = (w: World, u: User, a: Action) => step(w, u, a, book);
 
@@ -85,7 +85,7 @@ function render() {
 }
 
 export function start() {
-  attach((a) => {
+  attach((a, quiet) => {
     const me = user(saved.who);
     if (!full || !me) return;
     try {
@@ -95,7 +95,7 @@ export function start() {
         write();
       }
       // צפייה בתיק נרשמת לבד, ולכן אין מה להודיע
-      if (!r.ok || a.t !== "view") answer(r.ok, r.say);
+      if (!r.ok || (a.t !== "view" && !quiet)) answer(r.ok, r.say);
     } catch {
       build();
       answer(false, "הפעולה לא בוצעה. לנסות שוב");
@@ -112,6 +112,7 @@ export function start() {
   render();
 }
 export function enter(id: string) {
+  release();
   saved.who = id;
   whoHere(id);
   answer(true, "");
@@ -120,11 +121,13 @@ export function enter(id: string) {
   render();
 }
 export function leave() {
+  release();
   saved.who = "";
   whoHere("");
   render();
 }
 export function restart() {
+  release();
   saved.log = [];
   answer(true, "");
   write();
@@ -132,7 +135,18 @@ export function restart() {
   render();
 }
 
-const OPS = (u: User) => (u.hq ? "מטה" : u.id === "fin2" ? "חשבות" : u.fin ? "בקרה כספית" : u.prof ? "הגורם המקצועי" : "רכזת שכונה");
+const OPS = (u: User) => (u.hq ? "ניהול ארצי" : u.id === "fin2" ? "חשבות" : u.fin ? "בקרה כספית" : u.prof ? "הגורם המקצועי" : "רכזת שכונה");
 const ROLE = { citizen: "אזרח", companion: "מלווה", provider: "מפעיל שירות", state: "מדינה" } as const;
+/** שש דלתות הכניסה: מי, מה מקבלים שם, ולאן מגיעים */
+const DOORS: { id: string; title: string; sub: string; icon: string; view?: string }[] = [
+  { id: "haim", title: "אזרח", sub: "בוחרים מה לעשות השבוע, ורואים כמה נשאר", icon: "User" },
+  { id: "ronit", title: "מלווה", sub: "למי להתקשר היום, ומה להציע", icon: "HeartHandshake" },
+  { id: "studio", title: "מפעיל שירות", sub: "מי הגיע, וכמה מגיע לתשלום", icon: "ClipboardCheck" },
+  { id: "ops", title: "ניהול ספקים", sub: "איזה ספק צריך טיפול, ומה עושים", icon: "Handshake", view: "manage-sups" },
+  { id: "state", title: "מדינה", sub: "מה עובד, ואיפה להחליט עכשיו", icon: "Target" },
+  { id: "state", title: "מאחורי הקלעים", sub: "איך ההמלצה נבחרה, ומה אפשר לשנות", icon: "SlidersHorizontal", view: "state-back" },
+];
+/** שש הדלתות של מסך הכניסה */
+export const doors = () => DOORS.map((d) => ({ ...d, door: true }));
 /** מי שאפשר להיכנס בשמו, לפי סדר העבודה ביום */
-export const roles = () => ["ronit", "studio", "ops-pz", "fin", "fin2", "ops", "prof", "state", "haim"].map((id) => user(id)!).map((u) => ({ id: u.id, title: u.role === "ops" ? OPS(u) : ROLE[u.role], sub: u.name }));
+export const roles = () => ["ronit", "studio", "ops-pz", "fin", "fin2", "ops", "prof", "state", "haim"].map((id) => user(id)!).map((u) => ({ id: u.id, title: u.role === "ops" ? OPS(u) : ROLE[u.role], sub: u.name })).map((x) => (x.sub === x.title ? { ...x, sub: "" } : x));

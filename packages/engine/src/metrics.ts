@@ -1,6 +1,7 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
+import { allTpl } from "./catalog";
 import { ASK, BASE, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
-import { active, came, capOf, counts, live, runs, svcOf, tpl } from "./core";
+import { active, came, capOf, counts, live, runs, svcOf, tpl, course, util30, isOff } from "./core";
 import { cancelRate, waiting } from "./world";
 import { kept } from "./match";
 import { flag, REASON } from "./triage";
@@ -59,6 +60,32 @@ export const byNb = agg("byNb", (w: World): NbStat[] => {
     };
   });
 });
+export interface NbField {
+  id: string;
+  name: string;
+  /** null: מוסתר, כדי שאי אפשר יהיה לחשב תא קטן מהסכום */
+  moving: number | null;
+  need: number | null;
+  start: number | null;
+}
+/** כמה ימים בתוכנית לפני שאפשר לדעת אם מישהו צריך יד */
+const SETTLED = 35;
+/** לכל שכונה: בתנועה, צריכים יד ובהתחלה. יחד כל המשתתפים */
+export const field = agg("field", (w: World): NbField[] =>
+  live(w).map((nb) => {
+    const ps = w.people.filter((p) => p.nb === nb.id && p.joined <= w.day);
+    const old = ps.filter((p) => p.joined <= w.day - SETTLED);
+    const need = old.filter((p) => util30(w, p) < w.rules.redFlag).length;
+    return { id: nb.id, name: nb.name, moving: old.length - need, need, start: ps.length - old.length };
+  }));
+/** תא קטן מוצג כ"פחות מ-SMALL". תא נוסף מוסתר לגמרי, כי הסכום ומספר מי שצריכים יד כבר ידועים */
+export function hide(x: NbField): NbField {
+  const keys = ["moving", "need", "start"] as const;
+  const small = keys.filter((k) => x[k]! > 0 && x[k]! < SMALL);
+  if (!small.length) return x;
+  const also = small.length > 1 ? keys.filter((k) => !small.includes(k)) : [small[0] === "moving" ? "start" as const : "moving" as const];
+  return { ...x, ...Object.fromEntries(small.map((k) => [k, 1])), ...Object.fromEntries(also.map((k) => [k, null])) };
+}
 export const trend = agg("trend", (w: World) => Array.from({ length: 12 }, (_, i) => { const d = w.day - (11 - i) * 7; return { d, u: utilOf(w, () => true, d) }; }));
 
 export interface Supply {
@@ -77,7 +104,7 @@ export const supply = agg("supply", (w: World): Supply[] => {
     for (const cat of CAT_IDS) {
       const ss = w.services.filter((s) => s.nb === nb.id && tpl(s).cat === cat && BASE(tpl(s)) && runs(w, s));
       let wait = 0, asked = 0;
-      for (const t of TPL) if (t.cat === cat && BASE(t)) { wait += waiting(w, nb.id, t.key); asked += w.asked[`${nb.id}|${t.key}`] ?? 0; }
+      for (const t of allTpl(w)) if (t.cat === cat && BASE(t)) { wait += waiting(w, nb.id, t.key); asked += w.asked[`${nb.id}|${t.key}`] ?? 0; }
       const n = new Set(ss.map((s) => s.tpl)).size;
       const need = FLOOR;
       out.push({ nb: nb.id, cat, n, seats: ss.reduce((a, s) => a + capOf(s), 0), taken: ss.reduce((a, s) => a + s.taken, 0), wait, asked, ok: n >= need });
@@ -95,7 +122,11 @@ export interface Need {
   cost: string;
   owner: string;
   size: number;
+  /** לפני ואחרי צפוי. רק כשאפשר לחשב אותו מהמספרים עצמם */
+  shift?: { label: string; from: number; to: number; max: number };
 }
+/** כמה בקשות בלי מענה מספיקות להחלטה בכל מקרה */
+export const BIG_ASK = 20;
 /** מה דורש החלטה. כל כרטיס נגזר מהנתונים של אותו יום, ונעלם כשהבעיה נפתרת או כשהוחלט. */
 export const needs = agg("needs", (w: World): Need[] => {
   const out: Need[] = [];
@@ -103,18 +134,23 @@ export const needs = agg("needs", (w: World): Need[] => {
   const nm = (id: string) => w.nbs.find((n) => n.id === id)!.name;
   const sup = supply(w);
   for (const nb of live(w))
-    for (const t of TPL) {
+    for (const t of allTpl(w)) {
       if (t.kind === "product" || !BASE(t)) continue;
       const wt = waiting(w, nb.id, t.key);
       const ask = w.asked[`${nb.id}|${t.key}`] ?? 0;
       const c = sup.find((x) => x.nb === nb.id && x.cat === t.cat)!;
       const have = w.services.filter((s) => s.nb === nb.id && s.tpl === t.key && s.status !== "closed");
-      if (done(`open|${nb.id}|${t.key}`)) continue;
-      if (wt + ask < 7 || (!wt && c.ok)) continue;
+      if (isOff(w, "map") || done(`open|${nb.id}|${t.key}`)) continue;
+      // ביקוש גדול מגיע להחלטה גם כשהתחום כבר עומד במינימום
+      if (wt + ask < 7 || (!wt && c.ok && ask < BIG_ASK)) continue;
       const month = Math.round(4.33 * t.price * Math.min(t.cap, wt + ask));
+      // קבוצה אחת נוספת: מי שלא ייכנס אליה נשאר בלי מענה. כשאחד המספרים קטן לא מציגים, כדי שלא יתגלה
+      const small = (n: number) => n > 0 && n < SMALL;
+      const shift = small(wt) || small(ask) ? undefined : { label: "בלי מענה", from: wt + ask, to: Math.max(0, wt + ask - t.cap), max: wt + ask };
       out.push({
+        ...(shift ? { shift } : {}),
         key: `open|${nb.id}|${t.key}`, title: wt ? `${nm(nb.id)}: ממתינים ל${t.short}` : `${nm(nb.id)}: אין ${t.short}`, size: wt * 1.6 + ask + (c.ok ? 0 : 12),
-        why: wt ? `${num(wt)} אנשים מחכים, והקבוצה הקיימת מלאה.` : `${num(ask)} ביקשו ואין בשכונה. ${CATS[t.cat].name}: ${c.n} מתוך ${FLOOR} שירותים נדרשים.`,
+        why: wt ? `${num(wt)} אנשים מחכים, והקבוצה הקיימת מלאה.` : `${num(ask)} ביקשו ואין בשכונה.${c.ok ? "" : ` ${CATS[t.cat].name}: ${c.n} מתוך ${FLOOR} שירותים נדרשים.`}`,
         facts: [["ממתינים", cell(wt)], ["ביקשו ואין", cell(ask)], ["תפוסה", have.length ? `${have.reduce((a, s) => a + s.taken, 0)}/${have.reduce((a, s) => a + capOf(s), 0)}` : "אין שירות"], ["התמדה", pctN(kept(w, t.key))]],
         yes: "לאשר קבוצה נוספת", then: `הרשות פותחת קבוצה עד ${dm(w.day + 14)}. הממתינים מקבלים הצעה, ובודקים שוב ב-${dm(w.day + 28)}.`, cost: `עד ${num(month)} ₪ בחודש, מתוך הארנקים הקיימים`, owner: "הרשות המקומית",
       });
@@ -125,10 +161,12 @@ export const needs = agg("needs", (w: World): Need[] => {
     const key = `load|${nb.id}|`;
     if (load <= w.rules.caseload || done(key)) continue;
     const s = byNb(w).find((x) => x.id === nb.id)!;
+    const next = Math.round((load * cs) / (cs + 1));
     out.push({
+      shift: { label: "אנשים למלווה", from: load, to: next, max: Math.max(load, w.rules.caseload) },
       key, title: `${nb.name}: עומס על המלוות`, size: 34, why: `${load} אנשים למלווה, מעל התקן של ${w.rules.caseload}. ${cell(s.late)} פניות עברו את מועד הטיפול.`,
       facts: [["אנשים למלווה", String(load)], ["פניות באיחור", cell(s.late)], ["מימוש", pct(s.util)], ["דגל אדום", cell(s.low)]],
-      yes: "לאשר מלווה נוספת", then: `מתחילה ב-${dm(w.day + 14)}. העומס יורד ל-${Math.round((load * cs) / (cs + 1))}, ובודקים שוב ב-${dm(w.day + 42)}.`, cost: `${num(COST.companion * w.rules.caseload)} ₪ בחודש, מרכיב הליווי`, owner: "הרשות המקומית",
+      yes: "לאשר מלווה נוספת", then: `מתחילה ב-${dm(w.day + 14)}. העומס יורד ל-${next}, ובודקים שוב ב-${dm(w.day + 42)}.`, cost: `${num(COST.companion * w.rules.caseload)} ₪ בחודש, מרכיב הליווי`, owner: "הרשות המקומית",
     });
   }
   for (const nb of live(w)) {
@@ -156,7 +194,10 @@ export const needs = agg("needs", (w: World): Need[] => {
 const pctN = (k: { n: number; kept: number }) => (k.n >= 10 ? pct(k.kept / k.n) : "מעט נתונים");
 export function keptNb(w: World, key: string, nb: string) {
   let n = 0, k = 0;
-  for (const p of w.people) if (p.nb === nb) for (const e of p.enr) if (tpl(svcOf(w, e.svc)).key === key && e.start <= w.day - 56 && e.att.length && e.status !== "wait") { n++; if (e.att.some((a) => a[1] === "came" && a[0] >= e.start + 49 && a[0] <= e.start + 77)) k++; }
+  for (const p of w.people) if (p.nb === nb) for (const e of p.enr) {
+    const c = course(p, e);
+    if (!e.moved && tpl(svcOf(w, e.svc)).key === key && c.start <= w.day - 56 && c.att.length && e.status !== "wait") { n++; if (c.att.some((a) => a[1] === "came" && a[0] >= c.start + 49 && a[0] <= c.start + 77)) k++; }
+  }
   return { n, kept: k };
 }
 
@@ -172,7 +213,7 @@ export const outcome = agg("outcome", (w: World, d: Decision): { now: string; be
 }, (d) => d.id);
 
 export const works = agg("works", (w: World, b: BarrierId | null) => {
-  return TPL.filter((t) => t.kind !== "product" && BASE(t)).map((t) => {
+  return allTpl(w).filter((t) => t.kind !== "product" && BASE(t)).map((t) => {
     const k = kept(w, t.key, b);
     let c = 0, m = 0;
     for (const p of w.people) if (!b || p.barriers.some((x) => x.id === b)) for (const e of p.enr) if (tpl(svcOf(w, e.svc)).key === t.key) for (const a of e.att) { if (a[1] === "came") c++; else if (a[1] === "missed") m++; }

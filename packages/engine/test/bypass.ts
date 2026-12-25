@@ -1,4 +1,6 @@
 // שמונה ניסיונות לעקוף את הכללים. אותו קובץ רץ על המנוע, על גרסת הדפדפן ועל השרת.
+import fs from "node:fs";
+import path from "node:path";
 import { happened, rosterOn, session } from "../src/attendance";
 import { compNow } from "../src/core";
 import { payments, type PayRow } from "../src/ops";
@@ -25,6 +27,11 @@ export interface Attempt { n: number; title: string; say: string; added: number 
 export const seed = (): World => legacy(world(NOW));
 
 const account = (w: World, month: number, prov: string): PayRow => payments(w, month).find((r) => r.prov === prov)!;
+
+/** בבניית דף ההוכחות נשמר מה שקרה בפועל בכל ניסיון */
+export function keep(mode: string, xs: Attempt[]): void {
+  if (process.env.PROOF_DIR) fs.writeFileSync(path.join(process.env.PROOF_DIR, `bypass-${mode}.json`), JSON.stringify(xs));
+}
 
 export async function attempts(m: Mode): Promise<Attempt[]> {
   const out: Attempt[] = [];

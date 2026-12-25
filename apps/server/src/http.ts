@@ -4,10 +4,13 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import type { User } from "@sal-ishi/engine/access";
+import { languages } from "@sal-ishi/engine/languages";
 import type { Action } from "@sal-ishi/engine/types";
 import { begin, check, external, finish, sign, type Flow, type Oidc } from "./auth";
+import { LinkError, Links } from "./links";
+import type { Sender } from "./messages";
 import type { Nation } from "./nation";
-import { Denied, Refused, type Service, staffNames } from "./service";
+import { Denied, Refused, Service, staffNames } from "./service";
 
 export interface Options {
   key: string;
@@ -18,6 +21,10 @@ export interface Options {
   /** תיקיית המסכים הבנויים */
   web?: string;
   secure?: boolean;
+  /** ספק ההודעות, לקוד הכניסה של אזרח. בלעדיו אין קישורים אישיים */
+  sms?: Sender;
+  /** שפות שדובר שפת אם אישר, מעבר לעברית */
+  languages?: string[];
 }
 const MAX = 2_000_000;
 const TYPE: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json" };
@@ -47,6 +54,9 @@ export function server(s: Service | Nation, o: Options) {
     q.on("end", () => { try { ok(JSON.parse(Buffer.concat(xs).toString() || "{}")); } catch { no(new SyntaxError("json")); } });
     q.on("error", no);
   });
+  // קישורים אישיים שייכים לתהליך שמחזיק את האנשים, לא לתצוגה הארצית
+  const links = s instanceof Service ? new Links(s, o.key, o.sms) : null;
+  const cookie = (id: string) => `sal=${sign(o.key, id)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${o.secure ? "; Secure" : ""}`;
   const srv = http.createServer((q, r) => {
     const send = (code: number, x: unknown, h: Record<string, string> = {}) => {
       const body = Buffer.from(JSON.stringify(x));
@@ -63,7 +73,7 @@ export function server(s: Service | Nation, o: Options) {
       if (u.pathname === "/api/login" && q.method === "POST" && o.devLogin) {
         const { user } = (await body(q)) as { user?: string };
         const x = user ? await s.user(user) : null;
-        return x ? send(200, x, { "set-cookie": `sal=${sign(o.key, x.id)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${o.secure ? "; Secure" : ""}` }) : send(401, { error: "user" });
+        return x ? send(200, x, { "set-cookie": cookie(x.id) }) : send(401, { error: "user" });
       }
       if (u.pathname === "/api/login-ways") return send(200, { dev: o.devLogin, sso: !!(o.flow && o.oidc) });
       if (u.pathname === "/api/sso" && o.flow && o.oidc) {
@@ -80,11 +90,27 @@ export function server(s: Service | Nation, o: Options) {
       }
       if (u.pathname === "/api/logout" && q.method === "POST") return send(200, {}, { "set-cookie": "sal=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" });
       if (u.pathname === "/api/dev-users" && o.devLogin) return send(200, (await s.db.query("select id, name, role from public.users where active order by role, id")).rows);
+      if (links && q.method === "POST" && (u.pathname === "/api/link/code" || u.pathname === "/api/link/enter")) {
+        const x = (await body(q)) as { token?: string; code?: string };
+        if (u.pathname === "/api/link/code") return send(200, await links.send(x.token));
+        const who_ = await s.user(await links.enter(x.token, x.code));
+        return who_ ? send(200, who_, { "set-cookie": cookie(who_.id) }) : send(401, { error: "user" });
+      }
       const me = await who(q);
       if (!me) return send(401, { error: "login" });
       if (!calm(me.id)) return send(429, { error: "slow" });
       if (u.pathname === "/api/me") return send(200, me);
       if (u.pathname === "/api/auths") return send(200, { all: [], cur: "" });
+      if (u.pathname === "/api/users/batch" && q.method === "POST" && s instanceof Service) {
+        const { rows } = (await body(q)) as { rows?: Parameters<Service["setUsers"]>[1] };
+        // אזרחים לא נפתחים מקובץ. הם מקבלים קישור אישי
+        if (rows?.some((x) => x?.role === "citizen")) return send(400, { error: "citizen" });
+        return send(200, { saved: await s.setUsers(me, rows ?? []) });
+      }
+      if (u.pathname === "/api/invite" && q.method === "POST" && links) {
+        const x = (await body(q)) as { pid?: string; off?: boolean };
+        return send(200, await links.invite(me, String(x.pid ?? ""), !!x.off));
+      }
       if (u.pathname === "/api/users") {
         if (q.method === "POST") { await s.setUser(me, (await body(q)) as Parameters<Service["setUser"]>[1]); return send(200, {}); }
         return send(200, await s.users(me));
@@ -92,7 +118,7 @@ export function server(s: Service | Nation, o: Options) {
       if (u.pathname === "/api/world") {
         await s.sync();
         await s.seen(me, "world");
-        return send(200, { seq: s.seq, demo: s.opt.demo, world: { ...s.view(me), staff: me.role === "ops" ? await staffNames(s.db) : undefined } });
+        return send(200, { seq: s.seq, demo: s.opt.demo, langs: languages(s.opt.demo, o.languages), world: { ...s.view(me), staff: me.role === "ops" ? await staffNames(s.db) : undefined } });
       }
       if (u.pathname === "/api/actions" && q.method === "POST") {
         const { id, a } = (await body(q)) as { id?: string; a?: Action };
@@ -119,6 +145,7 @@ export function server(s: Service | Nation, o: Options) {
     })().catch((e: unknown) => {
       if (r.headersSent) return void r.end();
       if (e instanceof Refused) return send({ shape: 400, denied: 403, rule: 422 }[e.why], { error: e.why, say: e.say });
+      if (e instanceof LinkError) return send(e.code, { error: "link", say: e.say });
       if (e instanceof Denied) return send(403, { error: "denied" });
       if (e instanceof SyntaxError) return send(400, { error: "json" });
       if (e instanceof RangeError) return send(413, { error: "large" });

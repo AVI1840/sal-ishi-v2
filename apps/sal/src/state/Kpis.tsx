@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CATS, FLOOR, SMALL, T } from "@sal-ishi/engine/data";
+import { allTpl } from "@sal-ishi/engine/catalog";
+import { CATS, FLOOR, SMALL } from "@sal-ishi/engine/data";
 import { CARE, ROUTE, STAGE } from "@sal-ishi/engine/care";
 import { breadthOf, kpis, levels, routes, stages } from "@sal-ishi/engine/kpi";
 import type { Policy, World } from "@sal-ishi/engine/types";
@@ -12,6 +13,7 @@ export function Kpis() {
   const ks = useCalc((x) => kpis(x));
   const ls = useCalc((x) => levels(x));
   const bs = useCalc((x) => breadthOf(x));
+  const names = useCalc((x) => new Map(allTpl(x).map((t) => [t.key, t.name])));
   const bad = ks.filter((k) => k.ok === false);
   const thin = bs.flatMap((b) => b.types.filter((t) => t.n < FLOOR).map((t) => ({ ...t, auth: b.auth })));
   return (
@@ -31,7 +33,7 @@ export function Kpis() {
         <section className="card pad col">
           <h2>{thin.length ? `${thin.length} סוגי שירות עם פחות משלושה מפעילים` : "שלושה מפעילים לכל סוג שירות"}</h2>
           {bs.map((b) => <p key={b.auth} className="mut">{b.auth}: {b.cats.map((c) => `${CATS[c.c].short} ${c.n}`).join(", ")} סוגי שירות.</p>)}
-          <ul className="facts">{thin.map((t) => <li key={t.auth + t.key}><Icon n="Store" s={18} /><span>{T[t.key]!.name}: {t.n === 1 ? "מפעיל אחד" : `${t.n} מפעילים`}</span></li>)}</ul>
+          <ul className="facts">{thin.map((t) => <li key={t.auth + t.key}><Icon n="Store" s={18} /><span>{names.get(t.key)}: {t.n === 1 ? "מפעיל אחד" : `${t.n} מפעילים`}</span></li>)}</ul>
         </section>
       </div>
       <Escort />
@@ -76,7 +78,7 @@ const F: [Exclude<keyof Policy, "halfTo">, string, "pct" | "whole" | "n", string
 /** ערכים שהכלל לא עובד בלעדיהם. אפשר לשנות, לא למחוק */
 const NEED: string[] = ["lightAfter", "lightEvery", "stageReg", "stageWeeks"];
 /** מה שעוד לא הוכרע. ערך ריק משאיר את הכלל כבוי */
-export function PolicyView({ w }: { w: World }) {
+export function PolicyView({ w, can = true }: { w: World; can?: boolean }) {
   const [x, setX] = useState<Partial<Record<(typeof F)[number][0], string>>>({});
   const cur = (k: (typeof F)[number][0], u: string) => { const v = w.rules.policy[k]; return v === null ? "" : String(u === "pct" ? Math.round(v * 100) : v); };
   const parse = (s: string, u: string) => { const v = Number(s); return s.trim() === "" || !Number.isFinite(v) || v < 0 ? null : u === "pct" ? v / 100 : v; };
@@ -87,8 +89,9 @@ export function PolicyView({ w }: { w: World }) {
   return (
     <section className="card pad col">
       <div><h2>ערכים שהמדינה קובעת לפני הפעלה</h2><p className="mut">ערך ריק: הכלל כבוי, או שהבקשה עולה לרמה הארצית. ערך שמופיע כאן אפשר לשנות.</p></div>
-      <ul>{F.map(([k, name, u, note]) => <li key={k} className="row sp" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}><label htmlFor={`pl-${k}`} className="grow"><b>{name}</b>{note && <span className="sm mut" style={{ display: "block" }}>{note}</span>}</label><span className="row" style={{ gap: 6 }}><input id={`pl-${k}`} className="inp" type="number" step="any" min={0} style={{ width: 92 }} placeholder="לא נקבע" value={x[k] ?? cur(k, u)} onChange={(e) => setX({ ...x, [k]: e.target.value })} /><span className="mut" style={{ width: 14 }}>{u === "n" ? "" : "%"}</span></span></li>)}<li className="row sp" style={{ padding: "8px 0" }}><label htmlFor="pl-half" className="grow"><b>ברירת המחדל אחרי חצי שנה</b><span className="sm mut" style={{ display: "block" }}>למי שלא בניסוי. עד שייקבע, בוחרים יחד</span></label><select id="pl-half" className="inp" style={{ width: 160 }} value={half} onChange={(e) => setHalf(e.target.value)}>{Object.entries(HALF).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></li></ul>
-      <div className="row wrap"><Btn v="main" disabled={!ch.length && !hc} onClick={() => { act({ t: "rules", rules: { policy: { ...w.rules.policy, halfTo: (half || null) as World["rules"]["policy"]["halfTo"], ...Object.fromEntries(ch.map(([k, , u]) => [k, parse(x[k]!, u)])) } }, label: `נקבעו ערכים, גרסה ${w.rules.version + 1}: ${[...ch.map(([k, n]) => `${n} ${x[k] || "בוטל"}`), ...(hc ? [`אחרי חצי שנה: ${HALF[half]}`] : [])].join(", ")}` }); setX({}); }}>לשמור כגרסה {w.rules.version + 1}</Btn>{(ch.length > 0 || hc) && <Btn onClick={() => { setX({}); setHalf(w.rules.policy.halfTo ?? ""); }}>לבטל</Btn>}</div>
+      <ul>{F.map(([k, name, u, note]) => <li key={k} className="row sp" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}><label htmlFor={`pl-${k}`} className="grow"><b>{name}</b>{note && <span className="sm mut" style={{ display: "block" }}>{note}</span>}</label><span className="row" style={{ gap: 6 }}><input id={`pl-${k}`} disabled={!can} className="inp" type="number" step="any" min={0} style={{ width: 92 }} placeholder="לא נקבע" value={x[k] ?? cur(k, u)} onChange={(e) => setX({ ...x, [k]: e.target.value })} /><span className="mut" style={{ width: 14 }}>{u === "n" ? "" : "%"}</span></span></li>)}<li className="row sp" style={{ padding: "8px 0" }}><label htmlFor="pl-half" className="grow"><b>ברירת המחדל אחרי חצי שנה</b><span className="sm mut" style={{ display: "block" }}>למי שלא בניסוי. עד שייקבע, בוחרים יחד</span></label><select id="pl-half" disabled={!can} className="inp" style={{ width: 160 }} value={half} onChange={(e) => setHalf(e.target.value)}>{Object.entries(HALF).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></li></ul>
+      {can && (ch.length > 0 || hc) && <div className="ask" role="status" style={{ background: "var(--tint)" }}><h3>מה ישתנה אם שומרים</h3><ul>{ch.map(([k, n, u]) => <li key={k}>{n}: {cur(k, u) || "לא נקבע"} ← {x[k] || "לא נקבע"}</li>)}{hc && <li>אחרי חצי שנה: {HALF[w.rules.policy.halfTo ?? ""]} ← {HALF[half]}</li>}</ul></div>}
+      {can && <div className="row wrap"><Btn v="main" disabled={!ch.length && !hc} onClick={() => { act({ t: "rules", rules: { policy: { ...w.rules.policy, halfTo: (half || null) as World["rules"]["policy"]["halfTo"], ...Object.fromEntries(ch.map(([k, , u]) => [k, parse(x[k]!, u)])) } }, label: `נקבעו ערכים, גרסה ${w.rules.version + 1}: ${[...ch.map(([k, n]) => `${n} ${x[k] || "בוטל"}`), ...(hc ? [`אחרי חצי שנה: ${HALF[half]}`] : [])].join(", ")}` }); setX({}); }}>לשמור כגרסה {w.rules.version + 1}</Btn>{(ch.length > 0 || hc) && <Btn onClick={() => { setX({}); setHalf(w.rules.policy.halfTo ?? ""); }}>לבטל</Btn>}</div>}
     </section>
   );
 }

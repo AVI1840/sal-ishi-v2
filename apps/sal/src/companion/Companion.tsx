@@ -4,7 +4,8 @@ import { BARRIERS, CATS, CAT_IDS, GOALS } from "@sal-ishi/engine/data";
 import { ranked } from "@sal-ishi/engine/match";
 import { when } from "@sal-ishi/engine/world";
 import { myComp } from "../me";
-import { flag, queue, REASON, type Item } from "@sal-ishi/engine/triage";
+import { flag, REASON, today, type Item } from "@sal-ishi/engine/triage";
+import { fileStats, focus, type Focus, type FocusRow } from "@sal-ishi/engine/insight";
 import type { Person, World } from "@sal-ishi/engine/types";
 import { ago, dm, DOWS, pct, rel } from "@sal-ishi/engine/util";
 import { act, useCalc, useWorld } from "../store";
@@ -12,61 +13,100 @@ import { go } from "../nav";
 import { Avatar, Btn, CatTag, Empty, Icon, Sheet, Tag } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 import { Case } from "./Case";
+import { Verify } from "./Verify";
 import { Suggest } from "./Track";
 
-const DAILY = 8;
 export function Companion({ view }: { view: string }) {
   const w = useWorld();
   const [v, id] = view.split("_") as [string, string | undefined];
-  const q = useCalc((x) => queue(x, myComp()));
-  const me = w.comps.find((c) => c.id === myComp()) ?? { id: "", name: "מלווה", nb: "" };
+  const d = useCalc((x) => today(x, myComp()));
+    const me = w.comps.find((c) => c.id === myComp()) ?? { id: "", name: "מלווה", nb: "" };
   const mine = w.people.filter((p) => compNow(w, p) === myComp());
   return (
     <Shell
       base="companion" cur={v || "today"} who={{ name: me.name, role: `מלווה, ${w.nbs.find((n) => n.id === me.nb)?.name ?? ""}`, first: me.name, last: "" }}
-      items={[["today", "היום", "ListChecks", Math.min(DAILY, q.length) || undefined], ["people", "האנשים שלי", "Users"], ["services", "שירותים בשכונה", "Store"]]}
+      items={[["today", "היום", "ListChecks", d.first.length || undefined], ["people", "האנשים שלי", "Users"], ["services", "שירותים בשכונה", "Store"]]}
       foot={`${mine.length} אנשים בליווי. התקן: עד ${w.rules.caseload}.`}
     >
-      {v === "people" ? <People w={w} id={id} /> : v === "services" ? <Services w={w} /> : <Today w={w} q={q} id={id} />}
+      {v === "people" ? <People w={w} id={id} /> : v === "services" ? <Services w={w} /> : <Today w={w} d={d} id={id} />}
     </Shell>
   );
 }
 
-function Today({ w, q, id }: { w: World; q: Item[]; id?: string }) {
-  const first = q.slice(0, DAILY);
-  const rest = q.slice(DAILY);
+const FOCUS: [keyof Focus, string, string, string][] = [
+  ["today", "היום", "Clock", "אין שיחות שמחכות להיום."],
+  ["slip", "לפני שנושרים", "TrendingDown", "אף אחד לא מגיע פחות מהרגיל."],
+  ["ready", "מוכנים לצעד הבא", "ArrowUpRight", "אין כרגע מי שמוכן לצעד הבא."],
+  ["wins", "הצלחות", "Sparkles", "עוד אין שיפור במדידה חוזרת."],
+];
+
+function Today({ w, d, id }: { w: World; d: { first: Item[]; rest: Item[] }; id?: string }) {
+  const comp = myComp();
+  const { first, rest } = d;
+  const q = [...first, ...rest];
   const [all, setAll] = useState(false);
-  const done = w.people.filter((p) => compNow(w, p) === myComp() && p.handled === w.day);
-  const tried = w.people.filter((p) => compNow(w, p) === myComp() && p.snooze !== undefined && p.snooze > w.day && p.handled !== w.day);
+  const [k, setK] = useState<keyof Focus>("today");
+  const f = useCalc((x) => focus(x, comp));
+  const st = useCalc((x) => fileStats(x, comp));
+  const done = w.people.filter((p) => compNow(w, p) === comp && p.handled === w.day);
+  const tried = w.people.filter((p) => compNow(w, p) === comp && p.snooze !== undefined && p.snooze > w.day && p.handled !== w.day);
   const wide = typeof innerWidth === "number" && innerWidth > 1000;
-  const sel = w.people.some((p) => p.id === id) ? id : wide ? first[0]?.p.id : undefined;
+  const rows = f[k];
+  const sel = w.people.some((p) => p.id === id) ? id : wide ? rows[0]?.p.id : undefined;
   const over = (xs: Item[]) => { const n = xs.filter((i) => i.due < w.day).length; return n ? `, ${n === xs.length ? "כולן" : n === 1 ? "אחת מהן" : `${n} מהן`} באיחור` : ""; };
+  const late = first.filter((i) => i.due < w.day).length;
   const next = q.find((i) => i.p.id !== sel);
+  const name = w.comps.find((c) => c.id === comp)?.name ?? "";
   return (
-    <div className={`split${id && sel ? " has" : ""}`}>
-      <section className="q" aria-label="הפניות של היום" tabIndex={0}>
-        <div className="hd">
-          <h1>{q.length ? `${first.length} שיחות להיום` : "אין פניות פתוחות"}</h1>
-          <p className="mut sm">{q.length ? `לפי דחיפות${over(first)}. ${rest.length ? `עוד ${rest.length} בתור אחריהן${over(rest)}.` : "אחריהן סיימת."}` : "כל מי שבאחריותך פעיל, בלי סימן לבעיה."}</p>
-        </div>
-        <ul>{first.map((i) => <Row key={i.p.id} i={i} w={w} on={sel === i.p.id} />)}</ul>
-        {rest.length > 0 && (
-          <>
-            <button type="button" className="qi" style={{ display: "flex", justifyContent: "space-between" }} aria-expanded={all} onClick={() => setAll(!all)}><b>הבאות בתור ({rest.length})</b><Icon n={all ? "ChevronUp" : "ChevronDown"} /></button>
-            {all && <ul>{rest.map((i) => <Row key={i.p.id} i={i} w={w} on={sel === i.p.id} />)}</ul>}
-          </>
-        )}
-        {(done.length > 0 || tried.length > 0) && (
-          <>
-            <h2 className="sec">טופלו היום ({done.length + tried.length})</h2>
-            <ul>{[...done, ...tried].map((p) => <li key={p.id}><button type="button" className="qi" aria-current={sel === p.id} onClick={() => go(`companion-today_${p.id}`)}><Avatar p={p} s={36} /><span className="ti">{full(p)}</span><Icon n={p.handled === w.day ? "Check" : "PhoneMissed"} s={18} /><span className="wh">{p.handled === w.day ? "שיחה נרשמה" : `לא ענה, ניסיון ${p.tries}`}</span></button></li>)}</ul>
-          </>
-        )}
-      </section>
-      <section className="case" aria-label="התיק" tabIndex={0}>
-        {sel ? <Case key={sel} w={w} pid={sel} next={next} back={() => go("companion-today")} /> : <Empty icon="CircleCheck" title="היום פנוי">אפשר לעבור על מי שלא שוחחת איתם מזמן, במסך האנשים שלי.</Empty>}
-      </section>
+    <div className={`com${id && sel ? " has" : ""}`}>
+      <header className="com-hd">
+        <h1>{first.length ? `בוקר טוב ${name}. ${first.length === 1 ? "שיחה אחת" : `${first.length} שיחות`} להיום${late ? `, ${late} באיחור` : ""}` : done.length ? "סיימת את השיחות להיום" : `בוקר טוב ${name}. אין פניות פתוחות`}</h1>
+        <p className="mut sm">{q.length ? `לפי דחיפות${over(first)}. ${rest.length ? `עוד ${rest.length} בתור אחריהן${over(rest)}.` : "אחריהן סיימת."}` : "כל מי שבאחריותך פעיל, בלי סימן לבעיה."}</p>
+        <ul className="tiles">
+          <li><b className="num">{st.n}</b><span>אנשים באחריותך</span><small>{st.active} פעילים החודש</small></li>
+          <li><b className="num">{pct(st.util)}</b><span>ניצול הסל בתיק שלך</span><div className="ub" role="img" aria-label={`${pct(st.util)}, היעד ${pct(st.target)}`}><div className="bar"><i style={{ width: pct(Math.min(1, st.util)) }} /><u style={{ insetInlineStart: pct(st.target) }} /></div></div><small>היעד {pct(st.target)}</small></li>
+          <li><b className="num">{st.better} מתוך {st.two}</b><span>השתפרו מאז הכניסה</span><small>מבין מי שנמדדו פעמיים</small></li>
+          <li><b className="num">{st.ready}</b><span>מוכנים לצעד הבא</span><small>אפשר לפנות זמן ליווי</small></li>
+        </ul>
+        <div className="chips focus" role="group" aria-label="מיקוד">{FOCUS.map(([key, t, icon]) => <button type="button" className="chip" key={key} aria-pressed={k === key} onClick={() => { setK(key); go("companion-today"); }}><Icon n={icon} s={18} />{t} <b className="num">{f[key].length}</b></button>)}</div>
+      </header>
+      <div className={`split flow${id && sel ? " has" : ""}`}>
+        <section className="q" aria-label={k === "today" ? "הפניות של היום" : FOCUS.find((x) => x[0] === k)![1]} tabIndex={0}>
+          {k === "today" ? <>
+            <ul>{first.map((i) => <Row key={i.p.id} i={i} w={w} on={sel === i.p.id} />)}</ul>
+            <Verify w={w} />
+            {rest.length > 0 && (
+              <>
+                <button type="button" className="qi" style={{ display: "flex", justifyContent: "space-between" }} aria-expanded={all} onClick={() => setAll(!all)}><b>הבאות בתור ({rest.length})</b><Icon n={all ? "ChevronUp" : "ChevronDown"} /></button>
+                {all && <ul>{rest.map((i) => <Row key={i.p.id} i={i} w={w} on={sel === i.p.id} />)}</ul>}
+              </>
+            )}
+            {(done.length > 0 || tried.length > 0) && (
+              <>
+                <h2 className="sec">טופלו היום ({done.length + tried.length})</h2>
+                <ul>{[...done, ...tried].map((p) => <li key={p.id}><button type="button" className="qi" aria-current={sel === p.id} onClick={() => go(`companion-today_${p.id}`)}><Avatar p={p} s={36} /><span className="ti">{full(p)}</span><Icon n={p.handled === w.day ? "Check" : "PhoneMissed"} s={18} /><span className="wh">{p.handled === w.day ? "שיחה נרשמה" : `לא ענה, ניסיון ${p.tries}`}</span></button></li>)}</ul>
+              </>
+            )}
+          </> : <ul>{rows.map((r) => <Short key={r.p.id} r={r} on={sel === r.p.id} />)}</ul>}
+          {!rows.length && <p className="mut sm pad">{FOCUS.find((x) => x[0] === k)![3]}</p>}
+        </section>
+        <section className="case" aria-label="התיק" tabIndex={0}>
+          {sel ? <Case key={sel} w={w} pid={sel} next={next} back={() => go("companion-today")} sub={wide} /> : <Empty icon="CircleCheck" title="היום פנוי">אפשר לעבור על מי שלא שוחחת איתם מזמן, במסך האנשים שלי.</Empty>}
+        </section>
+      </div>
     </div>
+  );
+}
+function Short({ r, on }: { r: FocusRow; on: boolean }) {
+  return (
+    <li>
+      <button type="button" className="qi" aria-current={on} onClick={() => go(`companion-today_${r.p.id}`)}>
+        <Avatar p={r.p} />
+        <span className="ti">{full(r.p)}</span>
+        <span />
+        <span className="wh">{r.line}</span>
+      </button>
+    </li>
   );
 }
 function Row({ i, w, on }: { i: Item; w: World; on: boolean }) {

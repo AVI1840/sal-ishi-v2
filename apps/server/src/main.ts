@@ -27,6 +27,9 @@ const net = {
   oidc: E.OIDC_ISSUER ? { issuer: E.OIDC_ISSUER, audience: need("OIDC_AUDIENCE"), keys: jwks(need("OIDC_JWKS")) } : undefined,
   flow: E.OIDC_AUTHORIZE ? { authorize: E.OIDC_AUTHORIZE, token: need("OIDC_TOKEN"), client: need("OIDC_AUDIENCE"), secret: E.OIDC_SECRET, back: need("OIDC_BACK") } : undefined,
 };
+// קוד כניסה של אזרח יוצא דרך אותו ספק הודעות. בבדיקות, בלי ספק, הוא נכתב ליומן השרת
+const sms = E.MESSAGES_URL ? webhook(E.MESSAGES_URL, need("MESSAGES_KEY")) : devLogin ? async (m: { phone: string | null; text: string }) => console.log(JSON.stringify({ sms: m.phone, text: m.text })) : undefined;
+Object.assign(net, { sms, languages: E.LANGUAGES?.split(",").map((x) => x.trim()) });
 const url = need("DATABASE_URL");
 const port = Number(E.PORT ?? 8080);
 /** חלוקה לפי רשויות: קובץ עם רשימת הרשויות. PART קובע איזה חלק התהליך הזה מריץ: all, gate, nation או שם הסכמה */

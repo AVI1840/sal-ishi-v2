@@ -6,9 +6,11 @@ import { reqs, sugs } from "@sal-ishi/engine/policy";
 import { canRecord } from "@sal-ishi/engine/access";
 import { refuse } from "@sal-ishi/engine/checks";
 import { gaps, seesPay, jobs, payBlock, payments, roster, team, type Job, type PayRow } from "@sal-ishi/engine/ops";
+import { budget } from "@sal-ishi/engine/budget";
+import { roleName } from "@sal-ishi/engine/names";
 import { REPORTS, CODEBOOK, csv } from "@sal-ishi/engine/reports";
 import { CLOSED, CLOSES, ready } from "@sal-ishi/engine/fit";
-import type { CaseEnd, World } from "@sal-ishi/engine/types";
+import type { CaseEnd, Check, World } from "@sal-ishi/engine/types";
 import { DOW, date, dm, monthEnd, monthName, MONTHS, monthStart, num, pct, rel, wd } from "@sal-ishi/engine/util";
 import { runs } from "@sal-ishi/engine/core";
 import { SAID, saveFile } from "../files";
@@ -20,18 +22,20 @@ import { Shell } from "../ui/Shell";
 import { Intake } from "./Intake";
 import { Launch } from "./Launch";
 import { Services } from "./Services";
+import { Suppliers } from "./Suppliers";
+import { Backstage } from "../state/Backstage";
 import { Asks } from "./Asks";
 import { Team } from "./Team";
 import { Users } from "./Users";
 import { net } from "../link";
 
-const TABS = ["today", "asks", "intake", "team", "services", "pay", "launch", "reports", "users"];
+const TABS = ["today", "asks", "intake", "team", "services", "sups", "pay", "launch", "reports", "back", "users"];
 /** מה פתוח למי שמחובר. בהדגמה הכול פתוח, חוץ מניהול המשתמשים שקיים רק בשרת */
 function tabs(): string[] {
   const m = net.me;
   if (!m) return TABS.slice(0, -1);
   const one = !m.hq && !m.nbs?.length && (m.fin || m.prof || m.admin);
-  return TABS.filter((t) => (t === "users" ? m.admin : !one || (m.fin && t === "pay") || (m.prof && t === "asks")));
+  return TABS.filter((t) => (t === "users" ? m.admin : t === "back" ? !!m.hq : !one || (m.fin && t === "pay") || (m.prof && t === "asks")));
 }
 
 /** ניהול ותפעול: מה דורש טיפול היום, ומי עושה אותו */
@@ -44,10 +48,10 @@ export function Manage({ view }: { view: string }) {
   const n = useCalc((x) => jobs(x).filter((j) => j.when === 0 && j.sent === undefined).length);
   const k = useCalc((x) => reqs(x).length + sugs(x).length);
   return (
-    <Shell base="manage" cur={v} who={{ name: net.me?.name ?? "ניהול ותפעול", role: net.me ? "ניהול ותפעול" : "רכזי שכונות ומטה", first: "נ", last: "" }}
-      items={([["today", "היום", "ListChecks", n || undefined], ["asks", "בקשות", "Inbox", k || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "תמונה ודוחות", "FileDown"], ["users", "משתמשים", "KeyRound"]] as [string, string, string, number?][]).filter((x) => mine.includes(x[0]))}
+    <Shell base="manage" cur={v} who={{ name: net.me?.name ?? "ניהול ותפעול", role: net.me && roleName(net.me) !== net.me.name ? roleName(net.me) : "", first: net.me?.name ?? "נ", last: "" }}
+      items={([["today", "היום", "ListChecks", n || undefined], ["asks", "בקשות", "Inbox", k || undefined], ["intake", "קליטה", "UserPlus"], ["team", "צוות ועומס", "Users"], ["services", "שירותים", "Store"], ["sups", "ניהול ספקים", "Handshake"], ["pay", "תשלומים", "Receipt"], ["launch", "הקמה", "Rocket"], ["reports", "תמונה ודוחות", "FileDown"], ["back", "מאחורי הקלעים", "SlidersHorizontal"], ["users", "משתמשים", "KeyRound"]] as [string, string, string, number?][]).filter((x) => mine.includes(x[0]))}
       foot="כל פעולה כאן נרשמת ביומן, עם שם ותאריך.">
-      {v === "users" ? <Users w={w} /> : v === "asks" ? <Asks w={w} nb={nb} /> : v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
+      {v === "users" ? <Users w={w} /> : v === "asks" ? <Asks w={w} nb={nb} /> : v === "intake" ? <Intake w={w} nb={nb} /> : v === "team" ? <Team w={w} nb={nb} /> : v === "back" ? <Backstage w={w} tab={sub ?? "agents"} can={false} to={(t) => go(`manage-back_${t}`)} /> : v === "sups" ? <Suppliers w={w} can /> : v === "services" ? <Services w={w} nb={nb} prov={sub === "prov"} cat={sub === "cat"} /> : v === "pay" ? <Pay w={w} /> : v === "launch" ? <Launch w={w} nb={nb} /> : v === "reports" ? <Reports w={w} /> : <Today w={w} nb={nb} />}
     </Shell>
   );
 }
@@ -63,7 +67,7 @@ export function Pick({ w, base, nb, all = true, setup = false }: { w: World; bas
   );
 }
 
-const IC: Record<Job["kind"], string> = { req: "Inbox", sug: "Lightbulb", price: "Tag", fund: "Wallet", back: "Undo2", gap: "ClipboardX", assign: "UserPlus", late: "Clock", load: "Users", doc: "FileWarning", empty: "Armchair", pay: "Receipt", setup: "Rocket", measure: "Ruler", case: "TriangleAlert", order: "PackageOpen", fix: "PencilLine" };
+const IC: Record<Job["kind"], string> = { req: "Inbox", sug: "Lightbulb", price: "Tag", fund: "Wallet", back: "Undo2", gap: "ClipboardX", assign: "UserPlus", late: "Clock", load: "Users", doc: "FileWarning", empty: "Armchair", pay: "Receipt", setup: "Rocket", measure: "Ruler", case: "TriangleAlert", order: "PackageOpen", verify: "UserSearch", fix: "PencilLine" };
 function Today({ w, nb }: { w: World; nb?: string }) {
   const js = useCalc((x) => jobs(x, nb), [nb]);
   const d = useCalc((x) => {
@@ -98,6 +102,7 @@ function List({ title, js, roll, empty }: { title: string; js: Job[]; roll: (j: 
   const xs = all ? js : js.slice(0, 7);
   const [c, shut] = useState<Job | null>(null);
   const [fix, setFix] = useState<string | null>(null);
+  const [check, setCheck] = useState<Check | null>(null);
   const w = useWorld();
   return (
     <section className="col">
@@ -111,6 +116,7 @@ function List({ title, js, roll, empty }: { title: string; js: Job[]; roll: (j: 
               <div className="row wrap ja">
                 {j.case && <Btn v="main" onClick={() => shut(j)}>לטפל ולסגור</Btn>}
                 {j.ask && <Btn v="main" onClick={() => setFix(j.ask!)}>לאשר או לדחות</Btn>}
+                {j.check && <Btn v="main" onClick={() => setCheck(j.check!)}>להכריע</Btn>}
                 {j.at && <Btn onClick={() => act({ t: "deliver", ...j.at!, role: "ops" })}>סופק</Btn>}
                 {j.kind === "gap" && <Btn onClick={() => roll(j)}>לרשום במקומם</Btn>}
                 {j.nag && j.sent === undefined && <Btn v="main" onClick={() => act({ t: "nag", key: j.key, ...j.nag! })}>{j.kind === "gap" || j.kind === "order" ? "לשלוח תזכורת" : "לבקש מסמך"}</Btn>}
@@ -122,8 +128,28 @@ function List({ title, js, roll, empty }: { title: string; js: Job[]; roll: (j: 
       ) : empty && <p className="mut">{empty}</p>}
       {c && <Shut j={c} close={() => shut(null)} />}
       {fix && <Fix w={w} id={fix} close={() => setFix(null)} />}
+      {check && <Settle w={w} x={check} close={() => setCheck(null)} />}
       {js.length > 7 && <div><Btn v="quiet" onClick={() => setAll(!all)}>{all ? "פחות" : `עוד ${js.length - 7}`}</Btn></div>}
     </section>
+  );
+}
+/** אי התאמה באימות: מה אמרו, מה רשום, ושתי הכרעות עם נימוק */
+function Settle({ w, x, close }: { w: World; x: Check; close: () => void }) {
+  const [why, setWhy] = useState("");
+  const s = w.services.find((y) => y.id === x.svc)!;
+  const r = session(w, x.svc, x.day);
+  const p = everyone(w).find((y) => y.id === x.pid);
+  const name = (id: string) => w.staff?.[id] ?? id;
+  const set = (res: "stands" | "removed") => { act({ t: "verifyset", pid: x.pid, eid: x.eid, svc: x.svc, day: x.day, res, why: why.trim() }); close(); };
+  return (
+    <Sheet title={`אימות: ${tpl(s).name}, ${dm(x.day)}`} onClose={close} foot={<div className="row wrap"><Btn v="main" disabled={!why.trim()} onClick={() => set("stands")}>ההגעה נכונה</Btn><Btn disabled={!why.trim()} onClick={() => set("removed")}>להסיר את ההגעה</Btn></div>}>
+      <div className="col">
+        <p><b>{p ? full(p) : "אדם ברשימה"}</b> רשום כמי שהגיע. לפי {name(x.by)}, {dm(x.at)}, לא היה שם.</p>
+        {r && r.log.length > 0 && <p>את המפגש דיווח: <b>{name(r.log[0]!.by)}</b>. בחדר {r.n}, מהם {r.came.length} רשומים.</p>}
+        <p className="mut sm">עד להכרעה המפגש לא משולם. אם ההגעה מוסרת, הנקודות חוזרות לאדם.</p>
+        <label className="col"><span>מה נבדק</span><input type="text" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="למשל: שיחה עם המפעיל" /></label>
+      </div>
+    </Sheet>
   );
 }
 /** בקשת תיקון: לפני, אחרי והסיבה. דחייה מחייבת סיבה, והמפעיל רואה אותה */
@@ -180,6 +206,9 @@ function Pay({ w }: { w: World }) {
   const prev = monthStart(cur - 1);
   const [m, setM] = useState(prev);
   const rows = useCalc((x) => payments(x, m), [m]);
+  const plan = useCalc((x) => budget(x, m), [m]);
+  const carried = rows.reduce((a, r) => a + r.adj.reduce((b, x) => b + x.sum, 0), 0);
+  const stopped = rows.reduce((a, r) => a + r.held.length, 0);
   const closed = monthEnd(m) <= w.day;
   const [o, setO] = useState<string | null>(null);
   const [bulk, setBulk] = useState("");
@@ -208,15 +237,21 @@ function Pay({ w }: { w: World }) {
       <dl className="kp">
         <div><dt>סך הכול</dt><dd className="num">{num(tot)} ₪<small>{off ? `${num(off)} ₪ מתוכם מתקציב הקהילה, על הנחות` : `${rows.length} מפעילים`}</small></dd></div>
         {sees && <div><dt>אושר</dt><dd className="num">{num(rows.reduce((a, r) => a + (r.paid?.sum ?? 0), 0))} ₪<small>{rows.length - wait.length} מפעילים</small></dd></div>}
-        <div><dt>חריגים</dt><dd className="num">{rows.reduce((a, r) => a + r.gaps, 0)}<small>מפגשים בלי דיווח</small></dd></div>
+        <div><dt>חריגים</dt><dd className="num">{rows.reduce((a, r) => a + r.gaps, 0)}<small>מפגשים בלי דיווח{stopped ? `, ${stopped} בבדיקת אימות` : ""}</small></dd></div>
         <div><dt>עלות להגעה</dt><dd className="num">{num(tot / Math.max(1, rows.reduce((a, r) => a + r.came, 0)))} ₪<small>ממוצע לכל השירותים</small></dd></div>
       </dl>
+      <div className="card pad xs" role="region" aria-label="תקציב מול ביצוע">
+        <table className="tb"><thead><tr><th>תקציב מול ביצוע, {monthName(m)}</th><th>תקרה</th><th>ביצוע</th><th>ניצול</th></tr></thead><tbody>
+          {([["הסל האישי", plan.services], ["תקציב הקהילה", plan.community]] as const).map(([name, x]) => <tr key={name}><th scope="row">{name}</th><td className="num">{num(x.plan)} ₪</td><td className="num">{num(x.actual)} ₪</td><td className="num">{pct(x.actual / Math.max(1, x.plan))}</td></tr>)}
+        </tbody></table>
+        <p className="mut sm">{num(plan.people)} משתתפים{plan.joined ? `, מהם ${num(plan.joined)} הצטרפו במהלך החודש. התקרה שלהם מלאה, והשימוש חלקי.` : "."}{carried ? ` תיקונים מחודשים קודמים בחשבון הזה: ${num(carried)} ₪.` : " אין תיקונים מחודשים קודמים."}{!closed && " החודש עוד לא נגמר."}</p>
+      </div>
       {sees && okNow.length > 1 && <div><Btn v="main" onClick={all}>לאשר את {okNow.length} המפעילים בלי חריגים</Btn></div>}
       {bulk && <p role="status" className="card pad">{bulk}</p>}
       <div className="card xs"><table className="tb"><thead><tr><th>מפעיל</th><th className="hide-m">מפגשים</th><th>הגעות</th><th className="hide-m">אי הגעות</th><th>לתשלום</th><th>מצב</th></tr></thead><tbody>
         {rows.map((r) => <PayLine key={r.prov} sees={sees} w={w} r={r} why={why(r)} closed={closed} open={o === r.prov} show={() => setO(r.prov)} toggle={() => setO(o === r.prov ? null : r.prov)} confirm={() => setAsk(r)} look={(at) => setSpot({ prov: r.prov, at })} />)}
       </tbody></table></div>
-      {sees && <div className="row wrap"><Save name={`תשלומים-${monthName(m)}`} make={() => csv(REPORTS.find((r) => r.id === "payments")!.rows(w, { month: m }))}>קובץ לחשבות</Save><span className="sm mut">אישור כאן אומר שהסכום נבדק. הכסף עובר במערכת הכספים, ומשתמש אחר רושם כאן את האסמכתה.</span></div>}
+      {sees && <div className="row wrap"><Save name={`תשלומים-${monthName(m)}`} make={() => csv(REPORTS.find((r) => r.id === "payments")!.rows(w, { month: m }))}>קובץ לחשבות</Save><Save name={`כספים-${monthName(m)}`} make={() => csv(REPORTS.find((r) => r.id === "finance")!.rows(w, { month: m }))}>קובץ לכספים</Save><span className="sm mut">אישור כאן אומר שהסכום נבדק. הכסף עובר במערכת הכספים, ומשתמש אחר רושם כאן את האסמכתה.</span></div>}
       {look && <Drill key={`${look.month}|${look.prov}`} w={w} r={look} at={spot!.at} close={() => setSpot(null)} />}
       {ask && <Sheet title="לאשר תשלום" onClose={() => setAsk(null)} foot={<Btn v="main" big wide onClick={() => { one(ask); setAsk(null); }}>לאשר {num(ask.due)} ₪</Btn>}>
         <p>{ask.prov}, {monthName(ask.month)}: {num(ask.due)} ₪ על {num(ask.sessions)} מפגשים. אחרי האישור החשבון לא משתנה.</p>
@@ -236,7 +271,7 @@ function PayLine({ w, r, why, closed, open, show, toggle, confirm, sees, look }:
   const pad = { padding: "10px 12px 0" };
   return (
     <>
-      <tr><td><button type="button" className="lnk" aria-expanded={open} onClick={toggle}>{r.prov}</button></td><td className="num hide-m">{num(r.sessions)}</td><td className="num">{num(r.came)}</td><td className="num hide-m">{num(r.missed)}</td><td className="num"><button type="button" className="lnk num" aria-label={`פירוק הסכום של ${r.prov}`} onClick={() => look({})}><b>{num(r.due)}</b></button></td>
+      <tr><td><button type="button" className="lnk" aria-expanded={open} onClick={toggle}>{r.prov}</button></td><td className="num hide-m">{num(r.sessions)}</td><td className="num">{num(r.came)}</td><td className="num hide-m">{num(r.missed)}</td><td className="num"><button type="button" className="lnk num" aria-label={`${num(r.due)} ₪, פירוק הסכום של ${r.prov}`} onClick={() => look({})}><b>{num(r.due)}</b></button></td>
         <td><div className="row wrap">{approved ? <Tag tone={r.paid!.st === "paid" ? "green" : "blue"}>{r.paid!.st === "paid" ? "שולם" : `אושר ${dm(r.paid!.day)}`}</Tag> : <>
           {b && <Tag tone={closed ? "red" : ""}>{b}</Tag>}{!sees ? !b && "דווח" : <Btn onClick={() => { if (why) { setSaid(why); show(); } else confirm(); }}>{back ? "לאשר שוב" : "לאשר"}</Btn>}</>}</div></td></tr>
       {open && <tr className="sub"><td colSpan={6}>
@@ -246,6 +281,7 @@ function PayLine({ w, r, why, closed, open, show, toggle, confirm, sees, look }:
         </tbody></table>
         {r.excluded > 0 && <p style={pad}>{num(r.excluded)} ₪ על {r.outside.length === 1 ? "מפגש אחד" : `${r.outside.length} מפגשים`} מחוץ לתקופת ההסכם לא נכנסים לתשלום: {r.outside.map((x) => dm(x.day)).join(", ")}.</p>}
         {gap && closed && !approved && <FixGap w={w} svc={gap.s.id} month={r.month} look={look} />}
+        {r.held.length > 0 && <p style={pad}><Tag tone="red">בבדיקה</Tag> {num(r.held.reduce((a, x) => a + x.sum, 0))} ₪ מעוכבים עד להכרעה באימות: {r.held.map((x) => `${svcName(x.svc)}, ${dm(x.day)}`).join("; ")}. לא נכנסים לאישור הזה.</p>}
         {r.relief > 0 && <p style={pad}>{num(r.relief)} ₪ מתוך הסכום הם הנחות, מתקציב הקהילה.</p>}
         {back && <p style={pad}><Tag tone="red">חזר</Tag> {r.paid!.ref}</p>}
         {r.paid?.st === "paid" && <p style={pad}>אסמכתה {r.paid.ref}</p>}

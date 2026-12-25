@@ -1,7 +1,7 @@
 // מצב שני: גרסת הדפדפן עצמה, עם השמירה במכשיר.
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { World } from "@sal-ishi/engine/types";
-import { attempts, NOW, type Mode } from "../../../packages/engine/test/bypass";
+import { attempts, keep, NOW, type Mode } from "../../../packages/engine/test/bypass";
 import { SAID } from "../../../packages/engine/test/bypass.said";
 
 // אותם נתונים כמו בשני המצבים האחרים
@@ -17,18 +17,20 @@ vi.stubGlobal("addEventListener", () => {});
 let P: typeof import("../src/practice");
 let net: (typeof import("../src/link"))["net"];
 let act: (typeof import("../src/store"))["act"];
+let release: (typeof import("../src/store"))["release"];
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   P = await import("../src/practice");
   net = (await import("../src/link")).net;
-  act = (await import("../src/store")).act;
+  ({ act, release } = await import("../src/store"));
   P.start();
 }, 60_000);
 
 const logged = () => (JSON.parse([...kept.values()].at(-1) ?? "{}") as { log?: unknown[] }).log?.length ?? 0;
 const browser: Mode = {
-  act: async (u, a) => { P.enter(u); act(a); return { ok: !net.error, say: net.error || net.done }; },
+  // release: כאילו עברו 10 השניות שבהן מלווה יכולה לבטל
+  act: async (u, a) => { P.enter(u); act(a); release(); return { ok: !net.error, say: net.error || net.done }; },
   twice: async (u, a) => [await browser.act(u, a), await browser.act(u, a)],
   read: async () => { P.enter("ops"); return structuredClone(net.world) as World; },
   events: async () => logged(),
@@ -47,6 +49,7 @@ describe("הודעה אחרי פעולה", () => {
 describe("ניסיונות עקיפה, בגרסת הדפדפן", () => {
   it("כולם נחסמים, עם אותן תשובות, בלי שנרשם דבר", async () => {
     const xs = await attempts(browser);
+    keep("browser", xs);
     expect(xs.map((x) => [x.n, x.say])).toEqual(SAID);
     expect(xs.map((x) => x.added)).toEqual(SAID.map(() => 0));
     expect(logged()).toBeGreaterThan(0);

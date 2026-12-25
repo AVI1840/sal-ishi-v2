@@ -32,11 +32,27 @@ export interface Template {
   gated?: boolean;
   /** הטבה: פעם אחת בכל מספר ימים */
   every?: number;
+  /** פעילות שמאמצת את הגוף, בסוג שנקלט מקובץ */
+  body?: boolean;
 }
 
+/** שורה בקובץ הקטלוג */
+export interface CatalogRow {
+  code: string;
+  name: string;
+  cat: Cat;
+  kind: Kind;
+  price: number;
+  cap: number;
+  body: boolean;
+  classes: boolean;
+  desc?: string;
+}
 export interface Service {
   id: string;
   tpl: string;
+  /** ההגדרה בזמן פתיחת הקבוצה, לסוג שנקלט מקובץ */
+  own?: Template;
   nb: string;
   days: number[];
   hour: string;
@@ -57,6 +73,10 @@ export interface Service {
   stopped?: number;
   /** מפגשים שהמפעיל ביטל מראש */
   off?: number[];
+  /** שינוי מתאריך: מהיום הזה הקבוצה הוחלפה ב-next, וקודם לכן הייתה prev */
+  until?: number;
+  next?: string;
+  prev?: string;
   /** שפות שמדברים בשירות, אם שונה משפת השכונה */
   langs?: string[];
 }
@@ -123,6 +143,9 @@ export interface Enrollment {
   note?: string;
   /** שירות מוגבל בזמן: היום האחרון */
   until?: number;
+  /** שינוי בקבוצה: was הוא ההרשמה הקודמת, ו-moved מסמן את ההיסטוריה שנשארה בקבוצה הישנה */
+  was?: string;
+  moved?: boolean;
 }
 
 export interface Barrier {
@@ -136,6 +159,22 @@ export interface Limit {
   st: "none" | "ask" | "ok" | "no";
   day: number;
   by: string;
+}
+/** שינוי לאדם שכבר בתוכנית, מקובץ זכאות. רק מה שהשתנה */
+export interface Update {
+  ext: string;
+  level?: number;
+  first?: string;
+  last?: string;
+  phone?: string;
+  lang?: string;
+  mobility?: Mobility;
+  alone?: boolean;
+}
+export interface Contact {
+  name: string;
+  rel: string;
+  phone: string;
 }
 export interface Person {
   id: string;
@@ -178,6 +217,11 @@ export interface Person {
   /** מזהה פנימי מקובץ הזכאות. לא מספר זהות */
   ext?: string;
   phone?: string;
+  address?: string;
+  /** איש קשר. לא קשור להרשאה של בן משפחה לפעול בשם האדם */
+  contact?: Contact;
+  /** היום שבו הטלפון עודכן ביד. קובץ זכאות לא דורס אותו */
+  phoneSet?: number;
   assigned?: number;
   /** שירות שנסגר לאדם וצריך חלופה */
   lost?: { tpl: string; day: number };
@@ -367,6 +411,8 @@ export interface Payment {
   outside?: { svc: string; day: number; sum: number }[];
   adj?: Adj[];
   lines?: { svc: string; came: number; missed: number; sum: number; days: { day: number; came: number; sum: number }[] }[];
+  /** מפגשים שהיו מעוכבים בבדיקה ברגע האישור, ולא נכנסו לחשבון */
+  held?: { svc: string; day: number; sum: number }[];
   /** תשובת מערכת הכספים: שולם עם אסמכתה, או חזר */
   st?: "paid" | "failed";
   ref?: string;
@@ -407,7 +453,24 @@ export interface FixAsk {
   done?: number;
   doneBy?: string;
 }
+/** תשובה לשאלת אימות על הגעה אחת */
+export interface Check {
+  svc: string;
+  day: number;
+  pid: string;
+  eid: string;
+  /** false: לפי מי שנשאל, האדם לא היה */
+  came: boolean;
+  by: string;
+  at: number;
+  /** ההכרעה באי התאמה: ההגעה נשארת, או מוסרת */
+  res?: "stands" | "removed";
+  resBy?: string;
+  why?: string;
+}
 export interface Ops {
+  /** תשובות אימות, לפי "קבוצה|יום|הרשמה" */
+  ver?: Record<string, Check>;
   /** רשומות מפגש, לפי "קבוצה|יום" */
   ses?: Record<string, Session>;
   asks?: FixAsk[];
@@ -462,6 +525,19 @@ export interface Rules {
   learn: boolean;
   policy: Policy;
   version: number;
+  /** סוכנים כבויים. אין שדה: הכול פועל */
+  off?: AgentId[];
+  /** הערכים של גרסאות קודמות. נשמר במערכת, ולא נשלח מהדפדפן */
+  past?: RulesPast[];
+}
+export type NagDid = "check" | "talk" | "grow";
+export type AgentId = "map" | "update" | "match" | "motivate" | "measure";
+export interface RulesPast {
+  version: number;
+  /** מתי הוחלפה, ומה השתנה אז */
+  day: number;
+  label: string;
+  rules: Omit<Rules, "version" | "past">;
 }
 
 export interface Decision {
@@ -479,6 +555,8 @@ export interface Decision {
 }
 
 export interface World {
+  /** סוגי שירות שנקלטו מקובץ */
+  catalog?: Template[];
   day: number;
   nbs: Neighborhood[];
   comps: Companion[];
@@ -538,7 +616,7 @@ export type Action =
   | { t: "appeal"; pid: string; why: string; role: Role }
   | { t: "meal"; pid: string; why: string }
   | { t: "contrib"; pid: string; what: ContribId }
-  | { t: "suggest"; nb: string; name: string; tpl: string; note: string }
+  | { t: "suggest"; nb: string; name: string; tpl: string; note: string; role?: "provider" }
   | { t: "welcome"; pid: string; goals: GoalId[]; barriers: BarrierId[]; a: number[]; channel: "app" | "phone"; avoid?: boolean; prefs?: Prefs }
   | { t: "roll"; svc: string; came: string[]; day?: number }
   | { t: "report"; svc: string; day: number; n: number; came: string[]; guests: number; why?: string }
@@ -549,13 +627,17 @@ export type Action =
   | { t: "decide"; key: string; choice: string }
   | { t: "rules"; rules: Partial<Rules>; label: string }
   | { t: "view"; pid: string }
+  | { t: "catalog"; rows: CatalogRow[] }
+  | { t: "edit"; pid: string; phone?: string; address?: string; contact?: Contact; lang?: string }
   // תפעול
-  | { t: "import"; nb: string; file: string; rows: Intake[]; bad: number; upd?: { ext: string; level: number }[] }
+  | { t: "import"; nb: string; file: string; rows: Intake[]; bad: number; upd?: Update[] }
   | { t: "reqset"; id: string; ok: boolean }
   | { t: "sugset"; id: string; res: "ok" | "no" | "committee"; why: string }
   | { t: "comm"; nb: string; sum: number; what: string }
   | { t: "compend"; comp: string }
   | { t: "payref"; month: number; prov: string; ok: boolean; ref: string }
+  | { t: "verify"; pid: string; eid: string; svc: string; day: number; came: boolean }
+  | { t: "verifyset"; pid: string; eid: string; svc: string; day: number; res: "stands" | "removed"; why: string }
   | { t: "approve"; month: number; prov: string; sum: number }
   | { t: "transfer"; month: number; prov: string; ok: boolean; ref: string }
   | { t: "assign"; moves: [pid: string, comp: string][] }
@@ -566,8 +648,10 @@ export type Action =
   | { t: "provdoc"; id: string; doc: DocId; until: number | null }
   | { t: "svcadd"; nb: string; tpl: string; provider: string; days: number[]; hour: string; place: string; walk: number; cap: number; start: number; price?: number }
   | { t: "svcset"; id: string; status?: "open" | "paused" | "closed"; cap?: number }
+  | { t: "svcmove"; id: string; from: number; hour: string; place: string; provider: string; price?: number }
   | { t: "hospital"; pid: string; on: boolean }
-  | { t: "nag"; key: string; who: string; text: string }
+  /** did: פעולה פנימית של ניהול ספקים. בלי ערך זו תזכורת שנשלחת לספק */
+  | { t: "nag"; key: string; who: string; text: string; did?: NagDid }
   | { t: "pay"; month: number; prov: string; sum: number }
   | { t: "nbadd"; name: string; n: number; opens: number; lang: string; copy?: string; auth?: string }
   | { t: "nbcheck"; nb: string; k: string; on: boolean }
