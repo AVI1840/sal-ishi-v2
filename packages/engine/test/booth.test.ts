@@ -1,6 +1,6 @@
 // הדוכן: המבקר ממלא את הסל של חיים, והשבוע הוא התוצאה. הכללים כאן, והמסך רק מציג.
 import { beforeAll, describe, expect, it } from "vitest";
-import { choose, drop, forMe, ideas, missing, more, shelf, summary } from "@sal-ishi/practice/booth";
+import { choose, drop, forMe, ideas, journey, missing, more, shelf, summary } from "@sal-ishi/practice/booth";
 import { apply, create, HAIM, slipOf } from "@sal-ishi/practice/story";
 import { active, person, svcOf, tpl, wallet } from "../src/core";
 import { BARRIERS, GOALS, WALLET } from "../src/data";
@@ -43,6 +43,27 @@ describe("המדף של הדוכן", () => {
     expect(shelf(w, MINE, { cat: "qol" }).every((c) => tpl(c.m.s).cat === "qol")).toBe(true);
     expect(shelf(w, MINE, { q: "לשיר" }).map((c) => c.m.s.tpl)).toContain("choir");
     expect(shelf(w, MINE, { q: "לשיר" }).length).toBeLessThan(5);
+  });
+});
+
+describe("לפני ואחרי של חיים", () => {
+  it("לפני: המדידה בכניסה. היום: מה שבסל ומה שדווח", () => {
+    const w = fresh();
+    take(w, "walk");
+    take(w, "chair");
+    const mine = active(person(w, HAIM)).map((e) => svcOf(w, e.svc));
+    const days = new Set(mine.flatMap((s) => s.days)).size;
+    const times = mine.reduce((a, s) => a + s.days.length, 0);
+    expect(journey(w)).toEqual([
+      { name: "יציאה מהבית", before: "0 עד 1 ימים בשבוע", now: `${days} ימים בשבוע` },
+      { name: "פעילות גופנית", before: "אף פעם", now: `${times} פעמים בשבוע` },
+      { name: "מפגשים בקבוצה", before: "אף אחד", now: "עוד לא התחילו" },
+    ]);
+  });
+  it("בסל בלי פעילות שבועית לא כתוב שהוא יוצא", () => {
+    const w = fresh();
+    take(w, "flowers");
+    expect(journey(w).map((r) => r.now)).toEqual(["עוד לא", "עוד לא", "עוד לא התחילו"]);
   });
 });
 

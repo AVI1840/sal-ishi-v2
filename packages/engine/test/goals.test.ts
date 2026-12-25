@@ -4,7 +4,7 @@ import { world } from "@sal-ishi/practice/today";
 import { view } from "../src/access";
 import { runs, tpl } from "../src/core";
 import { CAT_IDS, SMALL } from "../src/data";
-import { agents, chances, goals, headline, learned, places, single, suppliers, threeNeeds } from "../src/goals";
+import { agents, chances, goals, headline, learned, places, beforeAfter, single, suppliers, threeNeeds } from "../src/goals";
 import { needs } from "../src/metrics";
 import type { World } from "../src/types";
 
@@ -28,8 +28,11 @@ describe("שמונה מטרות", () => {
     expect(xs.slice(0, 4).every((g) => g.evidence === "direction")).toBe(true);
     expect(xs[7]!.evidence).toBe("missing");
   });
-  it("הכותרת אומרת את האמת: כשהתפקוד לא משתפר זה כתוב", () => {
-    expect(headline(w)).toContain("התפקוד עוד לא משתפר");
+  it("הכותרת אומרת את האמת: כשהתפקוד לא משתפר היא אומרת כמה שמרו עליו, ולא שהוא משתפר", () => {
+    const two = w.people.filter((p) => p.joined <= w.day - 7 && p.meas.length > 1);
+    const held = Math.round((100 * two.filter((p) => p.meas.at(-1)!.a[3]! >= p.meas[0]!.a[3]!).length) / two.length);
+    expect(headline(w)).toContain(`${held}% שמרו על התפקוד או השתפרו`);
+    expect(headline(w)).not.toContain("התפקוד משתפר");
     const y = copy();
     for (const p of y.people) if (p.meas.length > 1) { p.meas[0]!.a[3] = 0; p.meas.at(-1)!.a[3] = 3; }
     expect(headline(y)).toContain("התפקוד משתפר");
@@ -42,6 +45,31 @@ describe("שמונה מטרות", () => {
     let left = SMALL - 1;
     for (const p of y.people) if (p.nb === "bv" && p.meas.length > 1 && left-- <= 0) p.meas = p.meas.slice(0, 1);
     for (const g of goals(y).slice(0, 4)) expect(g.weak.bars.find((b) => b.name === "בית וגן")!.v, g.name).toBeNull();
+  });
+});
+
+describe("לעומת לפני התוכנית", () => {
+  const two = () => w.people.filter((p) => p.joined <= w.day - 7 && p.meas.length > 1);
+  it("בכל מדד כל מי שנמדד פעמיים נספר פעם אחת: השתפר, נשאר או ירד לעומת הכניסה", () => {
+    const d = beforeAfter(w);
+    expect(d.n).toBe(two().length);
+    expect(d.rows.map((r) => r.key)).toEqual(["self", "move", "out", "people", "alone", "choice"]);
+    for (const r of d.rows) {
+      expect(r.up! + r.same! + r.down!, r.key).toBeCloseTo(1, 10);
+      expect(r.held, r.key).toBeCloseTo(1 - r.down!, 10);
+    }
+    const self = d.rows[0]!;
+    expect(self.down).toBeCloseTo(two().filter((p) => p.meas.at(-1)!.a[3]! < p.meas[0]!.a[3]!).length / two().length, 10);
+  });
+  it("בלי מספיק מדידות חוזרות, או כשחלק קטן מהסף, לא מוצג שיעור", () => {
+    const y = copy();
+    for (const p of y.people) p.meas = p.meas.slice(0, 1);
+    expect(beforeAfter(y).rows).toEqual([]);
+    const z = copy();
+    let left = SMALL - 1;
+    for (const p of z.people) if (p.meas.length > 1) p.meas.at(-1)!.a[3] = left-- > 0 ? p.meas[0]!.a[3]! - 1 : p.meas[0]!.a[3]!;
+    const r = beforeAfter(z).rows[0]!;
+    expect([r.up, r.same, r.down, r.held]).toEqual([null, null, null, null]);
   });
 });
 
@@ -116,6 +144,7 @@ describe("מה שהמדינה מקבלת מהשרת", () => {
     expect(x.people).toEqual([]);
     expect(goals(x)).toEqual(goals(w));
     expect(headline(x)).toBe(headline(w));
+    expect(beforeAfter(x)).toEqual(beforeAfter(w));
     expect(places(x)).toEqual(places(w));
     expect(agents(x)).toEqual(agents(w));
     expect(suppliers(x)).toEqual(suppliers(w));

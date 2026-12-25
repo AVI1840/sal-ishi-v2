@@ -35,6 +35,7 @@ describe("מסכי המדינה, בלי אנשים", () => {
     expect(t).toContain("איפה חלש יותר");
     expect(t).toContain("המהלך הבא");
     for (const x of ["היום", "צפוי"]) expect(t).toContain(x);
+    for (const x of ["לעומת לפני התוכנית", "לא ירדו", "תפקוד עצמאי", "השתפרו", "ירדו", "בלי קבוצת השוואה"]) expect(t).toContain(x);
     const top = needs(w).filter((n) => n.shift).slice(0, 3);
     expect(top.length).toBeGreaterThan(0);
     for (const n of top) expect(t).toContain(n.title);

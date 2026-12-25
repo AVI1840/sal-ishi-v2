@@ -1,6 +1,6 @@
 // הדוכן: המבקר ממלא את הסל של חיים, והשבוע הוא התוצאה. כל הכללים כאן ובמנוע, והמסך רק מציג.
 import { active, check, perMonth, person, slot, svcOf, tpl, wallet } from "@sal-ishi/engine/core";
-import { WALLET } from "@sal-ishi/engine/data";
+import { ASK, isBody, WALLET } from "@sal-ishi/engine/data";
 import { among, type Filter } from "@sal-ishi/engine/find";
 import { helpers, options, type Option } from "@sal-ishi/engine/fixes";
 import { match, ranked, type Match } from "@sal-ishi/engine/match";
@@ -48,6 +48,22 @@ export function summary(w: World) {
   const xs = active(haim(w));
   const used = usedOf(w);
   return { n: xs.length, cats: new Set(xs.map((e) => tpl(svcOf(w, e.svc)).cat)).size, used, left: WALLET - used };
+}
+
+/** לפני ואחרי: לפני מהמדידה בכניסה, היום מהסל ומהנוכחות שדווחה */
+export function journey(w: World) {
+  const h = haim(w);
+  const xs = active(h).map((e) => svcOf(w, e.svc));
+  const at = h.meas[0];
+  const was = (i: number) => (at ? ASK[i]!.o[at.a[i]!]! : "לא נמדד");
+  const days = new Set(xs.flatMap((s) => s.days)).size;
+  const moves = xs.filter((s) => isBody(tpl(s))).reduce((a, s) => a + s.days.length, 0);
+  const came = h.enr.reduce((a, e) => a + e.att.filter((x) => x[1] === "came").length, 0);
+  return [
+    { name: "יציאה מהבית", before: `${was(0)} ימים בשבוע`, now: days ? `${days} ימים בשבוע` : "עוד לא" },
+    { name: "פעילות גופנית", before: was(2), now: moves ? `${moves} פעמים בשבוע` : "עוד לא" },
+    { name: "מפגשים בקבוצה", before: "אף אחד", now: came ? `${came} ב-${Math.round(w.day / 7)} שבועות` : "עוד לא התחילו" },
+  ];
 }
 
 export function choose(w: World, svc: string): boolean {

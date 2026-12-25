@@ -51,7 +51,31 @@ export const headline = agg("headline", (w: World): string => {
   if (c.two < SMALL) return "עוד אין מספיק מדידות חוזרות כדי לומר אם זה עובד";
   const up = (i: number) => c.rows[i]!.up - c.rows[i]!.down > 0.05;
   const good = up(Q.move) && up(Q.alone) ? "אנשים זזים יותר ופחות לבד" : up(Q.move) ? "אנשים זזים יותר" : up(Q.alone) ? "אנשים פחות לבד" : "עוד לא רואים שינוי בתנועה ובבדידות";
-  return `${good}. ${up(Q.self) ? "גם התפקוד משתפר" : "התפקוד עוד לא משתפר"}`.replace("גם התפקוד משתפר", "התפקוד משתפר");
+  // כשהתפקוד לא משתפר, המדד הוא מניעת הידרדרות: כמה לא ירדו לעומת הכניסה
+  return up(Q.self) ? `${good}. התפקוד משתפר` : `${pct(1 - c.rows[Q.self]!.down)} שמרו על התפקוד או השתפרו. ${good}`;
+});
+
+export interface Shift {
+  key: string;
+  name: string;
+  /** שיעורים מתוך מי שנמדד פעמיים. null: מעט נתונים */
+  held: number | null;
+  up: number | null;
+  same: number | null;
+  down: number | null;
+}
+/** לעומת לפני התוכנית: המדידה בכניסה מול האחרונה. בכל מדד כמה השתפרו, נשארו וירדו */
+export const beforeAfter = agg("beforeAfter", (w: World): { n: number; rows: Shift[] } => {
+  const c = change(w);
+  if (c.two < SMALL) return { n: c.two, rows: [] };
+  const rows = ([["self", "תפקוד עצמאי"], ["move", "פעילות גופנית"], ["out", "יציאה מהבית"], ["people", "מפגש עם אנשים"], ["alone", "בדידות"], ["choice", "בחירה ושליטה"]] as const).map(([key, name]) => {
+    const r = c.rows[Q[key]]!;
+    const parts = [r.up, r.same, r.down];
+    // חלק קטן מהסף חושף את השאר, ולכן לא מוצגת אף אחת מהחלוקות
+    const ok = parts.every((v) => rate(Math.round(v * c.two), c.two) !== null);
+    return { key, name, held: ok ? 1 - r.down : null, up: ok ? r.up : null, same: ok ? r.same : null, down: ok ? r.down : null };
+  });
+  return { n: c.two, rows };
 });
 
 export const goals = agg("goals", (w: World): Goal[] => {

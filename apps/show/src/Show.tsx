@@ -6,7 +6,8 @@ import { BARRIERS, CATS, GOALS, WALLET } from "@sal-ishi/engine/data";
 import { ready } from "@sal-ishi/engine/fit";
 import { needs, works } from "@sal-ishi/engine/metrics";
 import { HAIM, RONIT, slipOf, waiting } from "@sal-ishi/practice/story";
-import { ideas, more, summary, type Idea } from "@sal-ishi/practice/booth";
+import { ideas, journey, more, summary, type Idea } from "@sal-ishi/practice/booth";
+import { results as overall } from "@sal-ishi/practice/today";
 import { today } from "@sal-ishi/engine/triage";
 import type { BarrierId, GoalId, Person, World } from "@sal-ishi/engine/types";
 import { DOW, num, pct } from "@sal-ishi/engine/util";
@@ -291,14 +292,14 @@ function Land({ why, finish }: { why: BarrierId | null; finish: () => void }) {
   );
 }
 
-const DONE = ["בחירה, התאמה וחלופות, עם סיבה לכל הצעה", "עבודת המלווה: למי להתקשר ומה להציע", "נוכחות, אספקה וחישוב תשלום למפעיל", "מדידה בכניסה ואחרי שלושה חודשים", "הרשאות לפי תפקיד, והפרדה בין רשויות", "הקמת שכונה ותנאים להרחבה"];
-const LEFT = ["הזדהות ממשלתית וזכאות אוטומטית", "חיבור למערכת הכספים", "ענן מאושר, ניטור ומבדק חדירה", "בדיקת משתמשים ונגישות בידי מומחה", "מעבר מ-16,000 משתתפים להיקף ארצי"];
-/** הסיכום: מה ראינו בהדגמה, מה נמדד באמת, ומה כבר בנוי. שלושה דברים שלא מתערבבים */
+/** הסיכום: מה השתנה אצל חיים, ומה השתנה אצל כולם לעומת לפני התוכנית */
 function End({ w, restart }: { w: World; restart: () => void }) {
   const h = person(w, HAIM);
   const xs = active(h);
-  const came = h.enr.reduce((a, e) => a + e.att.filter((x) => x[1] === "came").length, 0);
-  const days = new Set(xs.flatMap((e) => svcOf(w, e.svc).days)).size;
+  const all = useMemo(() => overall(), []);
+  const row = (k: string) => all.rows.find((r) => r.key === k);
+  const self = row("self");
+  const results = ([["out", "יוצאים יותר מהבית"], ["people", "נפגשים עם יותר אנשים"], ["move", "עושים יותר פעילות גופנית"], ["choice", "מחליטים יותר בעצמם"]] as const).flatMap(([k, text]) => { const v = row(k)?.up; return v == null ? [] : [{ big: pct(v), text }]; });
   return (
     <main className="fin">
       <header>
@@ -308,14 +309,10 @@ function End({ w, restart }: { w: World; restart: () => void }) {
           <div className="row wrap"><button type="button" className="btn big gh" onClick={restart}><Icon n="RotateCcw" s={20} />להתחיל מחדש</button></div></div>
       </header>
       <div className="cards">
-        <section className="card pad col">
-          <div className="row sp wrap"><h2><i className="num">1</i>מה ראיתם עכשיו</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
-          <ul className="four">
-            <li><b>בחירה</b>{h.goals.map((g) => GOALS[g].about).join(", ")}</li>
-            <li><b>התאמה</b>{xs.map((e) => tpl(svcOf(w, e.svc)).short).join(", ")}</li>
-            <li><b>עצמאות</b>{days} ימים בשבוע עם סיבה לצאת</li>
-            <li><b>התמדה</b>{came} מפגשים ב-{Math.round(w.day / 7)} שבועות</li>
-          </ul>
+        <section className="card pad col jr">
+          <div className="row sp wrap"><h2><i className="num">1</i>אצל חיים: לפני ואחרי</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
+          <ul>{journey(w).map((r) => <li key={r.name}><b>{r.name}</b><span className="was">{r.before}</span><Icon n="ArrowLeft" s={18} /><strong>{r.now}</strong></li>)}</ul>
+          <p className="mut">מה שחשוב לו: {h.goals.map((g) => GOALS[g].about).join(", ")}. מה שבחר: {xs.map((e) => tpl(svcOf(w, e.svc)).short).join(", ")}.</p>
         </section>
         {evidence && (
           <section className="card pad col evs">
@@ -325,12 +322,14 @@ function End({ w, restart }: { w: World; restart: () => void }) {
             <small className="mut">{evidence.source}</small>
           </section>
         )}
-        <section className="card pad col">
-          <h2><i className="num">{evidence ? 3 : 2}</i>מה כבר בנוי, ומה נשאר לספק</h2>
-          <div className="dl"><div><h3>כבר עובד</h3><ul className="facts">{DONE.map((t) => <li key={t}><Icon n="CircleCheck" s={18} /><span>{t}</span></li>)}</ul></div>
-            <div><h3>נשאר לבנות</h3><ul className="facts lf">{LEFT.map((t) => <li key={t}><Icon n="CircleDashed" s={18} /><span>{t}</span></li>)}</ul></div></div>
-          <p className="mut">ההתאמה עובדת לפי כללים גלויים עם גרסה, ולא לפי מודל סגור. כל הצעה באה עם סיבה, אדם מחליט, ויש בדיקה שהיא הוגנת בין קבוצות.</p>
-        </section>
+        {self?.held != null && (
+          <section className="card pad col res">
+            <div className="row sp wrap"><h2><i className="num">{evidence ? 3 : 2}</i>אצל כולם: לעומת לפני התוכנית</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
+            <p className="hl"><b className="num">{pct(self.held)}</b><span>שמרו על התפקוד העצמאי או השתפרו<small>{pct(self.down!)} ירדו</small></span></p>
+            <ul>{results.map((x) => <li key={x.text}><b className="num">{x.big}</b><span>{x.text}</span></li>)}</ul>
+            <small className="mut">{num(all.n)} אנשים שנמדדו פעמיים: בכניסה ואחרי כמה חודשים. בלי קבוצת השוואה עוד אי אפשר לייחס את זה לסל.</small>
+          </section>
+        )}
       </div>
     </main>
   );

@@ -7,7 +7,7 @@ import { fair, overs, ready } from "./fit";
 import { keptAll } from "./match";
 import { byNb, change, field, hide, needs, outcome, supply, trend, usage, works } from "./metrics";
 import { since } from "./verify";
-import { agents, chances, goals, headline, places, single, suppliers } from "./goals";
+import { agents, chances, goals, headline, beforeAfter, places, single, suppliers } from "./goals";
 import { dependency, mine as mineOf, offers } from "./supplier";
 import { provPay, type ProvPay } from "./ops";
 import { pals } from "./world";
@@ -188,7 +188,7 @@ export function view(w: World, u: User, memo: Memo = (_, f) => f()): World {
     case "state": {
       const mask = (n: number) => (n > 0 && n < SMALL ? 1 : n);
       const agg: Record<string, unknown> = {
-        "field|": field(w).map(hide), "goals|": goals(w), "headline|": headline(w), "places|": places(w), "agents|": agents(w), "suppliers|": suppliers(w), "single|": single(w), "depend|": dependency(w),
+        "field|": field(w).map(hide), "goals|": goals(w), "headline|": headline(w), "beforeAfter|": beforeAfter(w), "places|": places(w), "agents|": agents(w), "suppliers|": suppliers(w), "single|": single(w), "depend|": dependency(w),
         "byNb|": byNb(w).filter((b) => b.n >= SMALL || !b.n).map((b) => ({ ...b, low: mask(b.low), wait: mask(b.wait), late: mask(b.late) })),
         "supply|": supply(w).map((s) => ({ ...s, wait: mask(s.wait), asked: mask(s.asked) })),
         "trend|": trend(w), "needs|": needs(w), "change|": change(w), "usage|": usage(w), "kpis|": kpis(w), "levels|": levels(w), "breadth|": breadthOf(w), "routes|": routes(w), "stages|": stages(w), "fair|": fair(w), "ready|": ready(w), "overs|": overs(w).map((x) => ({ ...x, n: mask(x.n), came: x.n < SMALL ? 0 : x.came })), kept: keptAll(w),

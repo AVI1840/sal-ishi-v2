@@ -1,6 +1,7 @@
 // עולם תרגול שבו "היום" הוא יום הביקור, כדי שתמיד תהיה עבודה להיום.
 import type { Policy, World } from "@sal-ishi/engine/types";
-import { setEpoch } from "@sal-ishi/engine/util";
+import { beforeAfter } from "@sal-ishi/engine/goals";
+import { EPOCH, setEpoch } from "@sal-ishi/engine/util";
 import { apply } from "@sal-ishi/engine/world";
 import { create, seedPaid } from "./generate";
 import { records } from "./records";
@@ -29,4 +30,14 @@ export function world(now = new Date(), policy?: Partial<Policy>): World {
   records(w);
   seedPaid(w, days, scene(w));
   return w;
+}
+
+/** תוצאות התוכנית כולה, מאותם נתונים שמסך המדינה מציג. לא משנה את התאריך של מי שקורא */
+export function results(now = new Date()) {
+  const was = EPOCH;
+  try {
+    return beforeAfter(world(now));
+  } finally {
+    setEpoch(was);
+  }
 }

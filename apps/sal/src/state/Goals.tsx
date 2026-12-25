@@ -1,9 +1,9 @@
 // מטרות התוכנית: מה מושג, כמה אפשר לסמוך על זה, ומה להחליט. המסך לא מחשב: הכול מהמנוע.
 import { useState } from "react";
-import { EVIDENCE, goals, headline, threeNeeds, type Bar, type Evidence, type Goal } from "@sal-ishi/engine/goals";
+import { EVIDENCE, goals, beforeAfter, headline, threeNeeds, type Bar, type Evidence, type Goal, type Shift } from "@sal-ishi/engine/goals";
 import { byNb, change, needs, outcome, type Need } from "@sal-ishi/engine/metrics";
 import type { World } from "@sal-ishi/engine/types";
-import { dm, num } from "@sal-ishi/engine/util";
+import { dm, num, pct } from "@sal-ishi/engine/util";
 import { go } from "../nav";
 import { act, useCalc } from "../store";
 import { Btn, Icon } from "../ui/kit";
@@ -17,8 +17,27 @@ function Bars({ xs, hot }: { xs: Bar[]; hot?: boolean }) {
   return <ul className="gbars">{xs.map((b, i) => <li key={b.name} className={hot && i === 0 && b.v !== null ? "hot" : ""}><span>{b.name}</span><span className="bar" aria-hidden><i style={{ width: `${(b.v ?? 0) * 100}%` }} /></span><b className="num">{b.text}</b></li>)}</ul>;
 }
 
+/** לעומת לפני התוכנית: בכל מדד כמה לא ירדו, ומתוכם כמה השתפרו. צבע תמיד עם מספר ומילה */
+function Before({ n, rows }: { n: number; rows: Shift[] }) {
+  return (
+    <section className="card pad col since" aria-labelledby="since-h">
+      <div className="row sp wrap"><h2 id="since-h">לעומת לפני התוכנית</h2><span className="sm mut">{num(n)} אנשים: המדידה בכניסה מול האחרונה</span></div>
+      <ul>{rows.map((r) => (
+        <li key={r.key}><b>{r.name}</b>
+          {r.held === null ? <span className="mut">מעט נתונים</span> : <>
+            <span className="held"><strong className="num">{pct(r.held)}</strong> לא ירדו</span>
+            <span className="stk" aria-hidden><i className="u" style={{ flexGrow: r.up! }} /><i className="s" style={{ flexGrow: r.same! }} /><i className="d" style={{ flexGrow: r.down! }} /></span>
+            <span className="sm num">השתפרו {pct(r.up!)} · ירדו {pct(r.down!)}</span>
+          </>}
+        </li>))}</ul>
+      <p className="keys sm"><span><i className="u" />השתפרו</span><span><i className="s" />נשארו</span><span><i className="d" />ירדו</span></p>
+      <p className="sm mut">בלי קבוצת השוואה עוד אי אפשר לייחס את זה לסל.</p>
+    </section>
+  );
+}
+
 export function Goals({ w }: { w: World }) {
-  const d = useCalc((x) => ({ title: headline(x), gs: goals(x), c: change(x), ns: needs(x), n: byNb(x).reduce((a, b) => a + b.n, 0) }));
+  const d = useCalc((x) => ({ title: headline(x), gs: goals(x), c: change(x), s: beforeAfter(x), ns: needs(x), n: byNb(x).reduce((a, b) => a + b.n, 0) }));
   const [k, setK] = useState(d.gs[0]!.key);
   const g = d.gs.find((x) => x.key === k)!;
   const top = threeNeeds(d.ns);
@@ -31,6 +50,7 @@ export function Goals({ w }: { w: World }) {
         <p className="mut">{num(d.n)} אנשים, ו-{num(d.c.two)} מהם כבר נמדדו פעמיים. {dm(w.day)}</p>
         {top.length > 0 && <div><Btn v="main" icon="ArrowDown" onClick={() => document.getElementById("decide")?.scrollIntoView({ block: "start" })}>{top.length === 1 ? "להחלטה שמחכה" : `ל-${top.length} ההחלטות שמחכות`}</Btn></div>}
       </div>
+      {d.s.rows.length > 0 && <Before n={d.s.n} rows={d.s.rows} />}
       {([["people", "בשביל האנשים"], ["state", "בשביל המדינה"]] as const).map(([who, title]) => (
         <section key={who} className="col">
           <h2>{title}</h2>
