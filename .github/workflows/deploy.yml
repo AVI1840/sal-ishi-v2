@@ -6,7 +6,7 @@ name: Deploy to GitHub Pages
 #   site-2026-12-22:v04  האתר כפי שהיה עד 24.12.2026, ענף קפוא. גם field/, hq/ ו-offline/ שלו נשארים בכתובתם
 #   v0.5:next     גרסת 0.5 הנפרדת, לעיון בלבד, ב-/next/
 #   v0.5-merge:merge  הכלי הקיים עם מה שעבר מ-0.5, ב-/merge/
-#   booth-live:booth  גרסת הדוכן בכנס, ב-/booth/ (נבנית ב-build:booth, וכישלון בה לא עוצר את שאר האתרים)
+#   /booth/  הדוכן הישן (ענף booth-live) הוסר מהפריסה ב-25.12.2026. בכתובת יש עכשיו דף קצר עם קישור לדוכן הנוכחי, כדי שקישורים ישנים לא יישברו.
 # חזרה לגרסה הקודמת בשורש: מבטלים את ה-commit ששינה את הקובץ הזה.
 # הפריסה רצה תמיד בהקשר של main, כי סביבת github-pages מאשרת פריסה רק מ-main.
 # דחיפה ל-v0.5 מריצה את "Next build", ובסיומו הוא מפעיל את הפריסה הזו.
@@ -29,8 +29,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FIELD: "7191c5a418eec60b593075f159b104c90060cb9f"
-  SITES: "site-2026-12-22:v04 v0.5:next v0.5-merge:merge booth-live:booth"
+  FIELD: "258612f92c05d26a991b1b65055c6fff49c504e7"
+  SITES: "site-2026-12-22:v04 v0.5:next v0.5-merge:merge"
+  BOOTH_URL: "https://claude.ai/artifact/JFej9ynxFa5VEMM23vHsof"
 
 jobs:
   build-and-deploy:
@@ -84,6 +85,10 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/src-field" "$FIELD"
           (cd "$RUNNER_TEMP/src-field" && npm ci && npm run build:site)
           cp -r "$RUNNER_TEMP/src-field/dist/site/." site/
+      - name: The old booth address points to the current booth
+        run: |
+          mkdir -p site/booth
+          printf '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>מגמלה לצמיחה</title></head><body style="font-family:sans-serif;text-align:center;padding:48px 16px"><p>הדוכן של מגמלה לצמיחה עבר לכתובת חדשה.</p><p><a href="%s">לפתוח את הדוכן</a></p></body></html>' "$BOOTH_URL" > site/booth/index.html
       - name: Check the whole site in a browser before it goes up
         run: |
           set -e
