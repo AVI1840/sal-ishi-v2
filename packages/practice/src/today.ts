@@ -7,6 +7,7 @@ import { create, seedPaid } from "./generate";
 import { records } from "./records";
 import { drift, quiet, scene } from "./scene";
 import { shaped, STORY } from "./shape";
+import { untold } from "./simulate";
 import { tidy } from "./tidy";
 
 export function world(now = new Date(), policy?: Partial<Policy>): World {
@@ -36,7 +37,7 @@ export function world(now = new Date(), policy?: Partial<Policy>): World {
 export function results(now = new Date()) {
   const was = EPOCH;
   try {
-    return beforeAfter(world(now));
+    return untold(() => beforeAfter(world(now)));
   } finally {
     setEpoch(was);
   }

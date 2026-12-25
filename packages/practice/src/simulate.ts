@@ -24,6 +24,16 @@ export interface Story {
 let story: Story | null = null;
 export const tell = (s: Story) => { story = s; };
 export const scripted = (pid: string) => !!story?.is(pid);
+/** מריץ בלי הסיפור, כמו במערכת שבה הוא לא טעון */
+export function untold<T>(f: () => T): T {
+  const was = story;
+  story = null;
+  try {
+    return f();
+  } finally {
+    story = was;
+  }
+}
 
 /** מה מלווה עושה ברקע כשהיא מטפלת בפנייה: פותרת קושי, מחליפה שירות או מוסיפה. */
 function routine(w: World, p: Person, r: number) {
