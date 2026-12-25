@@ -90,7 +90,8 @@ function one(a: string, b: string): boolean {
 }
 const typo = (t: string, words: string[]) => forms(t).some((f) => f.length >= 4 && words.some((w) => w.length >= 4 && one(f, w)));
 
-function filtered(w: World, p: Person, all: Match[], f: Filter): Match[] {
+/** הסינון והמילים מתוך רשימה נתונה */
+export function among(w: World, p: Person, all: Match[], f: Filter): Match[] {
   let xs = all.filter((m) => {
     const t = tpl(m.s);
     return (!f.cat || t.cat === f.cat)
@@ -115,10 +116,10 @@ function filtered(w: World, p: Person, all: Match[], f: Filter): Match[] {
 /** חיפוש וסינון, בלי כפילות של סוג. כשאין תוצאה מוחזרת הצעה קרובה */
 export function search(w: World, p: Person, f: Filter = {}): Found {
   const all = ranked(w, p);
-  const xs: Found = filtered(w, p, all, f);
+  const xs: Found = among(w, p, all, f);
   if (xs.length || !all.length) return xs;
   // קודם מוותרים על הסינון הקטן, אחר כך על התחום, ובסוף על המילים
-  const near = [{ q: f.q, cat: f.cat }, { q: f.q }, { cat: f.cat }].filter((g) => g.q || g.cat).map((g) => filtered(w, p, all, g)).find((y) => y.length);
+  const near = [{ q: f.q, cat: f.cat }, { q: f.q }, { cat: f.cat }].filter((g) => g.q || g.cat).map((g) => among(w, p, all, g)).find((y) => y.length);
   const out: Found = near ?? pickTop(all, 3);
   out.close = true;
   return out;

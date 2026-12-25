@@ -15,6 +15,12 @@ export function act(a: Action | Guide) {
   apply(get(), a);
   emit();
 }
+/** פעולה של הדוכן על העולם, מתוך practice/booth */
+export function edit<X>(f: (w: World) => X): X {
+  const r = f(get());
+  emit();
+  return r;
+}
 export function reset() {
   world = create();
   emit();

@@ -1,5 +1,7 @@
 // השפה של מסך האזרח. העברית היא המקור, ומה שאין לו תרגום מוצג בעברית.
 import { createContext, useContext, useMemo } from "react";
+import { DOW } from "@sal-ishi/engine/util";
+import type { Service } from "@sal-ishi/engine/types";
 import { AR, RU } from "./words";
 
 export type LangId = "he" | "ar" | "ru";
@@ -37,3 +39,5 @@ export function useT(): X {
   const l = useContext(Lang);
   return useMemo(() => make(l), [l]);
 }
+/** באילו ימים ובאיזו שעה. מוצר: ביקור אחד */
+export const daysText = (x: X, s: Service) => (s.hour ? x(s.days.length > 1 ? "ימי {d}, {h}" : "יום {d}, {h}", { d: s.days.map((d) => x(DOW[d]!)).join(x(" ו")), h: s.hour }) : x("ביקור אחד בבית"));

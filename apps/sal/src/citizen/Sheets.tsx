@@ -10,10 +10,10 @@ import { DOW, rel } from "@sal-ishi/engine/util";
 import { act } from "../store";
 import { Btn, Icon, imgOf, Sheet } from "../ui/kit";
 import { compName, type P } from "./Citizen";
-import { useT, type X } from "./text";
+import { daysText, useT, type X } from "./text";
 
 type S = P & { close: () => void; done: (t: string) => void };
-export const daysText = (x: X, s: Service) => (s.hour ? x(s.days.length > 1 ? "ימי {d}, {h}" : "יום {d}, {h}", { d: s.days.map((d) => x(DOW[d]!)).join(x(" ו")), h: s.hour }) : x("ביקור אחד בבית"));
+export { daysText };
 
 export function Detail({ w, p, s, rec, close, done }: S & { s: Service; rec?: boolean }) {
   const x = useT();

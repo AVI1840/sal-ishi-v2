@@ -7,14 +7,11 @@ import type { Match } from "@sal-ishi/engine/match";
 import type { Cat, Enrollment, Service } from "@sal-ishi/engine/types";
 import { DOW, dm, rel, wd } from "@sal-ishi/engine/util";
 import { act } from "../store";
-import { Btn, Icon, IMG, imgOf } from "../ui/kit";
-import { ActivityCard, CAT_ICON } from "./ActivityCard";
+import { Btn, Icon, imgOf } from "../ui/kit";
+import { ActivityCard } from "./ActivityCard";
+import { Doors } from "./Doors";
 import type { Open, P } from "./Citizen";
 import { useT } from "./text";
-
-/** תמונה לתחום. למוצרים ולאיכות חיים סמל */
-const DOOR: Record<Cat, string | undefined> = { belonging: "games", health_function: "balance", resilience: "give", digital: "phone", prevention_products: undefined, qol: undefined };
-const CAT_LIST = Object.keys(CATS) as Cat[];
 
 /** שורת כרטיסים שנגללת לצד, בתוך עצמה */
 function Shelf({ title, more, onMore, children }: { title: string; more?: string; onMore?: () => void; children: React.ReactNode }) {
@@ -55,19 +52,7 @@ export function Market({ w, p, f, set, open, comp, under }: P & { f: Filter; set
             {[...p.goals, ...GOAL_IDS.filter((g) => !p.goals.includes(g))].map((g) => <button type="button" key={g} className="chip" aria-pressed={f.goal === g} onClick={() => { set({ ...f, goal: f.goal === g ? undefined : g }); setGoals(false); }}><Icon n={GOALS[g].icon} s={18} />{x(GOALS[g].self)}</button>)}
           </div>
         )}
-        {!f.q?.trim() && <div className="doors" role="group" aria-label={x("תחומים")}>
-          {CAT_LIST.map((c) => {
-            const count = shelf.rows.find((r) => r.cat === c)?.n ?? 0;
-            const pic = DOOR[c];
-            return (
-              <button type="button" key={c} aria-pressed={f.cat === c} disabled={!count} style={{ background: CATS[c].bg, color: CATS[c].c }} onClick={() => set({ ...f, cat: f.cat === c ? undefined : c })}>
-                {pic ? <img src={IMG[pic]} alt="" /> : <span className="ph"><Icon n={CAT_ICON[c]} s={30} /></span>}
-                <b>{x(CATS[c].short)}</b>
-                <small>{!count ? x("אין כרגע") : count === 1 ? x("אפשרות אחת") : x("{n} אפשרויות", { n: count })}</small>
-              </button>
-            );
-          })}
-        </div>}
+        {!f.q?.trim() && <Doors cat={f.cat} count={(c) => shelf.rows.find((r) => r.cat === c)?.n ?? 0} onPick={(cat) => set({ ...f, cat })} />}
       </section>
       {under}
       {limit && <section className="help"><Icon n="ShieldCheck" s={26} /><p>{p.limit!.st === "ask" ? x("פעילות גופנית לא מוצגת עד ש{c} תברר מה מתאים לך.", { c: comp }) : x("כמו שסיכמת עם {c}, פעילות גופנית לא מוצגת כאן.", { c: comp })}</p></section>}
