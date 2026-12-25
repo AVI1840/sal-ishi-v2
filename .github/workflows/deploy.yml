@@ -1,11 +1,13 @@
 name: Deploy to GitHub Pages
 
-# האתר בנוי מכמה גרסאות זו לצד זו. SITES היא רשימת "ref:נתיב":
-#   main:.        הגרסה היציבה בשורש (היום 0.4)
+# האתר בנוי מכמה גרסאות זו לצד זו. FIELD היא הגרסה שבשורש, נעולה ל-commit אחד שאושר:
+#   /        המערכת, /show/ המסלול המודרך. נבנים ב-build:site.
+# SITES היא רשימת "ref:נתיב" של הגרסאות הקודמות:
+#   site-2026-12-22:v04  האתר כפי שהיה עד 24.12.2026, ענף קפוא. גם field/, hq/ ו-offline/ שלו נשארים בכתובתם
 #   v0.5:next     גרסת 0.5 הנפרדת, לעיון בלבד, ב-/next/
 #   v0.5-merge:merge  הכלי הקיים עם מה שעבר מ-0.5, ב-/merge/
 #   booth-live:booth  גרסת הדוכן בכנס, ב-/booth/ (נבנית ב-build:booth, וכישלון בה לא עוצר את שאר האתרים)
-# בהחלפה (אחרי שער הבדיקה): "main:. v0.4-stable:v04".
+# חזרה לגרסה הקודמת בשורש: מבטלים את ה-commit ששינה את הקובץ הזה.
 # הפריסה רצה תמיד בהקשר של main, כי סביבת github-pages מאשרת פריסה רק מ-main.
 # דחיפה ל-v0.5 מריצה את "Next build", ובסיומו הוא מפעיל את הפריסה הזו.
 
@@ -27,7 +29,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SITES: "main:. v0.5:next v0.5-merge:merge booth-live:booth"
+  FIELD: "35a22c614f36e52178a3aaca8de315dc933b247e"
+  SITES: "site-2026-12-22:v04 v0.5:next v0.5-merge:merge booth-live:booth"
 
 jobs:
   build-and-deploy:
@@ -45,7 +48,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Build every site
         id: build
         run: |
@@ -74,6 +77,19 @@ jobs:
             echo "$ref -> /$dest ($sha)"
             if [ "$dest" = merge ]; then echo "merge_sha=$sha" >> "$GITHUB_OUTPUT"; fi
           done
+      - name: The system at the root, and the older version's own addresses
+        run: |
+          set -e
+          for d in field hq offline; do cp -r "site/v04/$d" "site/$d"; done
+          git worktree add --detach "$RUNNER_TEMP/src-field" "$FIELD"
+          (cd "$RUNNER_TEMP/src-field" && npm ci && npm run build:site)
+          cp -r "$RUNNER_TEMP/src-field/dist/site/." site/
+      - name: Check the whole site in a browser before it goes up
+        run: |
+          set -e
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node "$RUNNER_TEMP/src-field/apps/sal/ops/site.cjs" "$PWD/site"
       - uses: actions/configure-pages@v4
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -102,7 +118,7 @@ jobs:
       - name: Every site answers
         run: |
           base="${PAGES_URL%/}/"
-          for path in "" next/ merge/ merge/hq/ merge/field/; do
+          for path in "" show/ v04/ next/ merge/ merge/hq/ merge/field/; do
             curl -fsS -o /dev/null "$base$path" && echo "ok /$path"
           done
       - name: /merge/ is the new build and reads right
