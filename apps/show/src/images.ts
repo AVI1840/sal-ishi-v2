@@ -12,4 +12,6 @@ import hWalk from "./assets/haim/walk.webp";
 
 export const H = { alone: hAlone, chess: hChess, face: hFace, family: hFamily, friends: hFriends, gym: hGym, home: hHome, ronit: hRonit, walk: hWalk };
 const MINE: Record<string, string> = { club: hFriends, games: hChess, memory: hChess, gym: hGym, walk: hWalk, phone1: hFamily, support: hFamily, chair: hHome, bars: hHome };
+// בתמונה הגדולה כתוב "חיים", ולכן רק תמונות שלו. לפעילות בלי תמונה שלו מוצג חיים בין חברים
+export const heroOf = (t: { key: string }) => MINE[t.key] ?? hFriends;
 export const imgOf = (t: { key: string; img: string }) => MINE[t.key] ?? IMG[t.img]!;

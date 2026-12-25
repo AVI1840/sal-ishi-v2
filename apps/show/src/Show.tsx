@@ -12,7 +12,7 @@ import type { BarrierId, GoalId, Person, World } from "@sal-ishi/engine/types";
 import { DOW, num, pct } from "@sal-ishi/engine/util";
 import { act, reset, useCalc, useWorld } from "./store";
 import { Btn, Icon, IMG, Mark, Meter, Tag } from "../../sal/src/ui/kit";
-import { H, imgOf } from "./images";
+import { H, heroOf, imgOf } from "./images";
 import { Shop } from "./Shop";
 import "./show.css";
 
@@ -138,7 +138,7 @@ function Haim({ w, h, ph, picked, toggle, shop, slip, tell, why, busy, next }: {
   const home = xs.map((e) => tpl(svcOf(w, e.svc))).filter((t) => t.kind === "product");
   const lastOf = [...xs].reverse().find((e) => tpl(svcOf(w, e.svc)).kind !== "product");
   const last = lastOf ? tpl(svcOf(w, lastOf.svc)) : null;
-  const hero = ph === "pick" || !last ? H.alone : bad ? H.alone : ph === "back" ? imgOf(tpl(svcOf(w, (xs.find((e) => e.buddy) ?? lastOf!).svc))) : imgOf(last);
+  const hero = ph === "pick" || !last ? H.alone : bad ? H.alone : ph === "back" ? heroOf(tpl(svcOf(w, (xs.find((e) => e.buddy) ?? lastOf!).svc))) : heroOf(last);
   return (
     <>
       <figure className="hero"><img key={hero} src={hero} alt="" /><figcaption><b>חיים</b><span>הטלפון שלו</span></figcaption></figure>
