@@ -7,7 +7,6 @@ import { ready } from "@sal-ishi/engine/fit";
 import { needs, works } from "@sal-ishi/engine/metrics";
 import { HAIM, RONIT, slipOf, waiting } from "@sal-ishi/practice/story";
 import { ideas, journey, more, summary, type Idea } from "@sal-ishi/practice/booth";
-import { results as overall } from "@sal-ishi/practice/today";
 import { today } from "@sal-ishi/engine/triage";
 import type { BarrierId, GoalId, Person, World } from "@sal-ishi/engine/types";
 import { DOW, num, pct } from "@sal-ishi/engine/util";
@@ -292,7 +291,7 @@ function Land({ why, finish }: { why: BarrierId | null; finish: () => void }) {
   );
 }
 
-/** הסיכום: מה השתנה אצל חיים, ומה השתנה אצל כולם לעומת לפני התוכנית */
+/** הסיכום: מה השתנה אצל חיים. תוצאה של כולם מוצגת רק מנתוני פיילוט אמיתיים (evidence), לא מנתוני הדגמה. */
 /** החזון שבסוף המסלול. רק התחום הראשון בנוי ומודגם, והשאר מסומנים כשלב לבחינה. */
 const LIVES = [
   { area: "זקנה", from: "מסיעוד", to: "לחיים פעילים", here: true },
@@ -321,10 +320,6 @@ function Vision() {
 function End({ w, restart }: { w: World; restart: () => void }) {
   const h = person(w, HAIM);
   const xs = active(h);
-  const all = useMemo(() => overall(), []);
-  const row = (k: string) => all.rows.find((r) => r.key === k);
-  const self = row("self");
-  const results = ([["out", "יוצאים יותר מהבית"], ["people", "נפגשים עם יותר אנשים"], ["move", "עושים יותר פעילות גופנית"], ["choice", "מחליטים יותר בעצמם"]] as const).flatMap(([k, text]) => { const v = row(k)?.up; return v == null ? [] : [{ big: pct(v), text }]; });
   return (
     <main className="fin">
       <header>
@@ -345,14 +340,6 @@ function End({ w, restart }: { w: World; restart: () => void }) {
             {evidence.lead && <p>{evidence.lead}</p>}
             <ul>{evidence.items.map((x) => <li key={x.big}><b className="num">{x.from && <s>{x.from}<Icon n="ArrowLeft" s={22} /></s>}{x.big}</b><span>{x.text}</span></li>)}</ul>
             <small className="mut">{evidence.source}</small>
-          </section>
-        )}
-        {self?.held != null && (
-          <section className="card pad col res">
-            <div className="row sp wrap"><h2><i className="num">{evidence ? 3 : 2}</i>אצל כולם: לעומת לפני התוכנית</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
-            <p className="hl"><b className="num">{pct(self.held)}</b><span>שמרו על התפקוד העצמאי או השתפרו<small>{pct(self.down!)} ירדו</small></span></p>
-            <ul>{results.map((x) => <li key={x.text}><b className="num">{x.big}</b><span>{x.text}</span></li>)}</ul>
-            <small className="mut">{num(all.n)} אנשים שנמדדו פעמיים: בכניסה ואחרי כמה חודשים. בלי קבוצת השוואה עוד אי אפשר לייחס את זה לסל.</small>
           </section>
         )}
       </div>
