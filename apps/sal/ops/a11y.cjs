@@ -32,7 +32,7 @@ async function main() {
       await p.goto(page);
       await p.locator(".enter button").first().waitFor();
       await check(p, `${size}: כניסה`);
-      const roles = await p.locator(".enter button b").allInnerTexts();
+      const roles = [...new Set(await p.locator(".enter button b").allTextContents())];
       for (const role of roles) {
         await p.evaluate(() => { sessionStorage.clear(); });
         await p.goto(page);
@@ -44,7 +44,11 @@ async function main() {
         const names = (await nav.allInnerTexts()).map((x) => x.split("\n")[0].trim()).filter(Boolean);
         for (const name of names.length ? names : [""]) {
           if (name === "עוד") continue;
-          if (name) await nav.filter({ hasText: name }).first().click();
+          // דלת שנפתחת בעמוד פנימי: בטלפון העמוד הזה חוזר אל "עוד" אחרי שעוברים ממנו
+          if (name && !(await nav.filter({ hasText: name }).count())) {
+            await p.locator(".ws>nav>button", { hasText: "עוד" }).click();
+            await p.locator(".ws").getByRole("button", { name }).filter({ visible: true }).last().click();
+          } else if (name) await nav.filter({ hasText: name }).first().click();
           await check(p, `${size}: ${role}, ${name}`);
         }
         const pay = p.getByRole("button", { name: /פירוק הסכום/ }).first();
