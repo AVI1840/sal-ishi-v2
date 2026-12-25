@@ -293,6 +293,31 @@ function Land({ why, finish }: { why: BarrierId | null; finish: () => void }) {
 }
 
 /** הסיכום: מה השתנה אצל חיים, ומה השתנה אצל כולם לעומת לפני התוכנית */
+/** החזון שבסוף המסלול. רק התחום הראשון בנוי ומודגם, והשאר מסומנים כשלב לבחינה. */
+const LIVES = [
+  { area: "זקנה", from: "מסיעוד", to: "לחיים פעילים", here: true },
+  { area: "עבודה", from: "מאבטלה", to: "לתעסוקה", here: false },
+  { area: "נכות ומוגבלות", from: "מנכות ומוגבלות", to: "לעצמאות ושיקום", here: false },
+];
+const METHOD = ["האדם במרכז", "תקציב אישי ובחירה", "ליווי", "תשלום על מה שבוצע", "מדידה מול יעד"];
+
+function Vision() {
+  return (
+    <section className="vis" aria-labelledby="vis-h">
+      <div>
+        <div className="hd"><p>שירות ציבורי 2.0: מגמלה לצמיחה</p><h2 id="vis-h">מערכת הפעלה משופרת לאזרח בישראל</h2><span>לא רק גמלה, אלא דרך: שירות שמותאם לאתגר החיים של האדם ונמדד בתוצאה.</span></div>
+        <ul>{LIVES.map((x) => (
+          <li key={x.area} className={x.here ? "here" : ""}>
+            <div className="row sp wrap"><b>{x.area}</b><em>{x.here ? "מודגם כאן" : "השלב הבא לבחינה"}</em></div>
+            <p><span>{x.from}</span> <strong>{x.to}</strong></p>
+          </li>
+        ))}</ul>
+        <p className="way"><b>אותה שיטה:</b>{METHOD.map((m) => <span key={m}>{m}</span>)}</p>
+      </div>
+    </section>
+  );
+}
+
 function End({ w, restart }: { w: World; restart: () => void }) {
   const h = person(w, HAIM);
   const xs = active(h);
@@ -331,6 +356,7 @@ function End({ w, restart }: { w: World; restart: () => void }) {
           </section>
         )}
       </div>
+      <Vision />
     </main>
   );
 }

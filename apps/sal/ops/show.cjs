@@ -83,6 +83,13 @@ async function main() {
         const end = await p.locator(".fin").innerText();
         for (const x of ["אצל חיים: לפני ואחרי", "לעומת לפני התוכנית", "שמרו על התפקוד העצמאי או השתפרו", "בלי קבוצת השוואה", "נתונים בדויים"]) must(end.includes(x), `בסיכום חסר: ${x}`);
         must(!/נשאר לספק|נשאר לבנות/.test(end), "בסיכום אין רשימת מה נשאר לבנות");
+        // שום דבר בחזון לא עולה על שכנו
+        must(await p.locator(".vis").evaluate((v) => { const k = [...v.firstElementChild.children].map((e) => e.getBoundingClientRect()); const t = [...v.firstElementChild.firstElementChild.children].map((e) => e.getBoundingClientRect()); return k.every((r, i) => !i || r.top >= k[i - 1].bottom) && t.every((r) => r.bottom <= k[0].bottom && r.height > 0); }), "בחזון יש טקסטים שעולים זה על זה");
+        // החזון: שירות ציבורי 2.0. רק הזקנה מודגמת, שני התחומים האחרים מסומנים כשלב לבחינה
+        const vis = await p.locator(".vis").innerText();
+        for (const x of ["מערכת הפעלה משופרת לאזרח בישראל", "שירות ציבורי 2.0", "מגמלה לצמיחה", "מאבטלה לתעסוקה", "מנכות ומוגבלות לעצמאות ושיקום"]) must(vis.includes(x), `בחזון חסר: ${x}`);
+        must((await p.locator(".vis li", { hasText: "מודגם כאן" }).count()) === 1, "רק תחום אחד מסומן כמודגם");
+        must((await p.locator(".vis li", { hasText: "השלב הבא לבחינה" }).count()) === 2, "שני תחומים מסומנים כשלב לבחינה");
       };
 
       // מסלול ראשון: בוחרים ביד
