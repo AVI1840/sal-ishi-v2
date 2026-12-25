@@ -7,7 +7,7 @@ import { away, correct, enrolled, sesKey, session } from "./attendance";
 import { adjust, agreed, covered, settle, sign, total } from "./billing";
 import { disputes, isHeld, vKey } from "./verify";
 import { NOW, type Ctx } from "./version";
-import { active, capOf, compNow, everyone, live, priceOf, ptsOf, recorded, runs, say, sessions, svcOf, tpl } from "./core";
+import { active, capOf, compNow, everyone, live, priceOf, ptsOf, recorded, runs, say, sessions, svcOf, tpl, isOff } from "./core";
 import { CASE, cases, orders } from "./fit";
 import { byNb, scale, supply } from "./metrics";
 import { fund, outliers, reqs, reqText, sugs, sugType } from "./policy";
@@ -440,7 +440,9 @@ export function jobs(w: World, nb?: string): Job[] {
     const r = session(w, x.svc, x.day);
     out.push({ key: `fix|${x.id}`, kind: "fix", nb: s.nb, when: 0, size: 70, ask: x.id, svc: x.svc, day: x.day, title: `${r ? "בקשת תיקון נוכחות" : "בקשה לדווח באיחור"}: ${tpl(s).short}, ${nm(s.nb)}`, why: `${dm(x.day)}: ${r ? `${r.came.length} הגיעו` : "לא דווח"}, ומבקשים לרשום ${x.came.length} הגיעו. ${s.provider}: ${x.why}` });
   }
-  return out.sort((a, b) => a.when - b.when || b.size - a.size);
+  // כשסוכן העדכון כבוי אין תזכורות לספקים. מה שדחוף נשאר ברשימה
+  const list = isOff(w, "update") ? out.filter((j) => !(j.kind === "doc" && j.when === 1)).map((j) => ({ ...j, nag: undefined })) : out;
+  return list.sort((a, b) => a.when - b.when || b.size - a.size);
 }
 
 /** הפעולות של התפעול. מחזיר טקסט ליומן, או ריק אם הפעולה לא חוקית */

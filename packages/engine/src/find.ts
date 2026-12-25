@@ -2,7 +2,7 @@
 import { capOf, sessions, svcOf, tpl } from "./core";
 import { CATS } from "./data";
 import { swaps } from "./fit";
-import { ranked, recommend, type Match } from "./match";
+import { pickTop, ranked, recommend, type Match } from "./match";
 import type { Cat, Enrollment, GoalId, Person, Service, Template, World } from "./types";
 import { wd } from "./util";
 
@@ -119,7 +119,7 @@ export function search(w: World, p: Person, f: Filter = {}): Found {
   if (xs.length || !all.length) return xs;
   // קודם מוותרים על הסינון הקטן, אחר כך על התחום, ובסוף על המילים
   const near = [{ q: f.q, cat: f.cat }, { q: f.q }, { cat: f.cat }].filter((g) => g.q || g.cat).map((g) => filtered(w, p, all, g)).find((y) => y.length);
-  const out: Found = near ?? recommend(w, p, 3);
+  const out: Found = near ?? pickTop(all, 3);
   out.close = true;
   return out;
 }

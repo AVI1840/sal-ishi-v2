@@ -1,7 +1,7 @@
 // תמונת המטה: הכול מחושב מאותם אירועים שהמלווה והאזרח רואים, ומוצג מצטבר בלבד.
 import { allTpl } from "./catalog";
 import { ASK, BASE, CAT_IDS, CATS, FLOOR, MEASURE_EVERY, SMALL, T, TPL, WALLET, COST } from "./data";
-import { active, came, capOf, counts, live, runs, svcOf, tpl, course, util30 } from "./core";
+import { active, came, capOf, counts, live, runs, svcOf, tpl, course, util30, isOff } from "./core";
 import { cancelRate, waiting } from "./world";
 import { kept } from "./match";
 import { flag, REASON } from "./triage";
@@ -140,7 +140,7 @@ export const needs = agg("needs", (w: World): Need[] => {
       const ask = w.asked[`${nb.id}|${t.key}`] ?? 0;
       const c = sup.find((x) => x.nb === nb.id && x.cat === t.cat)!;
       const have = w.services.filter((s) => s.nb === nb.id && s.tpl === t.key && s.status !== "closed");
-      if (done(`open|${nb.id}|${t.key}`)) continue;
+      if (isOff(w, "map") || done(`open|${nb.id}|${t.key}`)) continue;
       // ביקוש גדול מגיע להחלטה גם כשהתחום כבר עומד במינימום
       if (wt + ask < 7 || (!wt && c.ok && ask < BIG_ASK)) continue;
       const month = Math.round(4.33 * t.price * Math.min(t.cap, wt + ask));

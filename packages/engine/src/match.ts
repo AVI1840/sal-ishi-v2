@@ -2,7 +2,7 @@
 import { allTpl } from "./catalog";
 import { prefs } from "./prefs";
 import { BARRIERS, BASE, GOALS, TPL } from "./data";
-import { check, hits, runs, say, svcOf, tpl, type Block, course } from "./core";
+import { check, hits, isOff, runs, say, svcOf, tpl, type Block, course } from "./core";
 import type { BarrierId, Person, Service, World } from "./types";
 import { pct } from "./util";
 
@@ -59,6 +59,9 @@ export function kept(w: World, key: string, b?: BarrierId | null): Kept {
   return cache.m.get(b ? `${key}|${b}` : key) ?? { n: 0, kept: 0 };
 }
 
+/** הציון: ממוצע חמשת השיקולים לפי המשקלות שלהם */
+export const weigh = (layers: Layer[]) => layers.reduce((a, l) => a + l.score * l.weight, 0) / layers.reduce((a, l) => a + l.weight, 0);
+
 export function match(w: World, p: Person, s: Service, light = false): Match {
   const t = tpl(s);
   const r = w.rules.weights;
@@ -91,8 +94,7 @@ export function match(w: World, p: Person, s: Service, light = false): Match {
     { id: "social", name: "ניסיון של אחרים", score: social, weight: r.social, text: st },
     { id: "proximity", name: "קרבה", score: near, weight: r.proximity, text: stay ? "מגיע הביתה" : `${s.walk} דקות הליכה` },
   ];
-  const tot = layers.reduce((a, l) => a + l.weight, 0);
-  const score = layers.reduce((a, l) => a + l.score * l.weight, 0) / tot;
+  const score = weigh(layers);
   const bits: string[] = [];
   if (g) bits.push(say(p, "אמרת שחשוב לך ", "אמרת שחשוב לך ") + GOALS[g].self);
   if (solves.includes("fall") && t.kind === "product") bits.push(t.key === "bars" ? "פחות סיכוי ליפול בבית" : "עזרה בלחיצה אחת, בבית ובחוץ");
@@ -116,11 +118,12 @@ export function ranked(w: World, p: Person, light = false): Match[] {
     .sort((a, b) => b.score - a.score);
 }
 /** ההמלצות: הכי מתאים, אחד מכל תחום, ורק מה שאפשר להירשם אליו (או להמתין). */
-export function recommend(w: World, p: Person, n = 3): Match[] {
+export const recommend = (w: World, p: Person, n = 3): Match[] => (isOff(w, "match") ? [] : pickTop(ranked(w, p), n));
+export function pickTop(rows: Match[], n: number): Match[] {
   const out: Match[] = [];
   const cats = new Set<string>();
   const types = new Set<string>();
-  for (const m of ranked(w, p)) {
+  for (const m of rows) {
     const t = tpl(m.s);
     if (t.cat === "qol" || cats.has(t.cat) || types.has(t.key) || (m.block && m.block.code !== "full")) continue;
     cats.add(t.cat);

@@ -1,6 +1,6 @@
 // כל פעולה נבדקת לפני שהיא נרשמת. קודם הצורה (סוג וטווח), ואחרי ההרשאה גם התוכן והמצב.
 // כל סוג פעולה חייב שורה כאן: סוג בלי בדיקה לא עובר typecheck.
-import { BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
+import { AGENT_IDS, BARRIER_IDS, DEFAULT_RULES, GOAL_IDS, T } from "./data";
 import type { User } from "./access";
 import { countBlock, happened, sameCount, session, guestBlock } from "./attendance";
 import { handled } from "./billing";
@@ -37,7 +37,8 @@ const FIX = by("k", {
 });
 const ROW = obj({ ext: id, first: str(60), last: str(60), g: oneOf(["m", "f"]), age: int(0, 130), level: oneOf([1, 2, 3]), lang: str(30), phone: str(30), alone: bool, mobility: oneOf(["walk", "walker", "home"]) });
 /** ערכי הכללים: אותם שדות כמו בברירת המחדל. ריק (null) מותר במה שעוד לא הוכרע */
-const like = (x: unknown): Sch => (x && typeof x === "object" ? obj({}, Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "halfTo" ? oneOf(["full", "light", null]) : like(v)]))) : typeof x === "boolean" ? bool : nullable(num(0, 1e6)));
+const fields = (x: object): Record<string, Sch> => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "halfTo" ? oneOf(["full", "light", null]) : like(v)]));
+const like = (x: unknown): Sch => (x && typeof x === "object" ? obj({}, fields(x)) : typeof x === "boolean" ? bool : nullable(num(0, 1e6)));
 
 
 const shape = (fields: Record<string, Sch>, optional: Record<string, Sch> = {}) => obj({ t: str(20), ...fields }, optional);
@@ -84,7 +85,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   fixset: shape({ id, ok: bool, why: TEXT }),
   guest: shape({ svc: id, day, pid: id }),
   decide: shape({ key: str(200, 1), choice: str(80, 1) }),
-  rules: shape({ rules: like(DEFAULT_RULES), label: str(200) }),
+  rules: shape({ rules: obj({}, { ...fields(DEFAULT_RULES), off: arr(oneOf(AGENT_IDS), AGENT_IDS.length) }), label: str(200) }),
   view: shape({ pid: id }),
   catalog: shape({ rows: arr(obj({ code: str(20, 1), name: str(60, 2), cat: oneOf(["belonging", "health_function", "resilience", "digital", "prevention_products", "qol"]), kind: oneOf(["group", "small", "single", "home", "remote", "product"]), price: num(1, 2000), cap: int(1, 500), body: bool, classes: bool }, { desc: str(200) }), 500) }),
   edit: shape({ pid: id }, { phone: PHONE, address: str(120), contact: obj({ name: str(60), rel: str(30), phone: PHONE }), lang: str(30, 1) }),

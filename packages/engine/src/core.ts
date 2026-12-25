@@ -1,6 +1,6 @@
 // חישובים על אדם ושירות: ארנק, מפגשים, אפשרות הרשמה, סיכוי הגעה. בלי מצב פנימי.
 import { isBody, BARRIERS, COPAY, PRODUCT_CAP, QOL_CAP, T, WALLET } from "./data";
-import type { BarrierId, Enrollment, Person, Service, Template, World } from "./types";
+import type { BarrierId, Enrollment, Person, Service, Template, World, AgentId } from "./types";
 import { clamp, monthEnd, monthStart, sum, wd } from "./util";
 
 /** מה שהסל משלם על פעם אחת: המחיר פחות ההשתתפות העצמית */
@@ -23,6 +23,8 @@ export function svcOf(w: World, id: string): Service {
 }
 export const person = (w: World, id: string) => w.people.find((p) => p.id === id)!;
 export const open = (p: Person): BarrierId[] => p.barriers.filter((b) => b.solved === undefined).map((b) => b.id);
+/** האם הסוכן כובה בהגדרות */
+export const isOff = (w: World, id: AgentId) => !!w.rules.off?.includes(id);
 export const active = (p: Person) => p.enr.filter((e) => e.status === "active");
 
 /** ימי המפגשים של שירות בין from (כולל) ל-to (לא כולל) */

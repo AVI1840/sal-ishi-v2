@@ -1,6 +1,6 @@
 // מה שהמלווה צריכה לדעת: מי אדם, מה קורה אצלו, ומה כדאי לעשות. הכול לפי כללים גלויים, ושום דבר לא נרשם לבד.
 import { stageOf, suggestStage } from "./care";
-import { active, came, compNow, hits, open, svcOf, tpl, trailing, util30 } from "./core";
+import { active, came, compNow, hits, isOff, open, svcOf, tpl, trailing, util30 } from "./core";
 import { ASK, BARRIERS } from "./data";
 import { helpers, options, type Option } from "./fixes";
 import { kept, recommend } from "./match";
@@ -62,8 +62,8 @@ export interface Focus {
   wins: FocusRow[];
 }
 /** ירידה של 40% ומעלה, ארבעה שבועות מול ארבעה. מתחת לשלוש הגעות אין ממה לרדת */
-const DROP = 0.6;
-const MIN_BEFORE = 3;
+export const DROP = 0.6;
+export const MIN_BEFORE = 3;
 /** כמה מדדים עלו וכמה ירדו, מהכניסה עד היום */
 function moved(p: Person) {
   const a = p.meas[0], b = p.meas.length > 1 ? p.meas.at(-1) : undefined;
@@ -156,7 +156,7 @@ export interface Idea {
   fix: Fix;
 }
 const FEW = "עוד אין מספיק ניסיון";
-const WEAK = 0.4;
+export const WEAK = 0.4;
 /** על מה אפשר לסמוך: כמה מאלה עם אותו קושי התמידו. פחות מעשרה אנשים אינם ניסיון */
 function proof(w: World, key: string, b?: BarrierId): string {
   const k = b ? kept(w, key, b) : kept(w, key);
@@ -173,6 +173,7 @@ export function ideas(w: World, p: Person, item?: Item | null): Idea[] {
   const missed = stuck ? `${trailing(stuck)} מפגשים ברצף בלי הגעה ל${shortOf(w, stuck)}` : "";
   const out: Idea[] = [];
   const push = (option: Option, x: Omit<Idea, "id" | "option" | "fix">) => {
+    if (isOff(w, x.agent === "מוטיבציה" ? "motivate" : "match")) return;
     if (out.length < 3 && !out.some((o) => o.option.id === option.id || (option.s && o.option.s?.id === option.s.id && o.option.fix.k === option.fix.k))) out.push({ id: option.id, option, fix: option.fix, ...x });
   };
   // תמיכה בקושי: להגיע למה שכבר בסל

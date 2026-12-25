@@ -504,7 +504,9 @@ export function apply(w: World, a: Action, ctx: Ctx = NOW): void {
       return;
     }
     case "rules": {
-      w.rules = { ...w.rules, ...a.rules, version: w.rules.version + 1 };
+      const { past: _, ...next } = a.rules;
+      const { past, version, ...old } = w.rules;
+      w.rules = { ...old, ...next, version: version + 1, past: [...(past ?? []), { version, day: w.day, label: a.label, rules: old }].slice(-20) };
       log(w, { role: "state", who: "מטה התוכנית", kind: "decision", text: a.label });
       return;
     }

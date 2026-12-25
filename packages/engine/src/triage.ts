@@ -1,7 +1,7 @@
 // למי לפנות היום ולמה. כלל אחד לכל סיבה, לפי סדר חומרה קבוע וגלוי.
 import { tplBy } from "./catalog";
 import { isBody, MEASURE_EVERY, T, WALLET } from "./data";
-import { active, compNow, hits, lastCame, svcOf, tpl, trailing, util30 } from "./core";
+import { active, compNow, hits, isOff, lastCame, svcOf, tpl, trailing, util30 } from "./core";
 import { backAt, regress, slipping, stageDue, stageOf, stepDue, suggestStage, STAGE } from "./care";
 import { idle } from "./policy";
 import type { Person, World } from "./types";
@@ -104,9 +104,11 @@ export function flag(w: World, p: Person): Item | null {
   if (stepDue(w, p)) return mk("half", 30, p.joined + lightAfter, "מועד המעבר לליווי מצומצם", util30(w, p) < backAt(w) ? "לפי המסלול הגיע הזמן, אבל השימוש נמוך. ההצעה: להישאר בליווי מלא ולבדוק שוב בעוד רבעון." : "לפי המסלול עוברים לשיחה תקופתית ולמענה להתרעות. השימוש יציב.", "להחליט יחד, ולרשום גם אם נשארים");
   if (!light && p.route?.id !== "step" && m >= lightAfter && m < lightAfter + 20 && h < p.joined + lightAfter - 2) return mk("half", 26, p.joined + lightAfter, "חצי שנה בתוכנית", p.route?.id === "full" ? "במסלול הזה הליווי המלא נמשך. מעבר לליווי מצומצם רק לבקשת האדם." : halfTo === "light" ? "ברירת המחדל היא מעבר לליווי מצומצם, למי שמתאים לו." : halfTo === "full" ? "ברירת המחדל היא המשך ליווי מלא. מי שמבקש יכול לעבור לליווי מצומצם." : "ברירת המחדל עוד לא נקבעה. אפשר להמשיך, או לעבור לליווי מצומצם.", "לבחור יחד איך ממשיכים");
   const ms = p.meas[p.meas.length - 1];
-  if (!ms && m >= 7) return mk("measure", 24, p.joined + 7, "חסרה מדידת כניסה", "בלי מדידה בהתחלה אי אפשר לדעת מה השתנה.", "למלא שש שאלות בשיחה");
-  const next = nextMeasure(p);
-  if (next !== null && w.day >= next + 10) return mk("measure", 20, next, "הגיע הזמן למדידה חוזרת", `המדידה האחרונה ${ago(w.day - ms.day)}.`, "למלא שש שאלות בשיחה");
+  if (!isOff(w, "measure")) {
+    if (!ms && m >= 7) return mk("measure", 24, p.joined + 7, "חסרה מדידת כניסה", "בלי מדידה בהתחלה אי אפשר לדעת מה השתנה.", "למלא שש שאלות בשיחה");
+    const next = nextMeasure(p);
+    if (next !== null && w.day >= next + 10) return mk("measure", 20, next, "הגיע הזמן למדידה חוזרת", `המדידה האחרונה ${ago(w.day - ms!.day)}.`, "למלא שש שאלות בשיחה");
+  }
   if (w.day - h >= 14 && regress(w, p)) { const s = stageOf(p)!; const g = suggestStage(w, p); return mk("regress", 38, w.day - 3, `אושר שלב ${s.n}, ${STAGE[s.n].name}. הסימנים מתאימים לשלב ${g.n}`, `${g.why.join(". ")}.`, "לברר מה קרה, ולעדכן שלב אם צריך"); }
   const sd = stageDue(w, p);
   if (sd !== null && w.day >= sd) { const s = stageOf(p); return mk("stage", 18, sd, s ? `השלב עודכן לאחרונה ${ago(w.day - s.day)}` : "עוד לא נקבע שלב", "המערכת מציעה שלב לפי ההגעות, ואת מאשרת או משנה.", "לאשר שלב, לחיצה אחת"); }

@@ -525,6 +525,18 @@ export interface Rules {
   learn: boolean;
   policy: Policy;
   version: number;
+  /** סוכנים כבויים. אין שדה: הכול פועל */
+  off?: AgentId[];
+  /** הערכים של גרסאות קודמות. נשמר במערכת, ולא נשלח מהדפדפן */
+  past?: RulesPast[];
+}
+export type AgentId = "map" | "update" | "match" | "motivate" | "measure";
+export interface RulesPast {
+  version: number;
+  /** מתי הוחלפה, ומה השתנה אז */
+  day: number;
+  label: string;
+  rules: Omit<Rules, "version" | "past">;
 }
 
 export interface Decision {

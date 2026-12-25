@@ -3,9 +3,8 @@ import { allTpl } from "@sal-ishi/engine/catalog";
 import { capOf, live, tpl } from "@sal-ishi/engine/core";
 import { BARRIERS, BARRIER_IDS, BASE, CATS, CAT_IDS, FIRST_DAYS, FLOOR, SMALL, TPL } from "@sal-ishi/engine/data";
 import { fair, OVER, overs, ready } from "@sal-ishi/engine/fit";
-import { ranked } from "@sal-ishi/engine/match";
 import { byNb, cell, change, needs, outcome, scale, supply, trend, works, type Need } from "@sal-ishi/engine/metrics";
-import type { BarrierId, Rules, World } from "@sal-ishi/engine/types";
+import type { BarrierId, World } from "@sal-ishi/engine/types";
 import { dm, DOWS, num, pct, rel } from "@sal-ishi/engine/util";
 import { go } from "../nav";
 import { act, useCalc, useWorld } from "../store";
@@ -13,27 +12,31 @@ import { Btn, Icon, Tag, Trend } from "../ui/kit";
 import { Shell } from "../ui/Shell";
 import { Suppliers } from "../manage/Suppliers";
 import { Goals } from "./Goals";
-import { Kpis, PolicyView } from "./Kpis";
+import { Kpis } from "./Kpis";
+import { Backstage } from "./Backstage";
+import { net } from "../link";
 import { Learned } from "./Learned";
 import { Places } from "./Places";
 
 /** כל מה שהיה במטה, מאחורי "המספרים המלאים" */
-const FULL: [string, string][] = [["now", "תמונת מצב"], ["supply", "היצע וחוסרים"], ["kpis", "מדדים"], ["works", "תוצאות והוגנות"], ["scale", "הרחבה"], ["rules", "כללים ובקרה"]];
+const FULL: [string, string][] = [["now", "תמונת מצב"], ["supply", "היצע וחוסרים"], ["kpis", "מדדים"], ["works", "תוצאות והוגנות"], ["scale", "הרחבה"]];
 
 export function State({ view }: { view: string }) {
   const w = useWorld();
   const n = useCalc((x) => needs(x).length);
   const v = view === "numbers" ? "now" : view;
   const full = FULL.some((x) => x[0] === v);
+  // "כללים ובקרה" נמצא עכשיו בהגדרות של "מאחורי הקלעים"
+  const back = v === "rules" ? "set" : v === "back" ? "agents" : v.startsWith("back_") ? v.slice(5) : "";
   return (
     <Shell
-      base="state" cur={full ? "numbers" : v || "goals"} who={{ name: "מטה התוכנית", role: "נתונים מצטברים", first: "מ", last: "" }}
-      items={[["goals", "מטרות התוכנית", "Target", n || undefined], ["places", "איפה להתמקד", "MapPin"], ["learn", "מה למדנו", "Lightbulb"], ["suppliers", "ניהול ספקים", "Handshake"], ["numbers", "המספרים המלאים", "Table"]]}
+      base="state" cur={full ? "numbers" : back ? "back" : v || "goals"} who={{ name: "מטה התוכנית", role: "נתונים מצטברים", first: "מ", last: "" }}
+      items={[["goals", "מטרות התוכנית", "Target", n || undefined], ["places", "איפה להתמקד", "MapPin"], ["learn", "מה למדנו", "Lightbulb"], ["suppliers", "ניהול ספקים", "Handshake"], ["back", "מאחורי הקלעים", "SlidersHorizontal"], ["numbers", "המספרים המלאים", "Table"]]}
       foot={`בלי שמות ובלי תיקים. קבוצה של פחות מ-${SMALL} אנשים לא מוצגת.`}
     >
-      {v === "places" ? <Places w={w} /> : v === "learn" ? <Learned /> : v === "suppliers" ? <Suppliers w={w} can={false} /> : !full ? <Goals w={w} /> : <>
+      {v === "places" ? <Places w={w} /> : v === "learn" ? <Learned /> : v === "suppliers" ? <Suppliers w={w} can={false} /> : back ? <Backstage w={w} tab={back} can={!net.me || net.me.role === "state"} to={(t) => go(`state-back_${t}`)} /> : !full ? <Goals w={w} /> : <>
         <div className="chips sub" role="group" aria-label="המספרים המלאים">{FULL.map(([k, t]) => <button type="button" className="chip" key={k} aria-pressed={v === k} onClick={() => go(`state-${k}`)}>{t}</button>)}</div>
-        {v === "supply" ? <Supply w={w} /> : v === "kpis" ? <Kpis /> : v === "works" ? <Works w={w} /> : v === "scale" ? <Scale /> : v === "rules" ? <RulesView w={w} /> : <Now w={w} />}
+        {v === "supply" ? <Supply w={w} /> : v === "kpis" ? <Kpis /> : v === "works" ? <Works w={w} /> : v === "scale" ? <Scale /> : <Now w={w} />}
       </>}
     </Shell>
   );
@@ -287,77 +290,4 @@ function Scale() {
       <p className="sm mut">מה החישוב מניח: אותו תמהיל שירותים וקשיים כמו כאן וקבוצות ב-85% תפוסה. הוא לא יודע לחזות מחסור במדריכים או הבדלים בין ערים.</p>
     </div>
   );
-}
-
-const W_NAMES: [keyof Rules["weights"], string][] = [["prevention", "מניעת הידרדרות"], ["motivation", "מה חשוב לאדם"], ["fit", "התאמה לקשיים"], ["social", "ניסיון של אחרים"], ["proximity", "קרבה"]];
-function RulesView({ w }: { w: World }) {
-  const [r, setR] = useState<Rules>(w.rules);
-  const [ver, setVer] = useState(w.rules.version);
-  if (ver !== w.rules.version) { setVer(w.rules.version); setR(w.rules); }
-  const dirty = JSON.stringify(r) !== JSON.stringify(w.rules);
-  const eff = useCalc((x) => {
-    if (x.agg || JSON.stringify(r) === JSON.stringify(x.rules)) return null;
-    const y: World = { ...x, rules: r };
-    const ps = x.people.filter((p) => p.nb === "pz");
-    let ch = 0;
-    const wch = JSON.stringify(r.weights) !== JSON.stringify(x.rules.weights);
-    if (wch) for (const p of ps) if (ranked(x, p, true)[0]?.s.tpl !== ranked(y, p, true)[0]?.s.tpl) ch++;
-    const a = byNb(x), b = byNb(y);
-    const s = (z: typeof a, f: (q: (typeof a)[number]) => number) => z.reduce((t, q) => t + f(q), 0);
-    return { ch, wch, n: ps.length, low: [s(a, (q) => q.low), s(b, (q) => q.low)], late: [s(a, (q) => q.late), s(b, (q) => q.late)], over: [a.filter((q) => q.load > x.rules.caseload).length, b.filter((q) => q.load > r.caseload).length] };
-  }, [JSON.stringify(r)]);
-  const log = w.log.filter((l) => l.kind === "decision" || (l.role === "system" && !l.pid)).slice().reverse();
-  const tot = W_NAMES.reduce((a, [k]) => a + r.weights[k], 0);
-  return (
-    <div className="page">
-      <div className="row sp wrap"><div><h1>כללים ובקרה</h1><p className="mut">גרסה {w.rules.version}. כל המלצה בתיק נושאת את מספר הגרסה שלה.</p></div></div>
-      <div className="two">
-        <section className="card pad col" style={{ gap: 18 }}>
-          <h2>ספים</h2>
-          <Range label="דגל אדום: ניצול נמוך" v={r.redFlag} set={(n) => setR({ ...r, redFlag: n })} min={0.2} max={0.5} step={0.05} show={pct(r.redFlag)} />
-          <Range label="תקן אנשים למלווה" v={r.caseload} set={(n) => setR({ ...r, caseload: n })} min={60} max={100} step={5} show={String(r.caseload)} />
-          <Range label="ימי עבודה לטיפול בפנייה" v={r.sla} set={(n) => setR({ ...r, sla: n })} min={1} max={5} step={1} show={String(r.sla)} />
-          <h2>מה משפיע על הדירוג</h2>
-          {W_NAMES.map(([k, n]) => <Range key={k} label={n} v={r.weights[k]} set={(x) => setR({ ...r, weights: { ...r.weights, [k]: x } })} min={0} max={50} step={5} show={pct(r.weights[k] / Math.max(1, tot))} />)}
-          <label className="row sp"><span>לדרג לפי התמדה של אנשים עם אותו קושי</span><button type="button" role="switch" className="sw" aria-label="לדרג לפי התמדה של אנשים עם אותו קושי" aria-checked={r.learn} onClick={() => setR({ ...r, learn: !r.learn })} /></label>
-          {dirty && !eff && <div className="ask" style={{ background: "var(--tint)" }}><p>השמירה יוצרת גרסה חדשה, ואפשר לחזור ממנה.</p><div className="row wrap"><Btn v="main" onClick={() => act({ t: "rules", rules: r, label: `עודכנו הכללים, גרסה ${w.rules.version + 1}: ${diffText(w.rules, r)}` })}>לשמור כגרסה {w.rules.version + 1}</Btn><Btn onClick={() => setR(w.rules)}>לבטל</Btn></div></div>}
-          {dirty && eff && (
-            <div className="ask" style={{ background: "var(--tint)" }} role="status">
-              <h3>מה ישתנה אם שומרים</h3>
-              <ul className="facts">
-                {eff.wch && <li><Icon n="Shuffle" /><span>{eff.ch ? `ל-${cell(eff.ch)} מתוך ${eff.n} אנשים בפסגת זאב תשתנה ההמלצה הראשונה` : "ההמלצה הראשונה לא משתנה לאף אחד בפסגת זאב"}</span></li>}
-                {eff.low[0] !== eff.low[1] && <li><Icon n="Flag" /><span>דגל אדום: מ-{cell(eff.low[0]!)} ל-{cell(eff.low[1]!)} אנשים</span></li>}
-                {eff.late[0] !== eff.late[1] && <li><Icon n="Clock" /><span>פניות באיחור: מ-{cell(eff.late[0]!)} ל-{cell(eff.late[1]!)}</span></li>}
-                {eff.over[0] !== eff.over[1] && <li><Icon n="Users" /><span>שכונות מעל התקן: מ-{eff.over[0]} ל-{eff.over[1]}</span></li>}
-                {!eff.wch && eff.low[0] === eff.low[1] && eff.late[0] === eff.late[1] && eff.over[0] === eff.over[1] && <li><Icon n="Info" /><span>{r.learn !== w.rules.learn ? "הדירוג ישתנה לאנשים עם קושי ידוע, כשיש לפחות 10 אנשים להשוואה" : "אין השפעה על המצב הנוכחי"}</span></li>}
-              </ul>
-              <div className="row wrap"><Btn v="main" onClick={() => act({ t: "rules", rules: r, label: `עודכנו הכללים, גרסה ${w.rules.version + 1}: ${diffText(w.rules, r)}` })}>לשמור כגרסה {w.rules.version + 1}</Btn><Btn onClick={() => setR(w.rules)}>לבטל</Btn></div>
-            </div>
-          )}
-        </section>
-        <div className="col" style={{ gap: 18 }}>
-          <PolicyView w={w} />
-          <section className="card pad col">
-            <h2>יומן החלטות</h2>
-            {log.length ? <ol className="tl">{log.slice(0, 12).map((l, i) => <li key={i}><time>{rel(l.day, w.day)}</time><span>{l.text} <span className="sm mut">{l.who}</span></span></li>)}</ol> : <p className="mut">עוד לא התקבלו החלטות. כל אישור, דחייה או שינוי כלל יירשם כאן.</p>}
-          </section>
-          <section className="card pad col">
-            <h2>מי רואה מה</h2>
-            <div className="xs"><table className="tb"><thead><tr><th>מידע</th><th>אזרח</th><th>מלווה</th><th>מפעיל</th><th>מטה</th></tr></thead><tbody>
-              {([["שם ופרטים", "שלו", "אנשיה", "שם פרטי בלבד", "לא"], ["מטרות וקשיים", "שלו", "אנשיה", "לא", "מצטבר"], ["הנחיה להימנע מפעילות", "שלו", "אנשיה", "לא", "לא"], ["נוכחות", "שלו", "אנשיה", "בקבוצה שלו", "מצטבר"], ["מי צפה בתיק", "כן", "לא", "לא", "לא"], ["שינוי כללים", "לא", "לא", "לא", "כן, נרשם"]] as string[][]).map((x) => <tr key={x[0]}>{x.map((c, i) => i ? <td key={i} className={c === "לא" ? "mut" : ""}>{c}</td> : <th scope="row" key={i} style={{ color: "var(--ink)" }}>{c}</th>)}</tr>)}
-            </tbody></table></div>
-          </section>
-        </div>
-      </div>
-    </div>
-  );
-}
-function diffText(a: Rules, b: Rules) {
-  const o: string[] = [];
-  if (a.redFlag !== b.redFlag) o.push(`דגל אדום ${pct(a.redFlag)} ל-${pct(b.redFlag)}`);
-  if (a.caseload !== b.caseload) o.push(`תקן ${a.caseload} ל-${b.caseload}`);
-  if (a.sla !== b.sla) o.push(`ימי טיפול ${a.sla} ל-${b.sla}`);
-  for (const [k, n] of W_NAMES) if (a.weights[k] !== b.weights[k]) o.push(`${n} ${a.weights[k]} ל-${b.weights[k]}`);
-  if (a.learn !== b.learn) o.push(b.learn ? "דירוג לפי קושי הופעל" : "דירוג לפי קושי כובה");
-  return o.join(", ");
 }

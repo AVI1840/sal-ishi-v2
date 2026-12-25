@@ -1,5 +1,5 @@
 import seed from "../../core/seed/seed_data_catalog_v0.4.json";
-import type { BarrierId, Cat, GoalId, Neighborhood, Rules, Template } from "./types";
+import type { BarrierId, Cat, GoalId, Neighborhood, Rules, Template, AgentId } from "./types";
 
 const s = seed.settings;
 /** הערכים מהקטלוג המשותף של הפרויקט (packages/core/seed), לא מועתקים ביד. */
@@ -56,6 +56,7 @@ export const GOALS: Record<GoalId, { self: string; about: string; icon: string }
   give: { self: "לעזור לאחרים", about: "לעזור לאחרים", icon: "HandHeart" },
   calm: { self: "שיהיה עם מי לדבר", about: "שיהיה עם מי לדבר", icon: "MessageCircle" },
 };
+export const AGENT_IDS: AgentId[] = ["map", "update", "match", "motivate", "measure"];
 export const GOAL_IDS = Object.keys(GOALS) as GoalId[];
 
 export const BARRIERS: Record<BarrierId, { self: string; about: string; words: string[] }> = {

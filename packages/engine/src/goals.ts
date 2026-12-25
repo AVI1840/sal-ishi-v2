@@ -1,14 +1,14 @@
 // מה שהמדינה וניהול הספקים צריכים לדעת: מטרות, שכונות, סוכנים וספקים. מצטבר בלבד, ובלי תאים קטנים.
 import { agg } from "./agg";
 import { allTpl, tplBy } from "./catalog";
-import { active, came, capOf, live, runs, sessions, svcOf, tpl, trailing, util30 } from "./core";
+import { active, came, capOf, isOff, live, runs, sessions, svcOf, tpl, trailing, util30 } from "./core";
 import { BASE, CATS, CAT_IDS, isBody, SMALL } from "./data";
 import { breadthOf, levels } from "./kpi";
 import { ranked } from "./match";
 import { byNb, cell, change, field, hide, needs, supply, works, type NbField, type Need } from "./metrics";
 import { docState, DOC_IDS, DOCS, gaps, payments, provOf, type DocState } from "./ops";
 import { flag, nextMeasure } from "./triage";
-import type { BarrierId, Cat, Person, World } from "./types";
+import type { BarrierId, Cat, Person, World, AgentId } from "./types";
 import { monthStart, num, pct } from "./util";
 
 export interface Bar {
@@ -242,10 +242,11 @@ export const suppliers = agg("suppliers", (w: World): Supplier[] => {
     const pay = { due: w.ops.noPay ? null : row?.due ?? 0, gaps: row?.gaps ?? 0, paid: row?.paid?.st ?? "" };
     const todo: Omit<Todo, "key" | "sent">[] = [];
     if (bad) todo.push(bad.s === "bad" ? { k: "doc", title: "מסמך חסר או פג", text: DOCS[bad.d].name, action: "לבקש מסמך", urgent: 3 } : { k: "doc", title: "מסמך עומד לפוג", text: DOCS[bad.d].name, action: "לבקש חידוש", urgent: 2 });
-    if (pay.gaps) todo.push({ k: "pay", title: "תשלום מעוכב", text: `${pay.due === null ? "התשלום מחכה" : `${num(pay.due)} ₪ מחכים`} לדיווח על ${pay.gaps === 1 ? "מפגש אחד" : `${pay.gaps} מפגשים`}`, action: "להזכיר לדווח", urgent: 3 });
+    if (isOff(w, "update") && todo[0]?.k === "doc") { if (bad!.s === "soon") todo.pop(); else todo[0]!.action = ""; }
+    if (pay.gaps) todo.push({ k: "pay", title: "תשלום מעוכב", text: `${pay.due === null ? "התשלום מחכה" : `${num(pay.due)} ₪ מחכים`} לדיווח על ${pay.gaps === 1 ? "מפגש אחד" : `${pay.gaps} מפגשים`}`, action: isOff(w, "update") ? "" : "להזכיר לדווח", urgent: 3 });
     if (held !== null && 1 - held >= 0.075) todo.push({ k: "cancel", title: "מבטל מפגשים", text: `${pct(1 - held)} מהמפגשים בוטלו בחודש האחרון`, action: "לתאם שיחת בירור", urgent: 2 });
     if (n >= 15 && k / n < 0.6) todo.push({ k: "keep", title: "התמדה נמוכה", text: `${pct(k / n)} התמידו שמונה שבועות`, action: "לבדוק מה לא עובד", urgent: 2 });
-    if (wait >= SMALL) todo.push({ k: "grow", title: "יש ביקוש להרחבה", text: `${wait} ממתינים, והקבוצות מלאות`, action: "להציע קבוצה נוספת", urgent: 1 });
+    if (wait >= SMALL && !isOff(w, "map")) todo.push({ k: "grow", title: "יש ביקוש להרחבה", text: `${wait} ממתינים, והקבוצות מלאות`, action: "להציע קבוצה נוספת", urgent: 1 });
     return {
       name, nbs: [...new Set(ss.map((s) => w.nbs.find((x) => x.id === s.nb)!.name))], groups: ss.length, people: mask(people.size),
       arrival: came_ + missed >= SMALL ? came_ / (came_ + missed) : null, kept: n >= 15 ? { n, kept: k } : null, held,
@@ -260,6 +261,7 @@ export const suppliers = agg("suppliers", (w: World): Supplier[] => {
 export interface Chance { nb: string; place: string; tpl: string; service: string; n: number }
 /** בקשות בלי מענה בסוגי שירות שהספק כבר נותן. מספרים בלבד, בלי אנשים */
 export const chances = agg("chances", (w: World, prov: string): Chance[] => {
+  if (isOff(w, "map")) return [];
   const mine = new Set(w.services.filter((s) => s.provider === prov && s.status !== "closed" && s.status !== "draft").map((s) => s.tpl));
   return Object.entries(w.asked)
     .map(([k, n]) => { const [nb, key] = k.split("|") as [string, string]; return { nb, place: w.nbs.find((x) => x.id === nb)?.name ?? "", tpl: key, service: tplBy(w, key)?.short ?? "", n }; })
@@ -268,6 +270,7 @@ export const chances = agg("chances", (w: World, prov: string): Chance[] => {
 });
 
 export interface Agent {
+  id: AgentId;
   name: "מיפוי" | "עדכון" | "התאמה" | "מוטיבציה" | "מדידה";
   /** מה עשה */
   did: string;
@@ -275,8 +278,15 @@ export interface Agent {
   waits: string;
   /** על מה מסתכל */
   looks: string;
+  /** איך מחליט */
+  how: string;
   approves: string;
   forbidden: string;
+  /** ממי מקבל נתונים */
+  from: AgentId[];
+  off: boolean;
+  /** לא קיבל נתונים מסוכן כבוי */
+  blocked: string;
 }
 export interface Agents { list: Agent[]; orchestrator: string; note: string }
 /** חמישה סוכנים ומתזמר: כללים גלויים שרצים על הנתונים. אף אחד לא רושם, שולח או משלם לבד */
@@ -300,14 +310,19 @@ export const agents = agg("agents", (w: World): Agents => {
     const f = flag(w, p);
     if (f) { flags++; if (f.due < w.day) late++; }
   }
+  const list: Omit<Agent, "off" | "blocked">[] = [
+      { id: "map", from: [], how: "בכל תחום בכל שכונה: כמה שירותים פועלים מול המינימום, כמה ממתינים וכמה ביקשו", name: "מיפוי", did: `בדק ${w.services.filter((s) => runs(w, s)).length} שירותים ו-${cell(asked)} בקשות שלא נענו`, waits: `${needs(w).length} פערים מחכים להחלטה`, looks: "שירותים, ספקים, תפוסה, ומה אנשים ביקשו ואין, מול המינימום בכל תחום", approves: "רכזת ומטה", forbidden: "לפתוח או לסגור שירות" },
+      { id: "update", from: [], how: "תוקף של כל מסמך מול היום, וכל מפגש שעבר בלי רשימת נוכחות", name: "עדכון", did: `בדק תוקף מסמכים ומפגשים בלי דיווח`, waits: `${docs === 1 ? "מסמך אחד" : `${num(docs)} מסמכים`} לחידוש ו${gapsNow === 1 ? "מפגש אחד" : `-${num(gapsNow)} מפגשים`} בלי דיווח`, looks: "תאריכים שעברו או מתקרבים, ומפגש שהסתיים בלי נוכחות", approves: "ניהול ספקים", forbidden: "לשנות נתון או לשלוח הודעה לבד" },
+      { id: "match", from: [], how: "חמישה שיקולים לפי המשקלות, אחרי סינון של מה שלא מתאים או לא בטוח", name: "התאמה", did: `חישב ${num(matches)} התאמות`, waits: `${cell(offer)} אנשים עם הצעה פנויה`, looks: "מה חשוב לאדם, מה קשה לו, מה קרוב, ומה החזיק אצל אחרים", approves: "האדם עצמו, או המלווה יחד איתו", forbidden: "לרשום אדם לשירות" },
+      { id: "motivate", from: ["match"], how: "שני מפגשים ברצף בלי הגעה, ומה האדם אמר שמקשה", name: "מוטיבציה", did: `מצא ${cell(stuck)} אנשים שפספסו פעמיים ברצף`, waits: `${cell(stuck)} הצעות לעידוד, לאישור המלווה`, looks: "נוכחות, קשיים ומה שהאדם אמר", approves: "המלווה", forbidden: "לפנות לאדם לבד או ללחוץ עליו" },
+      { id: "measure", from: [], how: "אותן שאלות בכניסה ובהמשך, ומועד קבוע לכל מדידה", name: "מדידה", did: `השווה כניסה מול היום אצל ${cell(c.two)} אנשים`, waits: `${cell(measure)} מדידות חוזרות שהגיע זמנן`, looks: "שש שאלות בכניסה ובהמשך, ונוכחות", approves: "המלווה, וועדת הסל לפני כל שינוי בכללים", forbidden: "לטעון לסיבה, או להציג אדם מזוהה" },
+  ];
   return {
-    list: [
-      { name: "מיפוי", did: `בדק ${w.services.filter((s) => runs(w, s)).length} שירותים ו-${cell(asked)} בקשות שלא נענו`, waits: `${needs(w).length} פערים מחכים להחלטה`, looks: "שירותים, ספקים, תפוסה, ומה אנשים ביקשו ואין, מול המינימום בכל תחום", approves: "רכזת ומטה", forbidden: "לפתוח או לסגור שירות" },
-      { name: "עדכון", did: `בדק תוקף מסמכים ומפגשים בלי דיווח`, waits: `${num(docs)} מסמכים לחידוש ו-${num(gapsNow)} מפגשים בלי דיווח`, looks: "תאריכים שעברו או מתקרבים, ומפגש שהסתיים בלי נוכחות", approves: "ניהול ספקים", forbidden: "לשנות נתון או לשלוח הודעה לבד" },
-      { name: "התאמה", did: `חישב ${num(matches)} התאמות`, waits: `${cell(offer)} אנשים עם הצעה פנויה`, looks: "מה חשוב לאדם, מה קשה לו, מה קרוב, ומה החזיק אצל אחרים", approves: "האדם עצמו, או המלווה יחד איתו", forbidden: "לרשום אדם לשירות" },
-      { name: "מוטיבציה", did: `מצא ${cell(stuck)} אנשים שפספסו פעמיים ברצף`, waits: `${cell(stuck)} הצעות לעידוד, לאישור המלווה`, looks: "נוכחות, קשיים ומה שהאדם אמר", approves: "המלווה", forbidden: "לפנות לאדם לבד או ללחוץ עליו" },
-      { name: "מדידה", did: `השווה כניסה מול היום אצל ${cell(c.two)} אנשים`, waits: `${cell(measure)} מדידות חוזרות שהגיע זמנן`, looks: "שש שאלות בכניסה ובהמשך, ונוכחות", approves: "המלווה, וועדת הסל לפני כל שינוי בכללים", forbidden: "לטעון לסיבה, או להציג אדם מזוהה" },
-    ],
+    list: list.map((a) => {
+      const off = isOff(w, a.id);
+      const gone = a.from.filter((f) => isOff(w, f)).map((f) => list.find((x) => x.id === f)!.name);
+      return { ...a, ...(off ? { did: "כבוי", waits: "לא מציע דבר" } : {}), off, blocked: !off && gone.length ? `לא קיבל נתונים מסוכן ${gone.join(", ")}, ולכן לא מציע להוסיף שירות` : "" };
+    }),
     orchestrator: `המתזמר מפעיל את הסוכנים לפי הסדר, מסדר ${num(flags)} פניות בתור אחד (${cell(late)} באיחור), ועוצר לפני כל החלטה.`,
     note: "אלה כללים גלויים שרצים בפועל, לא מודל שפה.",
   };
