@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { world } from "@sal-ishi/practice/today";
 import { USERS } from "@sal-ishi/practice/users";
 import { may, view, type User } from "../src/access";
+import { clean } from "../src/checks";
 import { suppliers } from "../src/goals";
 import { sugs } from "../src/policy";
 import { dayOf, dependency, groupSuppliers, mine, offers, payFlow } from "../src/supplier";
@@ -109,5 +110,27 @@ describe("ניהול ספקים", () => {
     run(x, { t: "nag", key: t.key, who: s.name, text: t.title }, "ops");
     x.agg = undefined;
     expect(suppliers(x).find((y) => y.name === s.name)!.todo[0]!.sent).toBe(x.day);
+  });
+});
+
+describe("היומן אומר מה נעשה", () => {
+  it("תזכורת נשארת תזכורת, ופעולה פנימית נרשמת בשמה ולא נשלחת", () => {
+    const x = copy();
+    const last = () => x.log.at(-1)!.text;
+    run(x, { t: "nag", key: "k", who: ME, text: "חסר דיווח" }, "ops");
+    expect(last()).toBe(`תזכורת ל${ME}: חסר דיווח`);
+    for (const [did, say] of [["check", "סומן לבדיקה מה לא עובד"], ["talk", "סומן לתיאום שיחת בירור"], ["grow", "סומן להציע קבוצה נוספת"]] as const) {
+      const a: Action = { t: "nag", key: `k|${did}`, who: ME, text: "פרטים", did };
+      expect(clean(a)).toEqual(a);
+      run(x, a, "ops");
+      expect(last()).toContain(say);
+      expect(last()).toContain(ME);
+      expect(last()).not.toContain("תזכורת");
+      expect(x.ops.nag[`k|${did}`]).toBe(x.day);
+    }
+  });
+  it("כל פעולה של ניהול ספקים נושאת את השם הנכון", () => {
+    const did = { keep: "check", cancel: "talk", grow: "grow" } as Record<string, string>;
+    for (const s of suppliers(w)) for (const t of s.todo) expect(t.did).toBe(did[t.k]);
   });
 });

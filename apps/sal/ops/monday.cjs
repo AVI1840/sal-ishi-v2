@@ -141,7 +141,10 @@ async function scenario(browser, date, size) {
 
   // 6. בחדר 12, סומנו 13: לא נשלח
   await nav(studio, "מפגשים היום");
-  let box = studio.locator(".att").first();
+  // טופס הנוכחות נפתח בלחיצה
+  const report = studio.getByRole("button", { name: "לדווח מי הגיע" });
+  if (await report.count()) await report.click();
+  let box = studio.locator(".att:visible").first();
   if (!(await box.count())) {
     await studio.locator("details.fold").getByRole("button", { name: /^(לדווח|לבקש תיקון|לבקש לדווח)$/ }).first().click();
     box = dialog(studio).locator(".att");

@@ -16,16 +16,16 @@ export interface Probe {
   out: { name: string; why: string }[];
 }
 type Made = Pick<Person, "goals" | "barriers" | "mobility" | "alone" | "morning" | "g" | "limit">;
-const PEOPLE: [string, string, (day: number) => Made][] = [
-  ["דמות א", "רוצה לפגוש אנשים, ולא נעים לה לצאת לבד", (d) => ({ g: "f", goals: ["people", "create"], barriers: [{ id: "alone", since: d - 60 }], mobility: "walk", alone: true, morning: true })],
-  ["דמות ב", "הולך עם הליכון, חושש ליפול, ורוצה לזוז בביטחון", (d) => ({ g: "m", goals: ["move", "calm"], barriers: [{ id: "fall", since: d - 60 }], mobility: "walker", alone: false, morning: true })],
-  ["דמות ג", "רוצה ללמוד משהו חדש. נאמר לה להימנע מפעילות גופנית עד בירור", (d) => ({ g: "f", goals: ["learn", "family"], barriers: [{ id: "digital", since: d - 60 }], mobility: "walk", alone: false, morning: false, limit: { st: "ask", day: d - 3, by: "" } })],
+const PEOPLE: [string, number, string, (day: number) => Made][] = [
+  ["אישה בת 78, לא נעים לה לצאת לבד", 78, "רוצה לפגוש אנשים ולשיר. גרה במרחק הליכה מהפעילויות.", (d) => ({ g: "f", goals: ["people", "create"], barriers: [{ id: "alone", since: d - 60 }], mobility: "walk", alone: true, morning: true })],
+  ["גבר בן 82, חושש ליפול", 82, "רוצה לזוז בביטחון ושיהיה עם מי לדבר. הולך עם הליכון.", (d) => ({ g: "m", goals: ["move", "calm"], barriers: [{ id: "fall", since: d - 60 }], mobility: "walker", alone: false, morning: true })],
+  ["אישה בת 86, מחכה לבירור לפני פעילות גופנית", 86, "רוצה ללמוד משהו חדש ולשמור על קשר עם המשפחה. קשה לה עם הטלפון.", (d) => ({ g: "f", goals: ["learn", "family"], barriers: [{ id: "digital", since: d - 60 }], mobility: "walk", alone: false, morning: false, limit: { st: "ask", day: d - 3, by: "" } })],
 ];
 const HIDE = ["move", "same", "gate", "safe"];
 /** שלוש דמויות שלא קיימות במערכת. שום דבר לא נרשם ולא נכנס למדד */
 export function probe(w: World, nb = "pz"): Probe[] {
-  return PEOPLE.map(([name, about, make], i) => {
-    const p: Person = { ...make(w.day), id: `probe-${i + 1}`, first: name, last: "", age: 80, level: 2, nb, comp: "", lang: "עברית", channel: "phone", joined: w.day - 30, lastContact: w.day, tries: 0, enr: [], led: [], dismissed: {}, share: false, meas: [] };
+  return PEOPLE.map(([name, age, about, make], i) => {
+    const p: Person = { ...make(w.day), id: `probe-${i + 1}`, first: name, last: "", age, level: 2, nb, comp: "", lang: "עברית", channel: "phone", joined: w.day - 30, lastContact: w.day, tries: 0, enr: [], led: [], dismissed: {}, share: false, meas: [] };
     const rows = ranked(w, p);
     const gone = new Map<string, string>();
     for (const s of w.services) if (s.nb === nb && runs(w, s)) {

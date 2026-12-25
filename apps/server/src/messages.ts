@@ -10,7 +10,7 @@ export type Sender = (m: { id: number; phone: string | null; to: string; text: s
 
 export function outgoing(w: World, a: Action): Out[] {
   switch (a.t) {
-    case "nag": return [{ kind: "provider", to: a.who, text: a.text }];
+    case "nag": return a.did ? [] : [{ kind: "provider", to: a.who, text: a.text }];
     case "approve": return [{ kind: "provider", to: a.prov, text: `התשלום של ${monthName(a.month)} אושר.` }];
     case "transfer": return a.ok ? [{ kind: "provider", to: a.prov, text: `התשלום של ${monthName(a.month)} הועבר. אסמכתה ${a.ref.trim()}.` }] : [];
     case "propose": return [{ kind: "person", to: a.pid, text: "יש לך הצעה חדשה בסל האישי. אפשר לראות ולענות באפליקציה, או לחכות לשיחה." }];

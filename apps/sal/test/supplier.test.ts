@@ -45,6 +45,15 @@ describe("ספק", () => {
   });
 });
 
+describe("ספק: טופס הנוכחות סגור עד שמבקשים", () => {
+  it("מעל התשלום אין טופס פתוח", () => {
+    as("studio");
+    const h = show(createElement(Provider, { view: "today" }));
+    expect(h.split("<details")[0]).not.toContain('class="col att"');
+    expect(h).toContain("לדווח מי הגיע");
+  });
+});
+
 describe("ניהול ספקים", () => {
   const heads = ["דורשים טיפול", "ביקוש להרחבה", "מצטיינים", "כולם", "הגעה", "התמדה", "מפגשים שהתקיימו", "מסמכים", "ספק יחיד"];
   it("ניהול ותפעול: טבלה, פירוט, פעולה ומפת תלות", () => {
@@ -52,6 +61,7 @@ describe("ניהול ספקים", () => {
     const t = text(createElement(Manage, { view: "sups" }));
     for (const x of heads) expect(t, x).toContain(x);
     expect(t).toContain(suppliers(w)[0]!.todo[0]!.action);
+    expect(t).toContain(`${suppliers(w).length} ספקים בתוכנית`);
   });
   it("רכזת רואה רק את השכונה שלה", () => {
     as("ops-pz");

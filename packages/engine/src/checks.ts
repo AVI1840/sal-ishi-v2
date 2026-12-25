@@ -105,7 +105,7 @@ export const SHAPES: { [K in Action["t"]]: Sch } = {
   svcset: shape({ id }, { status: oneOf(["open", "paused", "closed"]), cap: int(1, 500) }),
   svcmove: shape({ id, from: day, hour: str(5), place: str(120, 1), provider: str(80, 1) }, { price: num(0, 2000) }),
   hospital: shape({ pid: id, on: bool }),
-  nag: shape({ key: str(120, 1), who: str(80, 1), text: str(300, 1) }),
+  nag: shape({ key: str(120, 1), who: str(80, 1), text: str(300, 1) }, { did: oneOf(["check", "talk", "grow"]) }),
   pay: shape({ month: day, prov: str(80, 1), sum: num(0, 1e9) }),
   nbadd: shape({ name: str(60, 1), n: int(1, 100000), opens: day, lang: str(30, 1) }, { copy: id, auth: str(60) }),
   nbcheck: shape({ nb: id, k: id, on: bool }),

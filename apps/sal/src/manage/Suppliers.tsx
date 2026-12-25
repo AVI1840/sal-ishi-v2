@@ -29,7 +29,7 @@ export function Suppliers({ w, can }: { w: World; /** מי שרשאי לשלוח
   };
   return (
     <div className="page">
-      <div><h1>{d.g.all.length} ספקים עם קבוצות פעילות. {d.g.act.length} צריכים טיפול</h1><p className="mut">כל מדד לבד. אין ציון משוקלל, כי המשקלות עוד לא הוכרעו.</p></div>
+      <div><h1>{d.g.all.length} ספקים בתוכנית. {d.g.act.length} צריכים טיפול</h1><p className="mut">כל מדד לבד. אין ציון משוקלל, כי המשקלות עוד לא הוכרעו.</p></div>
       <div className="chips" role="group" aria-label="רשימת עבודה">{LISTS.map(([k, t, icon]) => <button type="button" className="chip" key={k} aria-pressed={list === k} onClick={() => { setList(k); setSel(null); }}><Icon n={icon} s={18} />{t} <b className="num">{d.g[k].length}</b></button>)}</div>
       <div className="sups">
         <div className="card xs" tabIndex={0} role="region" aria-label="טבלת הספקים"><table className="tb rowcards">
@@ -48,7 +48,7 @@ export function Suppliers({ w, can }: { w: World; /** מי שרשאי לשלוח
           {p.todo.length ? <ul className="col">{p.todo.map((t) => (
             <li key={t.key} className="row sp wrap todo-row"><span className="grow"><b>{t.title}</b><br /><span className="sm mut">{t.text}</span></span>
               {!can ? <span className="sm mut">הפעולה אצל ניהול הספקים</span> : t.sent !== undefined ? <span className="sm"><Icon n="Check" s={16} /> נרשם ב-{dm(t.sent)}</span>
-                : t.action ? <Btn v={t.urgent > 1 ? "main" : "line"} onClick={() => act({ t: "nag", key: t.key, who: p.name, text: `${t.title}. ${t.text}` })}>{t.action}<span className="sr">, {p.name}</span></Btn> : null}
+                : t.action ? <Btn v={t.urgent > 1 ? "main" : "line"} onClick={() => act({ t: "nag", key: t.key, who: p.name, text: `${t.title}. ${t.text}`, ...(t.did ? { did: t.did } : {}) })}>{t.action}<span className="sr">, {p.name}</span></Btn> : null}
             </li>))}</ul> : <p className="mut">אין כרגע מה לעשות.</p>}
           <h3>הקבוצות</h3>
           <ul className="gbars wide">{p.list.map((g) => <li key={g.id}><span>{g.name}, {g.nb}</span><span className="bar" aria-hidden><i style={{ width: `${Math.min(1, g.taken / Math.max(1, g.cap)) * 100}%` }} /></span><b className="num">{g.taken} מתוך {g.cap}</b></li>)}</ul>

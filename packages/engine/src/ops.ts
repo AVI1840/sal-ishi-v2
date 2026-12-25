@@ -597,7 +597,7 @@ export function applyOps(w: World, a: Action, ctx: Ctx = NOW): string | null {
     }
     case "nag":
       w.ops.nag[a.key] = w.day;
-      return `תזכורת ל${a.who}: ${a.text}`;
+      return a.did ? `${a.did === "check" ? "סומן לבדיקה מה לא עובד אצל" : a.did === "talk" ? "סומן לתיאום שיחת בירור עם" : "סומן להציע קבוצה נוספת של"} ${a.who}. ${a.text}` : `תזכורת ל${a.who}: ${a.text}`;
     case "pay": {
       const r = payments(w, a.month).find((x) => x.prov === a.prov);
       // יומן ישן: הסכום כולל הכול, כמו שחושב אז

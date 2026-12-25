@@ -48,7 +48,17 @@ describe("מאחורי הקלעים", () => {
     as("state");
     const t = state("back_algo");
     for (const p of probe(full)) expect(t).toContain(p.name);
-    for (const x of ["מניעת הידרדרות", "מה חשוב לאדם", "התאמה לקשיים", "ניסיון של אחרים", "קרבה", "מה סונן", "ניסוי"]) expect(t, x).toContain(x);
+    for (const x of ["מניעת הידרדרות", "מה חשוב לאדם", "התאמה לקשיים", "ניסיון של אחרים", "קרבה", "סוננו לפני הדירוג", "ניסוי"]) expect(t, x).toContain(x);
+  });
+  it("רק שלוש ההצעות פתוחות, פס אחד לכל אחת, והשאר סגור", () => {
+    as("state");
+    const h = html(createElement(State, { view: "back_algo" }));
+    expect(h.match(/class="stackbar"/g)).toHaveLength(3);
+    expect(h).toContain("שלא הוצעו");
+    expect(h).not.toContain("<details open");
+    expect(h.split(">למה<")).toHaveLength(4);
+    expect(h).not.toMatch(/דמות [אבג]/);
+    for (const p of probe(full)) expect(p.name).toMatch(/(אישה בת|גבר בן) \d+/);
   });
   it("ההגדרות: כל מה שהיה ב'כללים ובקרה', והנתיב הישן עובד", () => {
     as("state");

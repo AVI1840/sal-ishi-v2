@@ -530,6 +530,7 @@ export interface Rules {
   /** הערכים של גרסאות קודמות. נשמר במערכת, ולא נשלח מהדפדפן */
   past?: RulesPast[];
 }
+export type NagDid = "check" | "talk" | "grow";
 export type AgentId = "map" | "update" | "match" | "motivate" | "measure";
 export interface RulesPast {
   version: number;
@@ -649,7 +650,8 @@ export type Action =
   | { t: "svcset"; id: string; status?: "open" | "paused" | "closed"; cap?: number }
   | { t: "svcmove"; id: string; from: number; hour: string; place: string; provider: string; price?: number }
   | { t: "hospital"; pid: string; on: boolean }
-  | { t: "nag"; key: string; who: string; text: string }
+  /** did: פעולה פנימית של ניהול ספקים. בלי ערך זו תזכורת שנשלחת לספק */
+  | { t: "nag"; key: string; who: string; text: string; did?: NagDid }
   | { t: "pay"; month: number; prov: string; sum: number }
   | { t: "nbadd"; name: string; n: number; opens: number; lang: string; copy?: string; auth?: string }
   | { t: "nbcheck"; nb: string; k: string; on: boolean }

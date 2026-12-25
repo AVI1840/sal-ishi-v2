@@ -36,19 +36,26 @@ function Today({ w, xs, me }: { w: World; xs: Service[]; me: string }) {
   const now = new Date();
   const d = useCalc((x) => dayOf(x, me, now.getHours() + now.getMinutes() / 60), [me]);
   const n = d.next;
-  // הקרוב לשעה פתוח לרישום, והשאר מקופלים. הסדר לא משתנה אחרי שליחה, כדי שרואים מה נשמר
-  const [first, ...rest] = xs;
+  // טופס הנוכחות נפתח רק כשמבקשים. מה שנפתח נשאר פתוח, כדי שרואים מה נשמר
+  const [open, setOpen] = useState<string[]>([]);
+  const shown = xs.filter((s) => open.includes(s.id));
+  const rest = xs.filter((s) => !open.includes(s.id));
+  const report = (id: string) => {
+    setOpen((o) => (o.includes(id) ? o : [...o, id]));
+    requestAnimationFrame(() => document.getElementById(`roll-${id}`)?.scrollIntoView({ block: "start" }));
+  };
   return (
     <>
       <div><h1>{d.n ? `בוקר טוב. ${d.n === 1 ? "קבוצה אחת" : `${d.n} קבוצות`} היום, ${d.n === 1 ? "ב" : "הראשונה ב"}-${d.first}` : "בוקר טוב. אין קבוצות היום"}</h1><p className="mut">{`יום ${DOW[wd(w.day)]}, ${date(w.day).getUTCDate()} ב${MONTHS[date(w.day).getUTCMonth()]}`}. קבוצות היום שלך, ומה מחכה.</p></div>
       {n && <section className="card nowc">
         <img src={imgOf(tpl(n.s))} alt="" />
         <div className="grow"><p className="sm mut">{n.day === w.day ? "המפגש הקרוב" : `המפגש הבא, ${rel(n.day, w.day)}`} · {w.nbs.find((x) => x.id === n.s.nb)?.name}</p><h2>{tpl(n.s).name}, {n.s.hour}</h2><p className="mut">{n.s.place}. {n.s.taken} רשומים.</p></div>
-        {n.day === w.day && !n.done ? <Btn v="main" big icon="ClipboardCheck" onClick={() => { const el = document.getElementById(`roll-${n.s.id}`); el?.closest("details")?.setAttribute("open", ""); el?.scrollIntoView({ block: "start" }); }}>לדווח מי הגיע</Btn> : n.done ? <Tag tone="green">דווח</Tag> : null}
+        {n.day === w.day && !n.done ? <Btn v="main" big icon="ClipboardCheck" onClick={() => report(n.s.id)}>לדווח מי הגיע</Btn> : n.done ? <Tag tone="green">דווח</Tag> : null}
       </section>}
-      {first ? <div key={first.id + w.day} id={`roll-${first.id}`}><Roll w={w} s={first} /></div> : <Empty icon="CalendarOff" title="אין מפגשים היום">{next ? `המפגש הבא ${rel(next, w.day)}.` : "אין מפגשים בשבוע הקרוב."}</Empty>}
+      {shown.map((s) => <div key={s.id + w.day} id={`roll-${s.id}`}><Roll w={w} s={s} /></div>)}
+      {!xs.length && <Empty icon="CalendarOff" title="אין מפגשים היום">{next ? `המפגש הבא ${rel(next, w.day)}.` : "אין מפגשים בשבוע הקרוב."}</Empty>}
       {rest.length > 0 && (
-        <details className="card fold"><summary><h2>{rest.length === 1 ? "עוד מפגש היום" : `עוד ${rest.length} מפגשים היום`}</h2><span className="mut">{rest.map((s) => `${tpl(s).short} ${s.hour}`).join(", ")}</span><Icon n="ChevronDown" /></summary>
+        <details className="card fold"><summary><h2>{shown.length ? (rest.length === 1 ? "עוד מפגש היום" : `עוד ${rest.length} מפגשים היום`) : "המפגשים של היום"}</h2><span className="mut">{rest.map((s) => `${tpl(s).short} ${s.hour}`).join(", ")}</span><Icon n="ChevronDown" /></summary>
           <div className="pad col">{rest.map((s) => <div key={s.id + w.day} id={`roll-${s.id}`}><Roll w={w} s={s} /></div>)}</div>
         </details>
       )}

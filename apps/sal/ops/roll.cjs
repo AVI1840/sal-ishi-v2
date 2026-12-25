@@ -14,6 +14,8 @@ const page = "file://" + path.resolve(__dirname, "../../../dist/sal-single/index
     await p.clock.setFixedTime(new Date("2026-12-28T10:00:00"));
     await p.goto(page);
     await p.locator(".enter button").filter({ has: p.locator("b", { hasText: /^מפעיל שירות$/ }) }).click();
+    // טופס הנוכחות נפתח בלחיצה
+    await p.getByRole("button", { name: "לדווח מי הגיע" }).click();
     await p.waitForSelector(".att .names button");
     return { ctx, p };
   };

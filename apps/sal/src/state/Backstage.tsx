@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AGENT_EFFECT, LIMITS, probe, rerank, type Group } from "@sal-ishi/engine/backstage";
 import { AGENT_IDS } from "@sal-ishi/engine/data";
 import { agents } from "@sal-ishi/engine/goals";
-import { pickTop, ranked } from "@sal-ishi/engine/match";
+import { pickTop, ranked, type Match } from "@sal-ishi/engine/match";
 import { byNb, cell } from "@sal-ishi/engine/metrics";
 import { tpl } from "@sal-ishi/engine/core";
 import type { AgentId, Rules, World } from "@sal-ishi/engine/types";
@@ -100,36 +100,42 @@ function Algo({ w, r, setR, save: toSettings }: { w: World; r: Rules; setR: (r: 
   const rows = rerank(p.rows, r.weights);
   // הבסיס להשוואה: המשקלות שבתוקף
   const base = p.rows.map((m) => m.s.id);
-  const top = new Set(pickTop(rows, 3).map((m) => m.s.id));
   const seen = new Set<string>();
   const list = rows.filter((m) => !seen.has(m.s.tpl) && !!seen.add(m.s.tpl));
+  const offered = pickTop(rows, 3);
+  const others = list.filter((m) => !offered.some((o) => o.s.tpl === m.s.tpl));
   const changed = JSON.stringify(r.weights) !== JSON.stringify(w.rules.weights);
+  const moved = (m: Match) => {
+    const by = base.indexOf(m.s.id) - rows.indexOf(m);
+    return by ? <Tag tone="blue">{by > 0 ? `עלה ${by}` : `ירד ${-by}`}</Tag> : null;
+  };
   return (
     <>
       <div><h1>איך מדרגים התאמה</h1><p className="mut">שלוש דמויות לדוגמה שלא קיימות במערכת. שום דבר כאן לא נרשם ולא נכנס למדדים.</p></div>
       <div className="chips" role="group" aria-label="דמות לדוגמה">{people.map((x, i) => <button type="button" className="chip" key={x.id} aria-pressed={who === i} onClick={() => setWho(i)}>{x.name}</button>)}</div>
       <p>{p.about}</p>
       <div className="two">
+        <section className="col" aria-label={`שלוש ההצעות: ${p.name}`}>
+          <ul className="wlegend">{W_NAMES.map(([k, n]) => <li key={k}><i className={`l-${k}`} aria-hidden />{n}</li>)}</ul>
+          <ol className="probe">{offered.map((m, i) => {
+            const all = m.layers.reduce((a, l) => a + l.weight, 0) || 1;
+            return (
+              <li key={m.s.id} className="card pad col">
+                <div className="row sp wrap"><b>{i + 1}. {tpl(m.s).name}</b><span className="row" style={{ gap: 6 }}>{moved(m)}{m.block && <Tag tone="amber">{m.block.text}</Tag>}<span className="num">{pct(m.score)}</span></span></div>
+                <div className="stackbar" role="img" aria-label={m.layers.map((l) => `${l.name} ${pct((l.score * l.weight) / all)}`).join(", ")}>{m.layers.map((l) => <i key={l.id} className={`l-${l.id}`} style={{ width: `${(l.score * l.weight * 100) / all}%` }} />)}</div>
+                <details><summary>למה</summary><ul className="lays">{m.layers.map((l) => <li key={l.id}><i className={`l-${l.id}`} aria-hidden /><b>{l.name}</b><span className="num">{pct(l.score)}</span><span className="sm mut">{l.text}</span></li>)}</ul></details>
+              </li>);
+          })}</ol>
+          {others.length > 0 && <details className="card fold"><summary><h2>עוד {others.length} שלא הוצעו</h2><span className="mut">מוצעת רק אחת מכל תחום</span><Icon n="ChevronDown" /></summary>
+            <ol className="pad col">{others.map((m) => <li key={m.s.id} className="row sp wrap"><span>{tpl(m.s).name}</span><span className="row" style={{ gap: 6 }}>{moved(m)}{m.block && <span className="sm mut">{m.block.text}</span>}<span className="num">{pct(m.score)}</span></span></li>)}</ol>
+          </details>}
+          <p className="sm">{p.out.length ? <><b>סוננו לפני הדירוג: </b>{p.out.map((o) => `${o.name} (${o.why})`).join(", ")}.</> : "שום דבר לא סונן לפני הדירוג."}</p>
+        </section>
         <section className="card pad col" style={{ gap: 14 }}>
           <h2>ניסוי במשקלות</h2>
           <p className="sm mut">ניסוי בלבד. הדירוג שבתוקף הוא של גרסה {w.rules.version}.</p>
           {W_NAMES.map(([k, n]) => <label key={k} className="rng"><span className="row sp"><span>{n}</span><b className="num">{pct(r.weights[k] / Math.max(1, tot))}</b></span><input type="range" min={0} max={50} step={5} value={r.weights[k]} onChange={(e) => setR({ ...r, weights: { ...r.weights, [k]: Number(e.target.value) } })} aria-valuetext={pct(r.weights[k] / Math.max(1, tot))} /></label>)}
           {changed && <div className="row wrap">{toSettings && <Btn v="main" onClick={toSettings}>לשמור כגרסה</Btn>}<Btn onClick={() => setR({ ...r, weights: w.rules.weights })}>לחזור לגרסה שבתוקף</Btn></div>}
-        </section>
-        <section className="col" aria-label={`הדירוג ל${p.name}`}>
-          <ol className="probe">{list.map((m, i) => {
-            const was = base.indexOf(m.s.id), at = rows.indexOf(m);
-            return (
-              <li key={m.s.id} className={`card pad col${top.has(m.s.id) ? " top3" : ""}`}>
-                <div className="row sp wrap"><b>{i + 1}. {tpl(m.s).name}</b><span className="row" style={{ gap: 6 }}>{top.has(m.s.id) && <Tag tone="green">מוצע</Tag>}{was !== at && <Tag tone="blue">{was > at ? `עלה ${was - at}` : `ירד ${at - was}`}</Tag>}<span className="num">{pct(m.score)}</span></span></div>
-                <ul className="lays">{m.layers.map((l) => <li key={l.id}><span>{l.name}</span><span className="bar" aria-hidden><i style={{ width: pct(l.score) }} /></span><span className="num">{pct(l.score)}</span><span className="sm mut">{l.text}</span></li>)}</ul>
-                {m.block && <p className="sm"><Tag tone="amber">{m.block.text}</Tag></p>}
-              </li>);
-          })}</ol>
-          <div className="card pad col">
-            <h2>מה סונן לפני הדירוג</h2>
-            {p.out.length ? <ul className="col">{p.out.map((o) => <li key={o.name} className="row sp wrap"><span>{o.name}</span><span className="sm mut">{o.why}</span></li>)}</ul> : <p className="mut">שום דבר לא סונן לדמות הזאת.</p>}
-          </div>
         </section>
       </div>
     </>

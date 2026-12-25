@@ -8,7 +8,7 @@ import { ranked } from "./match";
 import { byNb, cell, change, field, hide, needs, supply, works, type NbField, type Need } from "./metrics";
 import { docState, DOC_IDS, DOCS, gaps, payments, provOf, type DocState } from "./ops";
 import { flag, nextMeasure } from "./triage";
-import type { BarrierId, Cat, Person, World, AgentId } from "./types";
+import type { BarrierId, Cat, Person, World, AgentId, NagDid } from "./types";
 import { monthStart, num, pct } from "./util";
 
 export interface Bar {
@@ -194,6 +194,8 @@ export interface Todo {
   /** המפתח שבו נרשמת הפעולה */
   key: string;
   sent?: number;
+  /** מה נרשם ביומן. בלי ערך: תזכורת */
+  did?: NagDid;
 }
 export interface Supplier {
   name: string;
@@ -214,6 +216,7 @@ export interface Supplier {
   todo: Todo[];
 }
 /** כל ספק לפי כל מדד בנפרד. אין ציון אחד, כי המשקלות לא הוכרעו */
+const DID: Partial<Record<Todo["k"], NagDid>> = { keep: "check", cancel: "talk", grow: "grow" };
 export const suppliers = agg("suppliers", (w: World): Supplier[] => {
   const from = w.day - 30;
   const miss = gaps(w, from, w.day);
@@ -253,7 +256,7 @@ export const suppliers = agg("suppliers", (w: World): Supplier[] => {
       reporting: planned - off.size > 0 ? Math.max(0, 1 - missing / (planned - off.size)) : null,
       docs: bad?.s ?? "ok", pay, wait: mask(wait),
       list: ss.map((s) => ({ id: s.id, name: tpl(s).short, nb: w.nbs.find((x) => x.id === s.nb)!.name, taken: s.taken, cap: capOf(s) })),
-      todo: todo.map((t) => ({ ...t, key: `sup|${name}|${t.k}`, ...(w.ops.nag[`sup|${name}|${t.k}`] !== undefined ? { sent: w.ops.nag[`sup|${name}|${t.k}`] } : {}) })),
+      todo: todo.map((t) => ({ ...t, ...(DID[t.k] ? { did: DID[t.k] } : {}), key: `sup|${name}|${t.k}`, ...(w.ops.nag[`sup|${name}|${t.k}`] !== undefined ? { sent: w.ops.nag[`sup|${name}|${t.k}`] } : {}) })),
     };
   }).sort((a, b) => Math.max(0, ...b.todo.map((t) => t.urgent)) - Math.max(0, ...a.todo.map((t) => t.urgent)) || b.todo.length - a.todo.length || b.people - a.people);
 });
