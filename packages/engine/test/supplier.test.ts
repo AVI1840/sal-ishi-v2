@@ -90,7 +90,7 @@ describe("ניהול ספקים", () => {
     const xs = suppliers(v);
     expect(xs.length).toBeGreaterThan(0);
     for (const s of xs) {
-      expect(s.nbs).toEqual(["פסגת זאב"]);
+      expect(s.nbs).toEqual(["שכונה א'"]);
       expect(s.pay.due).toBeNull();
       expect(s.todo.map((t) => t.text).join()).not.toContain("₪");
     }

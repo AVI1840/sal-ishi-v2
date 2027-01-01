@@ -4,7 +4,7 @@ import type { User } from "@sal-ishi/engine/access";
 export const USERS: User[] = [
   { id: "ronit", name: "רונית", role: "companion", comp: "pz-c0" },
   { id: "studio", name: "סטודיו תנועה", role: "provider", prov: "סטודיו תנועה" },
-  { id: "ops-pz", name: "רכזת פסגת זאב", role: "ops", nbs: ["pz"] },
+  { id: "ops-pz", name: "רכזת שכונה א'", role: "ops", nbs: ["pz"] },
   { id: "fin", name: "בקרה כספית", role: "ops", fin: true },
   // משתמש כספים שני: מי שאישר חשבון לא רושם את ההעברה שלו
   { id: "fin2", name: "חשבות", role: "ops", fin: true },

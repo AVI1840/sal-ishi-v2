@@ -182,7 +182,7 @@ function Settings({ w, can, r, setR }: P & { r: Rules; setR: (r: Rules) => void 
               <div className="ask" style={{ background: "var(--tint)" }} role="status">
                 <h3>מה ישתנה אם שומרים</h3>
                 <ul className="facts">
-                  {eff?.wch && <li><Icon n="Shuffle" /><span>{eff.ch ? `ל-${cell(eff.ch)} מתוך ${eff.n} אנשים בפסגת זאב תשתנה ההמלצה הראשונה` : "ההמלצה הראשונה לא משתנה לאף אחד בפסגת זאב"}</span></li>}
+                  {eff?.wch && <li><Icon n="Shuffle" /><span>{eff.ch ? `ל-${cell(eff.ch)} מתוך ${eff.n} אנשים בשכונה א' תשתנה ההמלצה הראשונה` : "ההמלצה הראשונה לא משתנה לאף אחד בפסגת זאב"}</span></li>}
                   {eff && eff.low[0] !== eff.low[1] && <li><Icon n="Flag" /><span>דגל אדום: מ-{cell(eff.low[0]!)} ל-{cell(eff.low[1]!)} אנשים</span></li>}
                   {eff && eff.late[0] !== eff.late[1] && <li><Icon n="Clock" /><span>פניות באיחור: מ-{cell(eff.late[0]!)} ל-{cell(eff.late[1]!)}</span></li>}
                   {eff && eff.over[0] !== eff.over[1] && <li><Icon n="Users" /><span>שכונות מעל התקן: מ-{eff.over[0]} ל-{eff.over[1]}</span></li>}

@@ -44,7 +44,7 @@ describe("שמונה מטרות", () => {
     const y = copy();
     let left = SMALL - 1;
     for (const p of y.people) if (p.nb === "bv" && p.meas.length > 1 && left-- <= 0) p.meas = p.meas.slice(0, 1);
-    for (const g of goals(y).slice(0, 4)) expect(g.weak.bars.find((b) => b.name === "בית וגן")!.v, g.name).toBeNull();
+    for (const g of goals(y).slice(0, 4)) expect(g.weak.bars.find((b) => b.name === "שכונה ג'")!.v, g.name).toBeNull();
   });
 });
 

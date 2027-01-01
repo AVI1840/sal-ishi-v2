@@ -1,14 +1,14 @@
-// שמות, שכונות, מפעילים ומחירים בדויים, לנתוני התרגול בלבד.
+// שמות, שכונות, מפעילים ומחירים בדויים, לנתוני התרגול בלבד. שמות השכונות כלליים בכוונה, כדי שנתוני הדגמה לא ייקשרו לשכונה אמיתית.
 import { T } from "@sal-ishi/engine/data";
 import type { Neighborhood } from "@sal-ishi/engine/types";
 type Row = [string, number[], string, number, string];
 
 export const NBS: Neighborhood[] = [
-  { id: "pz", name: "פסגת זאב", auth: "ירושלים", n: 228, lang: "עברית" },
-  { id: "tm", name: "תלפיות מזרח", auth: "ירושלים", n: 218, lang: "עברית" },
-  { id: "bv", name: "בית וגן", auth: "ירושלים", n: 192, lang: "עברית" },
-  { id: "bh", name: "בית חנינא", auth: "ירושלים", n: 212, lang: "ערבית" },
-  { id: "rm", name: "רוממה", auth: "ירושלים", n: 150, lang: "עברית" },
+  { id: "pz", name: "שכונה א'", auth: "ירושלים", n: 228, lang: "עברית" },
+  { id: "tm", name: "שכונה ב'", auth: "ירושלים", n: 218, lang: "עברית" },
+  { id: "bv", name: "שכונה ג'", auth: "ירושלים", n: 192, lang: "עברית" },
+  { id: "bh", name: "שכונה ד'", auth: "ירושלים", n: 212, lang: "ערבית" },
+  { id: "rm", name: "שכונה ה'", auth: "ירושלים", n: 150, lang: "עברית" },
 ];
 
 const P = "המתנ\"ס, רחוב הגפן 12";
