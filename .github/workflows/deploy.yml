@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FIELD: "258612f92c05d26a991b1b65055c6fff49c504e7"
+  FIELD: "fe449bae3033b427ea707e6efaf2f01620cfbccc"
   SITES: "site-2026-12-22:v04 v0.5:next v0.5-merge:merge"
   BOOTH_URL: "https://claude.ai/artifact/JFej9ynxFa5VEMM23vHsof"
 
