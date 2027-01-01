@@ -180,7 +180,7 @@ describe("רשת", () => {
     expect((await get("state", "attendance")).status).toBe(403);
     const t = await (await get("ops", "research")).text();
     expect(t).not.toContain("pz-0");
-    expect(await (await get("ops-pz", "attendance")).text()).not.toContain("שכונה ה'");
+    expect(await (await get("ops-pz", "attendance")).text()).not.toContain("רוממה");
   });
   it("שינוי מגיע לחלון פתוח תוך פחות משתי שניות", async () => {
     const r = await fetch(`${base}/api/stream`, { headers: { cookie: await login("ronit") } });
