@@ -5,7 +5,7 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /** מה שיש רק בנתוני התרגול */
-const PRACTICE = ["רונית", "סטודיו תנועה", "פסגת זאב", "makePeople", "pz-c0"];
+const PRACTICE = ["רונית", "סטודיו תנועה", "רכזת שכונה א'", "makePeople", "pz-c0"];
 let main = "";
 let lazy = "";
 beforeAll(async () => {

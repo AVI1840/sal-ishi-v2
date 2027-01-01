@@ -67,7 +67,7 @@ describe("ניהול ספקים", () => {
     as("ops-pz");
     const t = text(createElement(Manage, { view: "sups" }));
     for (const x of heads.slice(0, 8)) expect(t).toContain(x);
-    expect(t).not.toContain("בית וגן");
+    expect(t).not.toContain("שכונה ג'");
   });
   it("המדינה רואה, בלי כפתורי פעולה", () => {
     const w = as("state");

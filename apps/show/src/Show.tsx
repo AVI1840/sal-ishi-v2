@@ -102,6 +102,7 @@ export function Show() {
       <header>
         <h1 aria-live="polite">{say[ph]}</h1>
         <ol className="pg" aria-label="שלבים">{["האדם", "המלווה", "הרשות", "המדינה"].map((t, i) => <li key={t} className={i <= step ? "z" : ""} aria-current={i === step ? "step" : undefined}><b className="num">{i + 1}</b>{t}</li>)}</ol>
+        <span className="fake">הדגמה · נתונים בדויים</span>
         <button type="button" onClick={restart}><Icon n="RotateCcw" s={18} />מהתחלה</button>
       </header>
       {ph === "shop" ? <Shop w={w} goals={picked} done={() => setPh("week")} /> : <div className="tri">
@@ -121,7 +122,7 @@ function Hello({ start }: { start: () => void }) {
       <div className="bl"><Mark s={38} /><b>הסל האישי</b><span>מגמלה לצמיחה</span></div>
       <img src={H.alone} alt="חיים יושב לבד בסלון" />
       <div className="tx">
-        <p className="who">חיים, 78. גר לבד בפסגת זאב.</p>
+        <p className="who">חיים, 78. גר לבד בירושלים.</p>
         <h1>היום כולם מקבלים אותו מענה.<br />מה אם השבוע נבנה סביבו?</h1>
         <button type="button" className="btn big" onClick={start}>לבנות לחיים שבוע</button>
       </div>
@@ -214,7 +215,7 @@ function Ronit({ w, h, ph, why, choose }: { w: World; h: Person; ph: Phase; why:
         )}
         {ph === "back" && evidence && <div className="ev"><b>{evidence.companion.big}</b><span>{evidence.companion.text}<small>{evidence.companion.note}</small></span></div>}
         {ph !== "ronit" && (
-          <ol className="fd" aria-label="מה השתנה אצל חיים">{log.map((l, i) => <li key={`${log.length}-${l.day}-${l.text}`} className={i === 0 ? "nw" : ""}><Icon n={l.role === "citizen" ? "User" : l.role === "companion" ? "HeartHandshake" : l.text.includes("לא") || l.text.includes("בלי") ? "CircleAlert" : "Check"} s={17} /><span>{l.text}</span></li>)}</ol>
+          <ol className="fd" aria-label="מה השתנה אצל חיים">{log.map((l, i) => <li key={`${log.length}-${l.day}-${l.text}`} className={i === 0 ? "nu" : ""}><Icon n={l.role === "citizen" ? "User" : l.role === "companion" ? "HeartHandshake" : l.text.includes("לא") || l.text.includes("בלי") ? "CircleAlert" : "Check"} s={17} /><span>{l.text}</span></li>)}</ol>
         )}
       </div>
     </>
@@ -282,9 +283,9 @@ function Land({ why, finish }: { why: BarrierId | null; finish: () => void }) {
         </section>
       )}
       <section className="rd">
-        <h2>{go_ ? `${go_} מתוך ${rs.length} שכונות מוכנות להרחבה` : "עוד לא מרחיבים, ורואים בדיוק למה"}</h2>
-        <ul>{rs.map((r) => <li key={r.nb}><b>{r.name}</b><span className="gd">{r.cs.map((c) => <i key={c.k} className={c.ok === null ? "u" : c.ok ? "y" : "n"} title={`${c.name}: ${c.now}`} />)}</span><span className="sm">{r.go ? "עומדת בתנאים" : r.cs.filter((c) => c.ok === false).map((c) => c.name).join(", ")}</span></li>)}</ul>
-        {block[0] && <p className="sm mut">מה חוסם הכי הרבה: {block[0].c.name}, ב-{block[0].n} שכונות. הקו: {block[0].c.need}.</p>}
+        <h2>{go_ ? `${go_} מתוך ${rs.length} שכונות עומדות בתנאים להרחבה` : "לפני שמרחיבים: מה כבר עומד בתנאים, ומה עוד חסר"}</h2>
+        <ul>{rs.map((r) => <li key={r.nb}><b>{r.name}</b><span className="gd">{r.cs.map((c) => <i key={c.k} className={c.ok === null ? "u" : c.ok ? "y" : "n"} title={`${c.name}: ${c.now}`} />)}</span><span className="sm">{r.go ? "עומדת בתנאים" : `חסר: ${r.cs.filter((c) => c.ok === false).map((c) => c.name).join(", ")}`}</span></li>)}</ul>
+        {block[0] && <p className="sm mut">הכי הרבה חסר: {block[0].c.name}, ב-{block[0].n} שכונות. התנאי: {block[0].c.need}.</p>}
       </section>
       <Btn v="main" big wide onClick={finish}>לסיכום</Btn>
     </div>
@@ -328,9 +329,9 @@ function End({ w, restart }: { w: World; restart: () => void }) {
           <h1>משירות אחיד ל-410 אלף זכאי סיעוד, לשבוע שנבנה סביב אדם אחד.</h1>
           <div className="row wrap"><button type="button" className="btn big gh" onClick={restart}><Icon n="RotateCcw" s={20} />להתחיל מחדש</button></div></div>
       </header>
-      <div className="cards">
+      <div className={`cards${evidence ? "" : " one"}`}>
         <section className="card pad col jr">
-          <div className="row sp wrap"><h2><i className="num">1</i>אצל חיים: לפני ואחרי</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
+          <div className="row sp wrap"><h2>{evidence && <i className="num">1</i>}אצל חיים: לפני ואחרי</h2><Tag tone="amber">הדגמה, נתונים בדויים</Tag></div>
           <ul>{journey(w).map((r) => <li key={r.name}><b>{r.name}</b><span className="was">{r.before}</span><Icon n="ArrowLeft" s={18} /><strong>{r.now}</strong></li>)}</ul>
           <p className="mut">מה שחשוב לו: {h.goals.map((g) => GOALS[g].about).join(", ")}. מה שבחר: {xs.map((e) => tpl(svcOf(w, e.svc)).short).join(", ")}.</p>
         </section>

@@ -138,7 +138,7 @@ async function scenario(browser, date, size) {
   await x.locator(".sessions button.lnk", { hasText: when }).first().click();
   await x.getByText("תוקן אחרי שהחשבון אושר").waitFor();
   const text = await x.innerText();
-  need(text.includes("רכזת פסגת זאב") && text.includes("סומן בטעות"), "חסר בפירוק: מי תיקן ולמה");
+  need(text.includes("רכזת שכונה א'") && text.includes("סומן בטעות"), "חסר בפירוק: מי תיקן ולמה");
   await shot(fin, "drill-session");
 
   // 6. בחדר 12, סומנו 13: לא נשלח

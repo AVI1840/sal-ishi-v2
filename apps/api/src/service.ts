@@ -268,7 +268,7 @@ export const DEMO_USERS: (User & { scope?: never })[] = [
   { id: "ops", name: "ניהול ותפעול", role: "ops", hq: true, research: true, admin: true },
   { id: "fin", name: "בקרה כספית", role: "ops", fin: true },
   { id: "prof", name: "הגורם המקצועי", role: "ops", prof: true },
-  { id: "ops-pz", name: "רכזת פסגת זאב", role: "ops", nbs: ["pz"] },
+  { id: "ops-pz", name: "רכזת שכונה א'", role: "ops", nbs: ["pz"] },
   { id: "ronit", name: "רונית", role: "companion", comp: "pz-c0" },
   { id: "ilana", name: "אילנה", role: "companion", comp: "pz-c1" },
   { id: "studio", name: "סטודיו תנועה", role: "provider", prov: "סטודיו תנועה" },

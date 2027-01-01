@@ -188,7 +188,7 @@ function seedIntake(w: World) {
   w.day = -1;
   applyOps(w, { t: "import", nb: "tm", file: "זכאות 21.12", bad: 1, rows: Array.from({ length: 6 }, (_, i) => mk("tm", i)) });
   w.day = -34;
-  applyOps(w, { t: "nbadd", name: "גילה", n: 180, opens: 27, lang: "עברית", copy: "tm" });
+  applyOps(w, { t: "nbadd", name: "שכונה ו'", n: 180, opens: 27, lang: "עברית", copy: "tm" });
   const nb = w.nbs[w.nbs.length - 1]!;
   nb.setup!.checks = { deal: -30, privacy: -18 };
   applyOps(w, { t: "compadd", nb: nb.id, name: "אורלי" });

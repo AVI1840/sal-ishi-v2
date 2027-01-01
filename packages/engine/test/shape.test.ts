@@ -29,7 +29,7 @@ describe.each(DATES)("ביום %s", (date) => {
     expect(u[11]!).toBeLessThan(w().rules.target);
   });
 
-  it("פסגת זאב הכי גבוהה, תלפיות מזרח הכי נמוכה, ופער של 20 נקודות", () => {
+  it("שכונה א' הכי גבוהה, שכונה ב' הכי נמוכה, ופער של 20 נקודות", () => {
     const xs = [...byNb(w())].sort((a, b) => b.util - a.util);
     expect(xs[0]!.id).toBe("pz");
     expect(xs.at(-1)!.id).toBe("tm");
@@ -48,14 +48,14 @@ describe.each(DATES)("ביום %s", (date) => {
     expect(new Set(kinds.map(([, k]) => k)).size).toBeGreaterThanOrEqual(3);
   });
 
-  it("תקציב הקהילה בפסגת זאב מנוצל בין 20% ל-80%", () => {
+  it("תקציב הקהילה בשכונה א' מנוצל בין 20% ל-80%", () => {
     const f = fund(w(), "pz");
     const used = (f.relief + f.contrib + f.spent) / f.total;
     expect(used).toBeGreaterThanOrEqual(0.2);
     expect(used).toBeLessThanOrEqual(0.8);
   });
 
-  it("ברוב הקבוצות בפסגת זאב יש מקום, ועדיין יש קבוצות מלאות והמתנה", () => {
+  it("ברוב הקבוצות בשכונה א' יש מקום, ועדיין יש קבוצות מלאות והמתנה", () => {
     const x = w();
     const groups = x.services.filter((s) => s.nb === "pz" && runs(x, s) && ["group", "small"].includes(tpl(s).kind));
     const open = groups.filter((s) => s.taken < capOf(s)).length;
